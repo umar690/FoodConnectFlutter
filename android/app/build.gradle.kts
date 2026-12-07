@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -28,11 +30,30 @@ android {
         versionName = flutter.versionName
     }
 
+    // Release signing: put the upload key details in android/keystore.properties (never commit it):
+    //   storeFile=C:/path/to/foodconnect-upload.jks
+    //   storePassword=...
+    //   keyAlias=upload
+    //   keyPassword=...
+    // Without that file, release builds are signed with the debug key (fine for testing and
+    // sideloading, not for Google Play).
+    val keystoreFile = rootProject.file("keystore.properties")
+    signingConfigs {
+        if (keystoreFile.exists()) {
+            create("upload") {
+                val props = Properties().apply { keystoreFile.inputStream().use { load(it) } }
+                storeFile = file(props.getProperty("storeFile"))
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (keystoreFile.exists()) signingConfigs.getByName("upload")
+                            else signingConfigs.getByName("debug")
         }
     }
 }

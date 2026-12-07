@@ -49,3 +49,8 @@ app.*.map.json
 
 # Kotlin compiler daemon sessions (local only)
 android/.kotlin/
+
+# Release signing secrets
+android/keystore.properties
+*.jks
+*.keystore
