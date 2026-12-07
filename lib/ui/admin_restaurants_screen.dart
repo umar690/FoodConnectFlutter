@@ -143,7 +143,7 @@ class _AdminRestaurantsScreenState extends State<AdminRestaurantsScreen> {
       length: 3,
       initialIndex: widget.initialTab.clamp(0, 2),
       child: Scaffold(
-        appBar: AppBar(
+        appBar: GradientAppBar(
           title: const Text('Restaurants & menus'),
           bottom: TabBar(
             labelColor: Colors.white,

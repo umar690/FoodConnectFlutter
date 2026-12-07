@@ -136,8 +136,7 @@ class _SearchTabState extends State<SearchTab> {
                 final r = results[i];
                 final (icon, type) = _look(r.kind);
                 return ListTile(
-                  leading: CircleAvatar(
-                      backgroundColor: AppColors.primaryContainer, child: Icon(icon, color: AppColors.primary)),
+                  leading: GradientIconCircle(icon),
                   title: Text(r.title, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: r.subtitle == null ? null : Text(r.subtitle!),
                   trailing: Text(type, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),

@@ -91,7 +91,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Administrator Login')),
+      appBar: GradientAppBar(title: const Text('Administrator Login')),
       body: AutofillGroup(
         child: ListView(padding: const EdgeInsets.all(24), children: [
           const Icon(Icons.admin_panel_settings_outlined, size: 64, color: AppColors.primary),

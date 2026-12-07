@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shown while Flutter starts: brand orange with the FoodConnect plate, matching the in-app splash. -->
+<!-- Shown while Flutter starts: the sunset gradient with the FoodConnect plate, matching the in-app splash. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/brand_orange" />
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="45"
+                android:startColor="#FF8C00"
+                android:centerColor="#FF4E50"
+                android:endColor="#EE0979" />
+        </shape>
+    </item>
     <item
         android:width="180dp"
         android:height="180dp"

@@ -55,15 +55,15 @@ class _MenuScreenState extends State<MenuScreen> {
       future: _data,
       builder: (context, snap) {
         if (snap.hasError) {
-          return Scaffold(appBar: AppBar(), body: StateMessage.error(snap.error!, () => setState(_load)));
+          return Scaffold(appBar: GradientAppBar(), body: StateMessage.error(snap.error!, () => setState(_load)));
         }
         if (snap.connectionState != ConnectionState.done) {
-          return Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator()));
+          return Scaffold(appBar: GradientAppBar(), body: const Center(child: CircularProgressIndicator()));
         }
         final (r, items) = snap.data!;
         if (r == null) {
           return Scaffold(
-            appBar: AppBar(),
+            appBar: GradientAppBar(),
             body: StateMessage(
               icon: Icons.restaurant,
               title: 'Restaurant not available',
@@ -88,7 +88,7 @@ class _MenuScreenState extends State<MenuScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollTo('item:${widget.highlightItemId}'));
     }
     return Scaffold(
-      appBar: AppBar(
+      appBar: GradientAppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(r.restaurantName ?? 'Food Menu'),
           Text(items.isEmpty ? 'Food Menu' : '${r.menuIsSample ? 'Sample menu · estimated prices' : 'Food Menu'} · $count',
@@ -170,7 +170,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   if (canChat)
                     Expanded(
                       child: FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: AppColors.secondary),
+                        style: gradientButtonStyle(AppGradients.rider),
                         onPressed: () => Contact.whatsApp(context, r.whatsappNumber, Contact.restaurantMessage),
                         icon: const Icon(Icons.chat),
                         label: const Text('Order Through WhatsApp'),

@@ -6,6 +6,7 @@ import 'home_tab.dart';
 import 'more_tab.dart';
 import 'riders_tab.dart';
 import 'search_tab.dart';
+import 'theme.dart';
 
 enum ShellTab { home, cities, search, riders, more }
 
@@ -72,7 +73,7 @@ class MainShellState extends State<MainShell> {
           if (!didPop) goTo(ShellTab.home);
         },
         child: Scaffold(
-          appBar: AppBar(title: Text(_titles[_tab]!), scrolledUnderElevation: 0),
+          appBar: GradientAppBar(title: Text(_titles[_tab]!), scrolledUnderElevation: 0),
           body: IndexedStack(
             index: _tab.index,
             children: [

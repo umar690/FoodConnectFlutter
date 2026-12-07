@@ -91,7 +91,7 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
     final shown = filter.apply(data.restaurants);
     final count = restaurantCount(shown.length);
     return Scaffold(
-      appBar: AppBar(
+      appBar: GradientAppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(filter.category ?? 'Restaurants in $cityName'),
           if (data.loaded)

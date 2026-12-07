@@ -192,10 +192,10 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
   Widget build(BuildContext context) {
     final title = _admin ? 'Edit rider' : 'Rider Registration';
     if (_loading) {
-      return Scaffold(appBar: AppBar(title: Text(title)), body: const Center(child: CircularProgressIndicator()));
+      return Scaffold(appBar: GradientAppBar(title: Text(title)), body: const Center(child: CircularProgressIndicator()));
     }
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: GradientAppBar(title: Text(title)),
       body: AbsorbPointer(
         absorbing: _busy,
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
@@ -314,8 +314,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
 
           const SizedBox(height: 24),
           FilledButton(
-            style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52), backgroundColor: AppColors.secondary),
+            style: gradientButtonStyle(AppGradients.rider, minimumSize: const Size.fromHeight(52)),
             onPressed: _busy ? null : () => _submit(),
             child: _busy
                 ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [

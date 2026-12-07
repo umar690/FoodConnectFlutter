@@ -68,8 +68,7 @@ class MoreTab extends StatelessWidget {
     Widget option(IconData icon, String title, String subtitle, VoidCallback onTap) => Card(
           margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
           child: ListTile(
-            leading: CircleAvatar(
-                backgroundColor: AppColors.primaryContainer, child: Icon(icon, color: AppColors.primary)),
+            leading: GradientIconCircle(icon),
             title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(subtitle),
             trailing: const Icon(Icons.chevron_right),

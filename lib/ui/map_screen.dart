@@ -75,7 +75,7 @@ class _MapScreenState extends State<MapScreen> {
     final pinned = shown.where((r) => r.hasLocation).toList();
     final selected = shown.where((r) => r.restaurantId == _selectedId).firstOrNull;
     return Scaffold(
-      appBar: AppBar(
+      appBar: GradientAppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(city == null ? 'Restaurants Map' : '${city!.cityName} Map'),
           Text('${restaurantCount(shown.length)} · ${pinned.length} pinned',

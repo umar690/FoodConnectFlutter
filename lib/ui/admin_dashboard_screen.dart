@@ -151,7 +151,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Administrator')),
+      appBar: GradientAppBar(title: const Text('Administrator')),
       body: RefreshIndicator(
         onRefresh: _loadStats,
         child: ListView(padding: const EdgeInsets.all(16), children: [

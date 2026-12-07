@@ -135,7 +135,7 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit menu')),
+      appBar: GradientAppBar(title: const Text('Edit menu')),
       floatingActionButton: items == null
           ? null
           : FloatingActionButton.extended(

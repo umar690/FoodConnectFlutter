@@ -113,7 +113,7 @@ class HomeTab extends StatelessWidget {
               title: 'Find Food Delivery Riders',
               body: 'Contact verified local riders directly and arrange delivery yourself.',
               action: 'Find Riders',
-              background: AppColors.secondaryContainer,
+              background: AppGradients.softGreen,
               color: AppColors.secondary,
               onTap: () => Shell.goTo(context, ShellTab.riders),
             ),
@@ -128,7 +128,7 @@ class HomeTab extends StatelessWidget {
               title: 'Own a restaurant?',
               body: 'List your restaurant and menu on FoodConnect Pakistan for free.',
               action: 'Register Restaurant',
-              background: AppColors.primaryContainer,
+              background: AppGradients.soft,
               color: AppColors.primaryDark,
               onTap: () => RestaurantRegistrationScreen.open(context),
             ),
@@ -148,7 +148,7 @@ class HomeTab extends StatelessWidget {
 
   Widget _header(BuildContext context, String label, String? cityId) => Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(colors: [AppColors.primary, AppColors.primaryDark]),
+          gradient: AppGradients.header,
           borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
         ),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
@@ -171,7 +171,7 @@ class HomeTab extends StatelessWidget {
               ),
             ),
             FilledButton.tonalIcon(
-              style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppColors.primaryDark),
+              style: plainButtonStyle(Colors.white, foreground: AppColors.primaryDark),
               onPressed: () => MapScreen.open(context, cityId),
               icon: const Icon(Icons.map_outlined, size: 18),
               label: const Text('Map'),
@@ -223,14 +223,14 @@ class HomeTab extends StatelessWidget {
     required String title,
     required String body,
     required String action,
-    required Color background,
+    required Gradient background,
     required Color color,
     required VoidCallback onTap,
   }) =>
       Container(
         margin: const EdgeInsets.fromLTRB(16, 24, 16, 0),
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(18)),
+        decoration: BoxDecoration(gradient: background, borderRadius: BorderRadius.circular(18)),
         child: Row(children: [
           Icon(icon, size: 44, color: color),
           const SizedBox(width: 14),
@@ -240,7 +240,7 @@ class HomeTab extends StatelessWidget {
               const SizedBox(height: 4),
               Text(body),
               const SizedBox(height: 8),
-              FilledButton(style: FilledButton.styleFrom(backgroundColor: color), onPressed: onTap, child: Text(action)),
+              FilledButton(style: color == AppColors.secondary ? gradientButtonStyle(AppGradients.rider) : null, onPressed: onTap, child: Text(action)),
             ]),
           ),
         ]),
@@ -296,7 +296,7 @@ class _CategoryBubble extends StatelessWidget {
               width: 60,
               height: 60,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(color: AppColors.primaryContainer, shape: BoxShape.circle),
+              decoration: const BoxDecoration(gradient: AppGradients.soft, shape: BoxShape.circle),
               child: Text(CategoryIcons.forCategory(name), style: const TextStyle(fontSize: 28)),
             ),
             const SizedBox(height: 6),

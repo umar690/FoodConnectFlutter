@@ -275,7 +275,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
   Widget build(BuildContext context) {
     final title = _categories ? 'Categories' : 'Cities';
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: GradientAppBar(title: Text(title)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(null),
         icon: const Icon(Icons.add),

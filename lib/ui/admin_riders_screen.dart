@@ -116,7 +116,7 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
       length: 3,
       initialIndex: widget.initialTab.clamp(0, 2),
       child: Scaffold(
-        appBar: AppBar(
+        appBar: GradientAppBar(
           title: const Text('Delivery riders'),
           bottom: TabBar(
             labelColor: Colors.white,

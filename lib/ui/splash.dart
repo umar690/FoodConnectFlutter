@@ -14,13 +14,7 @@ class SplashView extends StatelessWidget {
 
   Widget _content() {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomLeft,
-          end: Alignment.topRight,
-          colors: [AppColors.primaryLight, AppColors.primary, AppColors.primaryDark],
-        ),
-      ),
+      decoration: const BoxDecoration(gradient: AppGradients.splash),
       child: Stack(
         children: [
           Positioned(top: -100, right: -120, child: _circle(320, 0x1F)),

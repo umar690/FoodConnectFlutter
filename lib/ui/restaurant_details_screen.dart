@@ -60,7 +60,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
         } else {
           return Scaffold(body: _details(snap.data!));
         }
-        return Scaffold(appBar: AppBar(), body: body);
+        return Scaffold(appBar: GradientAppBar(), body: body);
       },
     );
   }
@@ -159,7 +159,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                   FilledButton.icon(onPressed: call, icon: const Icon(Icons.call), label: const Text('Call Restaurant')),
                 if (canChat)
                   FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: AppColors.secondary),
+                    style: gradientButtonStyle(AppGradients.rider),
                     onPressed: chat,
                     icon: const Icon(Icons.chat),
                     label: const Text('WhatsApp'),

@@ -216,7 +216,7 @@ class _RiderCard extends StatelessWidget {
             if (notBlank(r.whatsappNumber))
               Expanded(
                 child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.secondary),
+                  style: gradientButtonStyle(AppGradients.rider),
                   onPressed: () => _whatsApp(context),
                   icon: const Icon(Icons.chat),
                   label: const Text('WhatsApp'),

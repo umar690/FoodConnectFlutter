@@ -43,9 +43,11 @@ class AdminRowCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
           child: Row(children: [
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: AppColors.primaryContainer,
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: AppGradients.soft),
               child: Text(icon, style: const TextStyle(fontSize: 20, color: AppColors.primaryDark)),
             ),
             const SizedBox(width: 12),
@@ -127,7 +129,7 @@ Future<bool> confirmDelete(BuildContext context, String title, String body) asyn
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            style: plainButtonStyle(Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete'),
           ),

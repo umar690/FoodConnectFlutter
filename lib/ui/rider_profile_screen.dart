@@ -86,7 +86,7 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            style: plainButtonStyle(Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete'),
           ),
@@ -188,6 +188,6 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
         ),
       ]);
     }
-    return Scaffold(appBar: AppBar(title: const Text('My Rider Profile')), body: body);
+    return Scaffold(appBar: GradientAppBar(title: const Text('My Rider Profile')), body: body);
   }
 }

@@ -319,10 +319,10 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
             ? 'Add restaurant'
             : 'Edit restaurant';
     if (_loading) {
-      return Scaffold(appBar: AppBar(title: Text(title)), body: const Center(child: CircularProgressIndicator()));
+      return Scaffold(appBar: GradientAppBar(title: Text(title)), body: const Center(child: CircularProgressIndicator()));
     }
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: GradientAppBar(title: Text(title)),
       body: AbsorbPointer(
         absorbing: _busy,
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
