@@ -95,7 +95,7 @@ class HomeTab extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Text('Dishes offered by the most restaurants in $label',
-                    style: const TextStyle(color: AppColors.textSecondary)),
+                    style: TextStyle(color: AppColors.textSecondary)),
               ),
               SizedBox(
                 height: 146,
@@ -147,7 +147,7 @@ class HomeTab extends StatelessWidget {
   }
 
   Widget _header(BuildContext context, String label, String? cityId) => Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: AppGradients.header,
           borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
         ),
@@ -171,7 +171,7 @@ class HomeTab extends StatelessWidget {
               ),
             ),
             FilledButton.tonalIcon(
-              style: plainButtonStyle(Colors.white, foreground: AppColors.primaryDark),
+              style: plainButtonStyle(Colors.white, foreground: AppColors.palette.deep),
               onPressed: () => MapScreen.open(context, cityId),
               icon: const Icon(Icons.map_outlined, size: 18),
               label: const Text('Map'),
@@ -179,12 +179,12 @@ class HomeTab extends StatelessWidget {
           ]),
           const SizedBox(height: 12),
           Material(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(14),
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
               onTap: () => Shell.openSearch(context, null),
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                 child: Row(children: [
                   Icon(Icons.search, color: AppColors.textSecondary),
@@ -296,7 +296,7 @@ class _CategoryBubble extends StatelessWidget {
               width: 60,
               height: 60,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(gradient: AppGradients.soft, shape: BoxShape.circle),
+              decoration: BoxDecoration(gradient: AppGradients.soft, shape: BoxShape.circle),
               child: Text(CategoryIcons.forCategory(name), style: const TextStyle(fontSize: 28)),
             ),
             const SizedBox(height: 6),
@@ -332,9 +332,9 @@ class _DishCard extends StatelessWidget {
                 Text(dish.name,
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
                 Text(restaurantCount(dish.restaurantCount),
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                 Text('${DishStats.priceRange(dish)}${dish.estimated ? ' (est.)' : ''}',
-                    style: const TextStyle(fontSize: 12.5, color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
+                    style: TextStyle(fontSize: 12.5, color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
               ]),
             ),
           ),

@@ -14,13 +14,13 @@ class SplashView extends StatelessWidget {
 
   Widget _content() {
     return Container(
-      decoration: const BoxDecoration(gradient: AppGradients.splash),
+      decoration: BoxDecoration(gradient: AppGradients.splash),
       child: Stack(
         children: [
           Positioned(top: -100, right: -120, child: _circle(320, 0x1F)),
           Positioned(bottom: -90, left: -90, child: _ring(260)),
           Positioned(bottom: 120, right: -40, child: _circle(140, 0x14)),
-          const Center(
+          Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

@@ -150,12 +150,12 @@ class _MapScreenState extends State<MapScreen> {
           ),
         ),
         Container(
-          color: Colors.white,
+          color: AppColors.surface,
           child: SafeArea(
             top: false,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               if (pinned.length < shown.length)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Text(
                       'Exact locations haven’t been added for some restaurants. Tap one and use Location to find it on Google Maps.',

@@ -85,25 +85,25 @@ class _CitiesTabState extends State<CitiesTab> {
           ],
           const SectionHeader('All Cities (A–Z)'),
           ListTile(
-            leading: const Icon(Icons.public, color: AppColors.primary),
+            leading: Icon(Icons.public, color: AppColors.primary),
             title: const Text('All Cities', style: TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(restaurantCount(AppData.instance.restaurants.length)),
-            trailing: allSelected ? const Icon(Icons.check_circle, color: AppColors.primary) : null,
+            trailing: allSelected ? Icon(Icons.check_circle, color: AppColors.primary) : null,
             onTap: () => _select(null),
           ),
           const Divider(height: 1),
           if (matches.isEmpty)
             Padding(
               padding: const EdgeInsets.all(20),
-              child: Text('No city matches “$query”.', style: const TextStyle(color: AppColors.textSecondary)),
+              child: Text('No city matches “$query”.', style: TextStyle(color: AppColors.textSecondary)),
             ),
           for (final c in matches)
             ListTile(
-              leading: const Icon(Icons.location_city, color: AppColors.primary),
+              leading: Icon(Icons.location_city, color: AppColors.primary),
               title: Text(c.cityName, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text('${c.province} · ${restaurantCount(counts[c.cityId] ?? 0)}'),
               trailing: c.cityId == selectedId
-                  ? const Icon(Icons.check_circle, color: AppColors.primary)
+                  ? Icon(Icons.check_circle, color: AppColors.primary)
                   : const Icon(Icons.chevron_right),
               onTap: () => _select(c),
             ),

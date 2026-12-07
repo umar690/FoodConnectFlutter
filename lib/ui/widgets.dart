@@ -10,7 +10,9 @@ bool notBlank(String? s) => s != null && s.trim().isNotEmpty;
 
 /// Small rounded label (Open now, Delivery available, ...).
 class Pill extends StatelessWidget {
-  const Pill(this.text, {super.key, this.background = AppColors.surfaceVariant, this.color = AppColors.textSecondary});
+  Pill(this.text, {super.key, Color? background, Color? color})
+      : background = background ?? AppColors.surfaceVariant,
+        color = color ?? AppColors.textSecondary;
 
   final String text;
   final Color background;
@@ -34,8 +36,8 @@ class OpenStatusPill extends StatelessWidget {
     final open = OpeningHours.isOpenNow(r.openingTime, r.closingTime);
     if (open == null) return const SizedBox.shrink();
     return open
-        ? const Pill('Open now', background: AppColors.secondaryContainer, color: AppColors.secondary)
-        : const Pill('Closed');
+        ? Pill('Open now', background: AppColors.secondaryContainer, color: AppColors.secondary)
+        : Pill('Closed');
   }
 }
 
@@ -46,10 +48,10 @@ class DeliveryPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (r.deliveryAvailable == null) return const Pill('Ask about delivery');
+    if (r.deliveryAvailable == null) return Pill('Ask about delivery');
     return r.isDeliveryConfirmed
-        ? const Pill('Delivery available', background: AppColors.primaryContainer, color: AppColors.primaryDark)
-        : const Pill('No delivery');
+        ? Pill('Delivery available', background: AppColors.primaryContainer, color: AppColors.primaryDark)
+        : Pill('No delivery');
   }
 }
 
@@ -113,7 +115,7 @@ class RestaurantCard extends StatelessWidget {
                     Text(r.category!, style: t.bodyMedium?.copyWith(color: AppColors.textSecondary)),
                   const SizedBox(height: 4),
                   Row(children: [
-                    const Icon(Icons.place_outlined, size: 16, color: AppColors.textSecondary),
+                    Icon(Icons.place_outlined, size: 16, color: AppColors.textSecondary),
                     const SizedBox(width: 4),
                     Expanded(
                         child: Text(Formatters.locationLine(r),
@@ -123,7 +125,7 @@ class RestaurantCard extends StatelessWidget {
                   ]),
                   if (hours != null)
                     Row(children: [
-                      const Icon(Icons.schedule, size: 16, color: AppColors.textSecondary),
+                      Icon(Icons.schedule, size: 16, color: AppColors.textSecondary),
                       const SizedBox(width: 4),
                       Text(hours, style: t.bodySmall?.copyWith(color: AppColors.textSecondary)),
                     ]),
@@ -132,7 +134,7 @@ class RestaurantCard extends StatelessWidget {
                     OpenStatusPill(r),
                     DeliveryPill(r),
                     if (r.hasWhatsapp)
-                      const Pill('WhatsApp', background: AppColors.secondaryContainer, color: AppColors.secondary),
+                      Pill('WhatsApp', background: AppColors.secondaryContainer, color: AppColors.secondary),
                   ]),
                   if (onMenu != null) ...[
                     const SizedBox(height: 10),
@@ -216,7 +218,7 @@ class SectionHeader extends StatelessWidget {
         child: Row(children: [
           Expanded(
               child: Text(title,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary))),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary))),
           if (onSeeAll != null) TextButton(onPressed: onSeeAll, child: const Text('See all')),
         ]),
       );
@@ -232,7 +234,7 @@ class EmptyCard extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 16),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(16)),
-        child: Text(text, style: const TextStyle(color: AppColors.textSecondary)),
+        child: Text(text, style: TextStyle(color: AppColors.textSecondary)),
       );
 }
 
@@ -271,7 +273,7 @@ class StateMessage extends StatelessWidget {
                 textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             if (body != null) ...[
               const SizedBox(height: 8),
-              Text(body!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+              Text(body!, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
             ],
             if (action != null) ...[
               const SizedBox(height: 20),
@@ -324,12 +326,12 @@ class MenuItemTile extends StatelessWidget {
             const SizedBox(height: 4),
             Row(children: [
               Text(Formatters.pkr(item.price),
-                  style: const TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.bold)),
+                  style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.bold)),
               const SizedBox(width: 8),
               if (showAvailability)
                 item.isAvailable
-                    ? const Pill('Available', background: AppColors.secondaryContainer, color: AppColors.secondary)
-                    : const Pill('Not available'),
+                    ? Pill('Available', background: AppColors.secondaryContainer, color: AppColors.secondary)
+                    : Pill('Not available'),
             ]),
           ]),
         ),
@@ -337,7 +339,7 @@ class MenuItemTile extends StatelessWidget {
           IconButton(
             tooltip: 'Ask about ${item.itemName} on WhatsApp',
             onPressed: onAsk,
-            icon: const Icon(Icons.chat_outlined, color: AppColors.secondary),
+            icon: Icon(Icons.chat_outlined, color: AppColors.secondary),
           ),
       ]),
     );

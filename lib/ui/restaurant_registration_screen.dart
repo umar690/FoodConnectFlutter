@@ -518,7 +518,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 2),
                 child: Text(section,
-                    style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
+                    style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
               ),
             for (var i = 0; i < _menu.length; i++)
               if ((_menu[i].category ?? 'Menu') == section) _dishRow(i),
@@ -584,9 +584,9 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
         child: photo != null
             ? null
             : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                const Icon(Icons.add_a_photo_outlined, color: AppColors.primary),
+                Icon(Icons.add_a_photo_outlined, color: AppColors.primary),
                 const SizedBox(height: 6),
-                Text(label, style: const TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
+                Text(label, style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
               ]),
       ),
     );

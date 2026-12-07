@@ -25,7 +25,7 @@ class FormSection extends StatelessWidget {
           if (subtitle != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(subtitle!, style: const TextStyle(color: AppColors.textSecondary)),
+              child: Text(subtitle!, style: TextStyle(color: AppColors.textSecondary)),
             ),
         ]),
       );

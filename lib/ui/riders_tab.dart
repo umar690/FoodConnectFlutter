@@ -66,7 +66,7 @@ class _RidersTabState extends State<RidersTab> {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: AppColors.secondaryContainer, borderRadius: BorderRadius.circular(18)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Find Food Delivery Riders',
+            Text('Find Food Delivery Riders',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.secondary)),
             const SizedBox(height: 6),
             const Text(
@@ -74,7 +74,7 @@ class _RidersTabState extends State<RidersTab> {
                 'FoodConnect Pakistan does not assign riders or take bookings — you contact the rider and agree on delivery directly.'),
             const SizedBox(height: 10),
             Row(children: [
-              const Icon(Icons.place, color: AppColors.secondary),
+              Icon(Icons.place, color: AppColors.secondary),
               const SizedBox(width: 4),
               Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
               TextButton(onPressed: () => Shell.goTo(context, ShellTab.cities), child: const Text('Change city')),
@@ -186,21 +186,21 @@ class _RiderCard extends StatelessWidget {
               backgroundColor: AppColors.secondaryContainer,
               foregroundImage: notBlank(r.profileImage) ? NetworkImage(r.profileImage!) : null,
               child: Text(initials(r.riderName),
-                  style: const TextStyle(color: AppColors.secondary, fontWeight: FontWeight.bold)),
+                  style: TextStyle(color: AppColors.secondary, fontWeight: FontWeight.bold)),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(r.riderName ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                Text(vehicleLabel(r.vehicleType), style: const TextStyle(color: AppColors.textSecondary)),
+                Text(vehicleLabel(r.vehicleType), style: TextStyle(color: AppColors.textSecondary)),
               ]),
             ),
-            const Pill('Available', background: AppColors.secondaryContainer, color: AppColors.secondary),
+            Pill('Available', background: AppColors.secondaryContainer, color: AppColors.secondary),
           ]),
           const SizedBox(height: 10),
           Text('Areas: $areas'),
-          if (notBlank(r.workingHours)) Text(r.workingHours!, style: const TextStyle(color: AppColors.textSecondary)),
-          Text(charges, style: const TextStyle(color: AppColors.textSecondary)),
+          if (notBlank(r.workingHours)) Text(r.workingHours!, style: TextStyle(color: AppColors.textSecondary)),
+          Text(charges, style: TextStyle(color: AppColors.textSecondary)),
           if (notBlank(r.phoneNumber)) Text(r.phoneNumber!, style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           Row(children: [

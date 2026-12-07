@@ -6,9 +6,10 @@ import 'admin_login_screen.dart';
 import 'restaurant_registration_screen.dart';
 import 'rider_profile_screen.dart';
 import 'rider_registration_screen.dart';
+import 'settings_screen.dart';
 import 'theme.dart';
 
-/// Registration, the registrations made on this device, administrator login and About.
+/// Registration, the registrations made on this device, settings, administrator login and About.
 class MoreTab extends StatelessWidget {
   const MoreTab({super.key});
 
@@ -92,10 +93,11 @@ class MoreTab extends StatelessWidget {
           if (riderId != null)
             option(Icons.manage_accounts_outlined, 'My Rider Profile', 'Hide, pause or delete your rider profile',
                 () => RiderProfileScreen.open(context, riderId)),
+          option(Icons.palette_outlined, 'Settings', 'Color theme and dark mode', () => SettingsScreen.open(context)),
           option(Icons.lock_outline, 'Administrator Login', 'For FoodConnect Pakistan staff',
               () => AdminLoginScreen.open(context)),
           option(Icons.info_outline, 'About FoodConnect Pakistan', 'How the app works', () => _about(context)),
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(24),
             child: Text('Version $version',
                 textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),

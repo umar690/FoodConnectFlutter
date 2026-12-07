@@ -139,7 +139,7 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
             backgroundColor: AppColors.secondaryContainer,
             backgroundImage: (r.profileImage ?? '').isEmpty ? null : NetworkImage(r.profileImage!),
             child: (r.profileImage ?? '').isEmpty
-                ? const Icon(Icons.two_wheeler, color: AppColors.secondary, size: 30)
+                ? Icon(Icons.two_wheeler, color: AppColors.secondary, size: 30)
                 : null,
           ),
           const SizedBox(width: 14),
@@ -147,7 +147,7 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(r.riderName ?? '', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               Text('${r.cityName ?? ''} · ${r.vehicleType ?? ''}',
-                  style: const TextStyle(color: AppColors.textSecondary)),
+                  style: TextStyle(color: AppColors.textSecondary)),
             ]),
           ),
         ]),

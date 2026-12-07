@@ -106,13 +106,13 @@ class _AdminRestaurantsScreenState extends State<AdminRestaurantsScreen> {
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.only(top: 8, bottom: 96), children: [
         if (!_imported)
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: Text('The built-in Hasilpur restaurants aren’t in Firestore yet. Open the dashboard once to '
                 'import them, then they appear here.', style: TextStyle(color: AppColors.textSecondary)),
           ),
         if (rows.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(32),
             child: Text('Nothing here.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
           ),

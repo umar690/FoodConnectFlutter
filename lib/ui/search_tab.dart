@@ -139,7 +139,7 @@ class _SearchTabState extends State<SearchTab> {
                   leading: GradientIconCircle(icon),
                   title: Text(r.title, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: r.subtitle == null ? null : Text(r.subtitle!),
-                  trailing: Text(type, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  trailing: Text(type, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                   onTap: () {
                     FocusScope.of(context).unfocus();
                     r.onTap(context);
@@ -161,6 +161,6 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.all(24),
-        child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+        child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
       );
 }

@@ -101,7 +101,7 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
             onChanged: _setConfirmed,
           ),
           if (items.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(32),
               child: Text('No dishes yet. Tap “Add dish”.',
                   textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
@@ -110,7 +110,7 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 12, bottom: 4),
               child: Text(entry.key,
-                  style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDark, fontSize: 16)),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDark, fontSize: 16)),
             ),
             for (final m in entry.value)
               Card(

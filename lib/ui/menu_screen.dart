@@ -123,7 +123,7 @@ class _MenuScreenState extends State<MenuScreen> {
                         decoration:
                             BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(14)),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          const Text('Sample menu',
+                          Text('Sample menu',
                               style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
                           const SizedBox(height: 4),
                           Text('These are typical items with estimated prices. ${r.restaurantName} hasn’t confirmed '
@@ -135,7 +135,7 @@ class _MenuScreenState extends State<MenuScreen> {
                         key: _key('section:${entry.key}'),
                         padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
                         child: Text(entry.key,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
                       ),
                       for (final item in entry.value)

@@ -94,7 +94,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       appBar: GradientAppBar(title: const Text('Administrator Login')),
       body: AutofillGroup(
         child: ListView(padding: const EdgeInsets.all(24), children: [
-          const Icon(Icons.admin_panel_settings_outlined, size: 64, color: AppColors.primary),
+          Icon(Icons.admin_panel_settings_outlined, size: 64, color: AppColors.primary),
           const SizedBox(height: 12),
           const Text(
             'For FoodConnect Pakistan staff. Sign in with the administrator email and password set up in Firebase.',

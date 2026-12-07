@@ -108,7 +108,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                   Text(r.restaurantName ?? '',
                       style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
                   if (notBlank(r.category))
-                    Text(r.category!, style: const TextStyle(color: AppColors.textSecondary)),
+                    Text(r.category!, style: TextStyle(color: AppColors.textSecondary)),
                 ]),
               ),
             ]),
@@ -116,7 +116,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
             Wrap(spacing: 6, runSpacing: 6, children: [
               OpenStatusPill(r),
               DeliveryPill(r),
-              if (canChat) const Pill('WhatsApp', background: AppColors.secondaryContainer, color: AppColors.secondary),
+              if (canChat) Pill('WhatsApp', background: AppColors.secondaryContainer, color: AppColors.secondary),
             ]),
             const SizedBox(height: 16),
             // Quick actions
@@ -131,7 +131,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
             _infoCard(r),
             if (notBlank(r.description)) ...[
               const SectionHeaderPadless('About'),
-              Text(r.description!, style: const TextStyle(color: AppColors.textSecondary, height: 1.4)),
+              Text(r.description!, style: TextStyle(color: AppColors.textSecondary, height: 1.4)),
             ],
             const SectionHeaderPadless('Food Menu'),
           ]),
@@ -146,14 +146,14 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(16)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Contact Restaurant for Delivery',
+              Text('Contact Restaurant for Delivery',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
               const SizedBox(height: 6),
               const Text(
                   'FoodConnect Pakistan does not take orders. Call or WhatsApp the restaurant to order and arrange delivery directly.'),
               const SizedBox(height: 12),
               if (!canCall && !canChat)
-                const Text('Contact number not available yet.', style: TextStyle(color: AppColors.textSecondary)),
+                Text('Contact number not available yet.', style: TextStyle(color: AppColors.textSecondary)),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 if (canCall)
                   FilledButton.icon(onPressed: call, icon: const Icon(Icons.call), label: const Text('Call Restaurant')),
@@ -234,7 +234,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
           }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (r.menuIsSample)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
                 child: Text('Sample menu · estimated prices',
                     style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w600)),

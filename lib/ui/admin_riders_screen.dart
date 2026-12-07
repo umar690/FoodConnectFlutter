@@ -90,7 +90,7 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.only(top: 8, bottom: 24), children: [
         if (rows.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(32),
             child: Text('Nothing here.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
           ),

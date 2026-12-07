@@ -217,7 +217,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
               radius: 40,
               backgroundColor: AppColors.secondaryContainer,
               backgroundImage: _photo == null ? null : MemoryImage(_photo!.bytes),
-              child: _photo == null ? const Icon(Icons.person, size: 40, color: AppColors.secondary) : null,
+              child: _photo == null ? Icon(Icons.person, size: 40, color: AppColors.secondary) : null,
             ),
             const SizedBox(width: 16),
             OutlinedButton.icon(

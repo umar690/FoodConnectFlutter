@@ -294,7 +294,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                         : 'Switch On or Off to show or hide in the app. Tap a row to rename it, and the bin to '
                             'delete a city you added. A new city is filled automatically with the restaurants and '
                             'cafés found on the map.',
-                    style: const TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
                 if (_categories)

@@ -47,22 +47,22 @@ class AdminRowCard extends StatelessWidget {
               width: 44,
               height: 44,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: AppGradients.soft),
-              child: Text(icon, style: const TextStyle(fontSize: 20, color: AppColors.primaryDark)),
+              decoration: BoxDecoration(shape: BoxShape.circle, gradient: AppGradients.soft),
+              child: Text(icon, style: TextStyle(fontSize: 20, color: AppColors.primaryDark)),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                 if (subtitle.isNotEmpty)
-                  Text(subtitle, style: const TextStyle(color: AppColors.textSecondary)),
+                  Text(subtitle, style: TextStyle(color: AppColors.textSecondary)),
                 if ((detail ?? '').isNotEmpty)
-                  Text(detail!, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                  Text(detail!, style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                 if ((badge ?? '').isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(badge!,
-                        style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 13)),
+                        style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 13)),
                   ),
               ]),
             ),

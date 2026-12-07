@@ -135,7 +135,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 Text(label,
                     textAlign: TextAlign.center,
                     maxLines: 2,
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
               ]),
             ),
           ),
@@ -156,7 +156,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         onRefresh: _loadStats,
         child: ListView(padding: const EdgeInsets.all(16), children: [
           Text('Signed in as ${_repo.currentEmailUser?.email ?? ''}',
-              style: const TextStyle(color: AppColors.textSecondary)),
+              style: TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 16),
           const Text('Overview', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),

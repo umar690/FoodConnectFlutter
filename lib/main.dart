@@ -9,19 +9,68 @@ import 'ui/shell.dart';
 import 'ui/splash.dart';
 import 'ui/theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await ThemeSettings.instance.load();
   runApp(const FoodConnectApp());
 }
 
-class FoodConnectApp extends StatelessWidget {
+/// The app root. Applies the chosen color theme and light/dark mode, and repaints every screen
+/// when either changes (in Settings, or the phone's own dark mode when "System" is chosen).
+class FoodConnectApp extends StatefulWidget {
   const FoodConnectApp({super.key});
+
+  @override
+  State<FoodConnectApp> createState() => _FoodConnectAppState();
+}
+
+class _FoodConnectAppState extends State<FoodConnectApp> with WidgetsBindingObserver {
+  final _settings = ThemeSettings.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _apply();
+    _settings.addListener(_changed);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    _settings.removeListener(_changed);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() => _changed();
+
+  /// Returns true when the colors changed.
+  bool _apply() {
+    final dark = _settings.isDark(WidgetsBinding.instance.platformDispatcher.platformBrightness);
+    if (AppColors.palette == _settings.palette && AppColors.isDark == dark) return false;
+    AppColors.use(_settings.palette, dark: dark);
+    return true;
+  }
+
+  void _changed() {
+    if (!_apply() || !mounted) return;
+    setState(() {});
+    // Screens read AppColors directly, so rebuild all of them, not only those using Theme.of.
+    void rebuild(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(rebuild);
+    }
+
+    (context as Element).visitChildren(rebuild);
+  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'FoodConnect',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
+        themeAnimationDuration: Duration.zero,
         home: const StartUp(),
       );
 }
