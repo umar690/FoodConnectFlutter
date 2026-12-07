@@ -11,6 +11,7 @@ import '../utils/formatters.dart';
 import 'map_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'restaurant_list_screen.dart';
+import 'restaurant_registration_screen.dart';
 import 'shell.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -129,7 +130,7 @@ class HomeTab extends StatelessWidget {
               action: 'Register Restaurant',
               background: AppColors.primaryContainer,
               color: AppColors.primaryDark,
-              onTap: () => Shell.goTo(context, ShellTab.more),
+              onTap: () => RestaurantRegistrationScreen.open(context),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),

@@ -1,17 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/models.dart';
+import '../repositories/registration_repository.dart';
+import 'restaurant_registration_screen.dart';
+import 'rider_profile_screen.dart';
+import 'rider_registration_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Registration, administrator login and About.
+/// Registration, the registrations made on this device, administrator login and About.
 class MoreTab extends StatelessWidget {
   const MoreTab({super.key});
 
   /// Shown under the list; keep in step with `version:` in pubspec.yaml.
   static const version = '1.0.0';
-
-  void _comingIn(BuildContext context, int phase) =>
-      toast(context, 'This feature is being built in Phase $phase.');
 
   void _about(BuildContext context) => showDialog<void>(
         context: context,
@@ -24,6 +26,42 @@ class MoreTab extends StatelessWidget {
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
         ),
       );
+
+  /// Shows whether the restaurant registered on this device is pending, approved or rejected.
+  Future<void> _myRestaurantStatus(BuildContext context, String id) async {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    String message;
+    try {
+      final r = await RegistrationRepository.instance.myRestaurant(id);
+      if (r == null) {
+        message = 'This registration no longer exists.';
+        await MyRegistrations.instance.setRestaurantId(null);
+      } else {
+        final name = r.restaurantName ?? 'Your restaurant';
+        message = switch (r.approvalStatus) {
+          Restaurant.statusApproved => '“$name” is approved and visible in the app.',
+          Restaurant.statusRejected => '“$name” was not approved. Please contact FoodConnect Pakistan for details.',
+          _ => '“$name” is waiting for approval.',
+        };
+      }
+    } catch (e) {
+      message = 'Couldn’t check the status: $e';
+    }
+    if (!context.mounted) return;
+    Navigator.pop(context); // the progress spinner
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('My Restaurant Registration'),
+        content: Text(message),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,19 +76,33 @@ class MoreTab extends StatelessWidget {
             onTap: onTap,
           ),
         );
-    return ListView(padding: const EdgeInsets.symmetric(vertical: 12), children: [
-      option(Icons.storefront, 'Register Your Restaurant', 'Submit your restaurant for approval',
-          () => _comingIn(context, 3)),
-      option(Icons.two_wheeler, 'Register as a Delivery Rider', 'Offer delivery services in your city',
-          () => _comingIn(context, 3)),
-      option(Icons.lock_outline, 'Administrator Login', 'For FoodConnect Pakistan staff',
-          () => _comingIn(context, 4)),
-      option(Icons.info_outline, 'About FoodConnect Pakistan', 'How the app works', () => _about(context)),
-      const Padding(
-        padding: EdgeInsets.all(24),
-        child: Text('Version $version',
-            textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
-      ),
-    ]);
+    return ListenableBuilder(
+      listenable: MyRegistrations.instance,
+      builder: (context, _) {
+        final mine = MyRegistrations.instance;
+        final restaurantId = mine.restaurantId;
+        final riderId = mine.riderId;
+        return ListView(padding: const EdgeInsets.symmetric(vertical: 12), children: [
+          option(Icons.storefront, 'Register Your Restaurant', 'Submit your restaurant for approval',
+              () => RestaurantRegistrationScreen.open(context)),
+          if (restaurantId != null)
+            option(Icons.fact_check_outlined, 'My Restaurant Registration', 'Check your registration status',
+                () => _myRestaurantStatus(context, restaurantId)),
+          option(Icons.two_wheeler, 'Register as a Delivery Rider', 'Offer delivery services in your city',
+              () => RiderRegistrationScreen.open(context)),
+          if (riderId != null)
+            option(Icons.manage_accounts_outlined, 'My Rider Profile', 'Hide, pause or delete your rider profile',
+                () => RiderProfileScreen.open(context, riderId)),
+          option(Icons.lock_outline, 'Administrator Login', 'For FoodConnect Pakistan staff',
+              () => toast(context, 'This feature is being built in Phase 4.')),
+          option(Icons.info_outline, 'About FoodConnect Pakistan', 'How the app works', () => _about(context)),
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('Version $version',
+                textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
+          ),
+        ]);
+      },
+    );
   }
 }

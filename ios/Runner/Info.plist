@@ -30,6 +30,12 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a logo, cover photo or profile photo for your FoodConnect registration.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo for your FoodConnect registration.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Fill in your restaurant’s location on the registration form.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

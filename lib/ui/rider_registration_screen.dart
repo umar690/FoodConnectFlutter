@@ -1,0 +1,233 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../models/models.dart';
+import '../repositories/places_repository.dart';
+import '../repositories/registration_repository.dart';
+import '../repositories/selected_city.dart';
+import '../utils/validators.dart';
+import 'form_widgets.dart';
+import 'theme.dart';
+
+/// Rider registration. The profile starts unverified and appears in the rider directory only
+/// after FoodConnect Pakistan verifies it, and only because the rider agreed to show it.
+class RiderRegistrationScreen extends StatefulWidget {
+  const RiderRegistrationScreen({super.key});
+
+  static Future<void> open(BuildContext context) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const RiderRegistrationScreen()));
+
+  @override
+  State<RiderRegistrationScreen> createState() => _RiderRegistrationScreenState();
+}
+
+class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _whatsapp = TextEditingController();
+  final _areas = TextEditingController();
+  final _hours = TextEditingController();
+  final _charges = TextEditingController();
+
+  City? _city = SelectedCity.instance.city;
+  bool _whatsappSame = true;
+  String _vehicle = DeliveryRider.vehicleMotorcycle;
+  bool _consent = false;
+  PickedPhoto? _photo;
+  Set<RiderField> _errors = {};
+  bool _busy = false;
+
+  late final List<City> _cities = CityRepository.instance.activeCities;
+
+  @override
+  void dispose() {
+    for (final c in [_name, _phone, _whatsapp, _areas, _hours, _charges]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String? _err(RiderField f, String message) => _errors.contains(f) ? message : null;
+
+  Future<void> _submit({bool withoutPhoto = false}) async {
+    FocusScope.of(context).unfocus();
+    final whatsappText = _whatsappSame ? _phone.text.trim() : _whatsapp.text.trim();
+    final errors = RiderValidator.validate(
+      name: _name.text,
+      phone: _phone.text,
+      whatsapp: whatsappText,
+      cityId: _city?.cityId,
+      areasText: _areas.text,
+      vehicle: _vehicle,
+      hours: _hours.text,
+      chargesText: _charges.text,
+      consent: _consent,
+    );
+    setState(() => _errors = errors);
+    if (errors.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(fixFieldsMessage)));
+      return;
+    }
+
+    final rider = DeliveryRider(
+      riderName: _name.text.trim(),
+      phoneNumber: _phone.text.trim(),
+      whatsappNumber: whatsappText,
+      cityId: _city!.cityId,
+      cityName: _city!.cityName,
+      serviceAreas: RiderValidator.parseAreas(_areas.text),
+      vehicleType: _vehicle,
+      workingHours: _hours.text.trim(),
+      deliveryCharges: RiderValidator.parseCharges(_charges.text),
+    );
+
+    setState(() => _busy = true);
+    try {
+      await RegistrationRepository.instance.registerRider(rider, photo: withoutPhoto ? null : _photo?.file);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await showSubmitted(context,
+          title: 'Registration submitted',
+          body: 'Thank you! Your profile will appear in the rider directory after FoodConnect Pakistan '
+              'verifies it. You can hide or delete it any time from More → My Rider Profile.');
+    } on PhotoUploadException {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (await askSubmitWithoutPhotos(context, single: true)) _submit(withoutPhoto: true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await showSubmitError(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Rider Registration')),
+      body: AbsorbPointer(
+        absorbing: _busy,
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration:
+                BoxDecoration(color: AppColors.secondaryContainer, borderRadius: BorderRadius.circular(14)),
+            child: const Text('Your profile is checked by FoodConnect Pakistan before it is shown. Customers '
+                'contact you directly; the app never assigns orders to you.'),
+          ),
+
+          const FormSection('Profile photo (optional)'),
+          Row(children: [
+            CircleAvatar(
+              radius: 40,
+              backgroundColor: AppColors.secondaryContainer,
+              backgroundImage: _photo == null ? null : MemoryImage(_photo!.bytes),
+              child: _photo == null ? const Icon(Icons.person, size: 40, color: AppColors.secondary) : null,
+            ),
+            const SizedBox(width: 16),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final p = await pickPhoto(context, maxSide: 720);
+                if (p != null) setState(() => _photo = p);
+              },
+              icon: const Icon(Icons.add_a_photo_outlined),
+              label: Text(_photo == null ? 'Add photo' : 'Change photo'),
+            ),
+          ]),
+
+          const FormSection('Your details'),
+          FormTextField(
+              controller: _name,
+              label: 'Full name',
+              keyboard: TextInputType.name,
+              capitalization: TextCapitalization.words,
+              error: _err(RiderField.name, 'Enter your full name')),
+          FormTextField(
+              controller: _phone,
+              label: 'Contact number',
+              keyboard: TextInputType.phone,
+              error: _err(RiderField.phone, phoneError)),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('WhatsApp is on the same number'),
+            value: _whatsappSame,
+            onChanged: (v) => setState(() => _whatsappSame = v ?? true),
+          ),
+          if (!_whatsappSame)
+            FormTextField(
+                controller: _whatsapp,
+                label: 'WhatsApp number',
+                keyboard: TextInputType.phone,
+                error: _err(RiderField.whatsapp, phoneError)),
+
+          const FormSection('Where and when you deliver'),
+          FormDropdown(
+              label: 'City',
+              items: [for (final c in _cities) c.cityName],
+              value: _city?.cityName,
+              onChanged: (v) => setState(() => _city = _cities.where((c) => c.cityName == v).firstOrNull),
+              error: _err(RiderField.city, 'Choose your city')),
+          FormTextField(
+              controller: _areas,
+              label: 'Delivery areas',
+              helper: 'Separate areas with commas, e.g. Model Town, Main Bazaar',
+              maxLines: 3,
+              capitalization: TextCapitalization.words,
+              error: _err(RiderField.areas, 'Enter 1 to 15 areas, separated by commas')),
+          const Text('Vehicle type', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, children: [
+            for (final v in const [
+              DeliveryRider.vehicleMotorcycle,
+              DeliveryRider.vehicleBicycle,
+              DeliveryRider.vehicleOther,
+            ])
+              ChoiceChip(label: Text(v), selected: _vehicle == v, onSelected: (_) => setState(() => _vehicle = v)),
+          ]),
+          const SizedBox(height: 16),
+          FormTextField(
+              controller: _hours,
+              label: 'Working hours',
+              helper: 'e.g. 11:00 AM – 11:00 PM, every day',
+              error: _err(RiderField.hours, 'Enter your working hours')),
+          FormTextField(
+              controller: _charges,
+              label: 'Delivery charges (Rs., optional)',
+              keyboard: TextInputType.number,
+              inputFormatters: digitsOnly,
+              error: _err(RiderField.charges, 'Enter an amount from 0 to 5000, or leave empty')),
+
+          const FormSection('Consent'),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _consent,
+            onChanged: (v) => setState(() {
+              _consent = v ?? false;
+              if (_consent) _errors.remove(RiderField.consent);
+            }),
+            title: const Text(
+                'I agree that my name, photo, phone and WhatsApp numbers, areas, hours and charges are shown '
+                'publicly in FoodConnect Pakistan after verification. I can hide or delete my profile at any time.',
+                style: TextStyle(fontSize: 14)),
+          ),
+          if (_errors.contains(RiderField.consent)) const FieldError('Please agree to show your details publicly'),
+
+          const SizedBox(height: 24),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52), backgroundColor: AppColors.secondary),
+            onPressed: _busy ? null : () => _submit(),
+            child: _busy
+                ? const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                    SizedBox(width: 12),
+                    Text('Submitting…'),
+                  ])
+                : const Text('Submit for verification'),
+          ),
+        ]),
+      ),
+    );
+  }
+}

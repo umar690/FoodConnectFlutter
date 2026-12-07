@@ -44,6 +44,9 @@ dependencies:
   url_launcher: ^6.3.3
   flutter_map: ^8.4.0
   latlong2: ^0.10.1
+  firebase_storage: ^14.1.0
+  image_picker: ^1.2.4
+  geolocator: ^14.1.2
 
 dev_dependencies:
   flutter_test:

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'repositories/backend.dart';
 import 'repositories/map_places.dart';
 import 'repositories/places_repository.dart';
+import 'repositories/registration_repository.dart';
 import 'repositories/selected_city.dart';
 import 'ui/shell.dart';
 import 'ui/splash.dart';
@@ -51,6 +52,7 @@ class _StartUpState extends State<StartUp> {
         CityRepository.instance.refresh(),
         CategoryRepository.instance.refresh(),
         SelectedCity.instance.load(),
+        MyRegistrations.instance.load(),
       ]);
     } catch (e) {
       debugPrint('Start-up: $e');
