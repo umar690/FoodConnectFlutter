@@ -11,15 +11,30 @@ on:
 jobs:
   build-ios:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
-      - uses: subosito/flutter-action@v2
+      # Flutter straight from its GitHub repository (a shallow clone of the release tag):
+      # much smaller than the 2 GB release archive, which downloads very slowly here.
+      # Saved between runs, so later builds skip this.
+      - name: Cache Flutter
+        uses: actions/cache@v4
         with:
-          flutter-version: 3.50.1
-          channel: stable
-          cache: true
+          path: |
+            ~/flutter
+            ~/.pub-cache
+          key: flutter-3.50.1-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Install Flutter 3.50.1
+        run: |
+          if [ ! -x "$HOME/flutter/bin/flutter" ]; then
+            git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git "$HOME/flutter"
+          fi
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          "$HOME/flutter/bin/flutter" config --no-analytics --no-cli-animations
+          "$HOME/flutter/bin/flutter" precache --ios --no-android
+          "$HOME/flutter/bin/flutter" --version
 
       - name: Get packages
         run: flutter pub get
