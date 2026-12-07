@@ -1,20 +1,32 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
+import '../repositories/admin_repository.dart';
 import '../repositories/places_repository.dart';
 import '../repositories/registration_repository.dart';
 import '../repositories/selected_city.dart';
 import '../utils/validators.dart';
 import 'form_widgets.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 /// Rider registration. The profile starts unverified and appears in the rider directory only
 /// after FoodConnect Pakistan verifies it, and only because the rider agreed to show it.
+///
+/// An administrator can edit a rider's information; their photo, status and consent stay as
+/// they are.
 class RiderRegistrationScreen extends StatefulWidget {
-  const RiderRegistrationScreen({super.key});
+  const RiderRegistrationScreen({super.key, this.adminEditId});
+
+  /// The rider an administrator edits; null for a new registration.
+  final String? adminEditId;
 
   static Future<void> open(BuildContext context) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => const RiderRegistrationScreen()));
+
+  /// Administrator: edit a rider. True when saved.
+  static Future<bool?> openAdminEdit(BuildContext context, String riderId) => Navigator.push<bool>(
+      context, MaterialPageRoute(builder: (_) => RiderRegistrationScreen(adminEditId: riderId)));
 
   @override
   State<RiderRegistrationScreen> createState() => _RiderRegistrationScreenState();
@@ -38,6 +50,81 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
 
   late final List<City> _cities = CityRepository.instance.activeCities;
 
+  /// The profile an administrator is editing.
+  DeliveryRider? _editing;
+  bool _loading = false;
+
+  bool get _admin => widget.adminEditId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_admin) _load(widget.adminEditId!);
+  }
+
+  Future<void> _load(String id) async {
+    setState(() => _loading = true);
+    try {
+      final r = await AdminRepository.instance.rider(id);
+      if (!mounted) return;
+      if (r == null) {
+        toast(context, 'This entry no longer exists.');
+        Navigator.pop(context);
+        return;
+      }
+      setState(() {
+        _editing = r;
+        _name.text = r.riderName ?? '';
+        _phone.text = r.phoneNumber ?? '';
+        final wa = r.whatsappNumber?.trim() ?? '';
+        _whatsappSame = wa.isEmpty || wa == r.phoneNumber;
+        if (!_whatsappSame) _whatsapp.text = wa;
+        final cityId = r.cityId;
+        if (cityId != null) {
+          var city = _cities.where((c) => c.cityId == cityId).firstOrNull;
+          if (city == null) {
+            city = CityRepository.instance.findById(cityId) ?? City(cityId, r.cityName ?? cityId, '', 0, 0);
+            _cities.add(city);
+          }
+          _city = city;
+        }
+        _areas.text = r.serviceAreas.join(', ');
+        _vehicle = r.vehicleType ?? DeliveryRider.vehicleMotorcycle;
+        _hours.text = r.workingHours ?? '';
+        if (r.deliveryCharges != null) _charges.text = r.deliveryCharges!.round().toString();
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      toast(context, 'Couldn’t load: $e');
+      Navigator.pop(context);
+    }
+  }
+
+  Future<void> _saveAsAdmin(DeliveryRider rider) async {
+    final e = _editing!;
+    rider
+      ..riderId = e.riderId
+      ..profileImage = e.profileImage
+      ..isVerified = e.isVerified
+      ..isAvailable = e.isAvailable
+      ..publicContactConsent = e.publicContactConsent
+      ..ownerUid = e.ownerUid
+      ..deactivatedByAdmin = e.deactivatedByAdmin
+      ..createdAt = e.createdAt;
+    setState(() => _busy = true);
+    try {
+      await AdminRepository.instance.saveRider(rider);
+      if (!mounted) return;
+      toast(context, 'Saved');
+      Navigator.pop(context, true);
+    } catch (err) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await showSubmitError(context, err);
+    }
+  }
+
   @override
   void dispose() {
     for (final c in [_name, _phone, _whatsapp, _areas, _hours, _charges]) {
@@ -60,7 +147,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       vehicle: _vehicle,
       hours: _hours.text,
       chargesText: _charges.text,
-      consent: _consent,
+      consent: _admin || _consent,
     );
     setState(() => _errors = errors);
     if (errors.isNotEmpty) {
@@ -79,6 +166,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       workingHours: _hours.text.trim(),
       deliveryCharges: RiderValidator.parseCharges(_charges.text),
     );
+    if (_admin) return _saveAsAdmin(rider);
 
     setState(() => _busy = true);
     try {
@@ -102,8 +190,12 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final title = _admin ? 'Edit rider' : 'Rider Registration';
+    if (_loading) {
+      return Scaffold(appBar: AppBar(title: Text(title)), body: const Center(child: CircularProgressIndicator()));
+    }
     return Scaffold(
-      appBar: AppBar(title: const Text('Rider Registration')),
+      appBar: AppBar(title: Text(title)),
       body: AbsorbPointer(
         absorbing: _busy,
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
@@ -111,10 +203,14 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
             padding: const EdgeInsets.all(14),
             decoration:
                 BoxDecoration(color: AppColors.secondaryContainer, borderRadius: BorderRadius.circular(14)),
-            child: const Text('Your profile is checked by FoodConnect Pakistan before it is shown. Customers '
-                'contact you directly; the app never assigns orders to you.'),
+            child: Text(_admin
+                ? 'Edit the rider’s information. Their photo and their consent to show contact details stay as '
+                    'the rider set them.'
+                : 'Your profile is checked by FoodConnect Pakistan before it is shown. Customers '
+                    'contact you directly; the app never assigns orders to you.'),
           ),
 
+          if (!_admin) ...[
           const FormSection('Profile photo (optional)'),
           Row(children: [
             CircleAvatar(
@@ -133,6 +229,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
               label: Text(_photo == null ? 'Add photo' : 'Change photo'),
             ),
           ]),
+          ],
 
           const FormSection('Your details'),
           FormTextField(
@@ -197,6 +294,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
               inputFormatters: digitsOnly,
               error: _err(RiderField.charges, 'Enter an amount from 0 to 5000, or leave empty')),
 
+          if (!_admin) ...[
           const FormSection('Consent'),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
@@ -212,6 +310,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
                 style: TextStyle(fontSize: 14)),
           ),
           if (_errors.contains(RiderField.consent)) const FieldError('Please agree to show your details publicly'),
+          ],
 
           const SizedBox(height: 24),
           FilledButton(
@@ -219,12 +318,12 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
                 minimumSize: const Size.fromHeight(52), backgroundColor: AppColors.secondary),
             onPressed: _busy ? null : () => _submit(),
             child: _busy
-                ? const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-                    SizedBox(width: 12),
-                    Text('Submitting…'),
+                ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                    const SizedBox(width: 12),
+                    Text(_admin ? 'Saving…' : 'Submitting…'),
                   ])
-                : const Text('Submit for verification'),
+                : Text(_admin ? 'Save rider' : 'Submit for verification'),
           ),
         ]),
       ),

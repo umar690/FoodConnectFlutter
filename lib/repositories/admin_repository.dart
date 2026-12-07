@@ -1,0 +1,378 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../models/models.dart';
+import '../utils/map_places_parser.dart';
+import 'backend.dart';
+import 'places_repository.dart';
+
+/// Raised when the account signs in fine but isn't listed in /Admins.
+class NotAdminException implements Exception {
+  @override
+  String toString() => 'This account isn’t an administrator.';
+}
+
+/// The city still has restaurants registered by their owners, so it isn't deleted.
+class CityInUseException implements Exception {
+  final int registeredRestaurants;
+
+  CityInUseException(this.registeredRestaurants);
+
+  @override
+  String toString() => '$registeredRestaurants registered restaurant(s) are in this city';
+}
+
+/// What [AdminRepository.importStarterData] wrote.
+class ImportResult {
+  final int restaurants, menuItems, cities, categories;
+
+  ImportResult(this.restaurants, this.menuItems, this.cities, this.categories);
+}
+
+/// Numbers for the administrator dashboard.
+class AdminStats {
+  int restaurantsApproved = 0, restaurantsPending = 0, restaurantsRejected = 0, menuItems = 0;
+  int ridersVerified = 0, ridersPending = 0, ridersDeactivated = 0;
+  int cities = 0, categories = 0;
+  bool starterImported = false;
+}
+
+enum RiderTab { pending, verified, deactivated }
+
+/// Splits restaurants and riders into the administrator's tabs.
+class AdminFilters {
+  AdminFilters._();
+
+  /// A missing or unknown status counts as pending.
+  static String normalizedStatus(Restaurant r) =>
+      r.approvalStatus == Restaurant.statusApproved || r.approvalStatus == Restaurant.statusRejected
+          ? r.approvalStatus
+          : Restaurant.statusPending;
+
+  static List<Restaurant> withStatus(List<Restaurant> all, String status) =>
+      all.where((r) => normalizedStatus(r) == status).toList();
+
+  static RiderTab tabOf(DeliveryRider r) {
+    if (r.deactivatedByAdmin) return RiderTab.deactivated;
+    return r.isVerified ? RiderTab.verified : RiderTab.pending;
+  }
+
+  static List<DeliveryRider> inTab(List<DeliveryRider> all, RiderTab tab) => all.where((r) => tabOf(r) == tab).toList();
+
+  /// Publicly listed only while verified, available and consenting.
+  static bool isPublic(DeliveryRider r) =>
+      r.isVerified && !r.deactivatedByAdmin && r.isAvailable && r.publicContactConsent;
+
+  /// "Rahim Yar Khan" → "rahim_yar_khan" (document id for new cities and categories).
+  static String slug(String name) {
+    const accents = {'á': 'a', 'à': 'a', 'â': 'a', 'ä': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', 'í': 'i',
+        'ï': 'i', 'ó': 'o', 'ô': 'o', 'ö': 'o', 'ú': 'u', 'ü': 'u', 'ç': 'c', 'ñ': 'n'};
+    final plain = name.trim().toLowerCase().split('').map((c) => accents[c] ?? c).join();
+    return plain.replaceAll(RegExp('[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_|_$'), '');
+  }
+}
+
+/// Administrator access. An administrator is a Firebase email/password user whose uid has a
+/// document in the Firestore "Admins" collection (created by hand in the Firebase console).
+/// No admin credentials are stored in the app; the Firestore rules enforce every admin write.
+class AdminRepository {
+  AdminRepository._();
+
+  static final instance = AdminRepository._();
+
+  /// Firestore allows 500 writes per batch; stay below it.
+  static const _batchSize = 400;
+
+  FirebaseFirestore get _db => Backend.db;
+
+  /// The signed-in email user, or null (anonymous users are never administrators).
+  User? get currentEmailUser {
+    if (!Backend.isConfigured) return null;
+    final user = FirebaseAuth.instance.currentUser;
+    return user != null && !user.isAnonymous ? user : null;
+  }
+
+  Future<User> signIn(String email, String password) async {
+    if (!Backend.isConfigured) throw NotConfiguredException();
+    final auth = FirebaseAuth.instance;
+    final result = await auth.signInWithEmailAndPassword(email: email.trim(), password: password);
+    final user = result.user;
+    if (user == null) throw StateError('Sign-in failed');
+    bool admin;
+    try {
+      admin = await _isAdmin(user);
+    } catch (_) {
+      await auth.signOut();
+      rethrow;
+    }
+    if (!admin) {
+      await auth.signOut();
+      throw NotAdminException();
+    }
+    return user;
+  }
+
+  /// Whether the signed-in email user is an administrator.
+  Future<bool> isCurrentAdmin() async {
+    final user = currentEmailUser;
+    return user != null && await _isAdmin(user);
+  }
+
+  Future<bool> _isAdmin(User user) async => (await _db.collection(Backend.admins).doc(user.uid).get()).exists;
+
+  Future<void> signOut() => FirebaseAuth.instance.signOut();
+
+  DocumentReference<Map<String, dynamic>> get _configDoc =>
+      _db.collection(Backend.config).doc(Backend.appConfigDoc);
+
+  // ---------------- Starter data ----------------
+
+  /// Copies the bundled cities, categories, Hasilpur restaurants and their sample menus into
+  /// Firestore. Fixed document ids, so running it again updates the same documents instead of
+  /// creating duplicates.
+  Future<ImportResult> importStarterData() async {
+    final data = await StarterDataSource.instance.parsed();
+    final writes = <(DocumentReference<Map<String, dynamic>>, Map<String, dynamic>)>[];
+    final cities = CityRepository.instance.allCitiesIncludingInactive;
+    for (final c in cities) {
+      writes.add((_db.collection(Backend.cities).doc(c.cityId), c.toMap()));
+    }
+    final categories = CategoryRepository.instance.allCategoriesIncludingInactive;
+    for (final c in categories) {
+      writes.add((_db.collection(Backend.categories).doc(c.categoryId), c.toMap()));
+    }
+    for (final r in data.restaurants) {
+      final map = r.toMap()..['ownerUid'] = null;
+      writes.add((_db.collection(Backend.restaurants).doc(r.restaurantId), map));
+    }
+    var itemCount = 0;
+    for (final items in data.menus.values) {
+      for (final item in items) {
+        writes.add((_db.collection(Backend.menuItems).doc(item.itemId), item.toMap()));
+        itemCount++;
+      }
+    }
+    // From now on Firestore alone decides which restaurants exist, so deleting or hiding a
+    // starter restaurant really hides it.
+    writes.add((_configDoc, {Backend.starterImportedField: true, 'starterDataImportedAt': DateTime.now()}));
+
+    for (var start = 0; start < writes.length; start += _batchSize) {
+      final batch = _db.batch();
+      for (final (ref, value) in writes.sublist(start, (start + _batchSize).clamp(0, writes.length))) {
+        batch.set(ref, value);
+      }
+      await batch.commit();
+    }
+    return ImportResult(data.restaurants.length, itemCount, cities.length, categories.length);
+  }
+
+  // ---------------- Statistics ----------------
+
+  Future<AdminStats> loadStats() async {
+    final results = await Future.wait([
+      _db.collection(Backend.restaurants).get(),
+      _db.collection(Backend.riders).get(),
+      _db.collection(Backend.menuItems).count().get(),
+      _db.collection(Backend.cities).get(),
+      _db.collection(Backend.categories).get(),
+    ]);
+    // Config is optional: a failure means "not imported".
+    DocumentSnapshot<Map<String, dynamic>>? config;
+    try {
+      config = await _configDoc.get();
+    } catch (_) {}
+
+    final s = AdminStats();
+    final restaurants = results[0] as QuerySnapshot<Map<String, dynamic>>;
+    for (final d in restaurants.docs) {
+      final status = d.data()['approvalStatus'];
+      if (status == Restaurant.statusApproved) {
+        s.restaurantsApproved++;
+      } else if (status == Restaurant.statusRejected) {
+        s.restaurantsRejected++;
+      } else {
+        s.restaurantsPending++;
+      }
+    }
+    for (final d in (results[1] as QuerySnapshot<Map<String, dynamic>>).docs) {
+      if (d.data()['deactivatedByAdmin'] == true) {
+        s.ridersDeactivated++;
+      } else if (d.data()['isVerified'] == true) {
+        s.ridersVerified++;
+      } else {
+        s.ridersPending++;
+      }
+    }
+    s.menuItems = (results[2] as AggregateQuerySnapshot).count ?? 0;
+    s.cities = (results[3] as QuerySnapshot).size;
+    s.categories = (results[4] as QuerySnapshot).size;
+    s.starterImported = config?.data()?[Backend.starterImportedField] == true;
+    // Without the Config flag, restaurants already in Firestore mean an import ran before.
+    if (!s.starterImported && config == null) s.starterImported = restaurants.docs.isNotEmpty;
+    return s;
+  }
+
+  // ---------------- Restaurants ----------------
+
+  /// Every restaurant in Firestore (any status), newest first.
+  Future<List<Restaurant>> allRestaurants() async {
+    final snap = await _db.collection(Backend.restaurants).get();
+    final list = <Restaurant>[];
+    for (final d in snap.docs) {
+      try {
+        list.add(Restaurant.fromMap(d.id, d.data()));
+      } catch (_) {
+        // skip malformed documents
+      }
+    }
+    list.sort((a, b) {
+      final da = a.createdAt, db = b.createdAt;
+      if (da == null || db == null) return da == null ? (db == null ? 0 : 1) : -1;
+      return db.compareTo(da);
+    });
+    return list;
+  }
+
+  /// One restaurant straight from Firestore, whatever its status (null if it doesn't exist).
+  Future<Restaurant?> restaurant(String id) async {
+    final d = await _db.collection(Backend.restaurants).doc(id).get();
+    final data = d.data();
+    return data == null ? null : Restaurant.fromMap(d.id, data);
+  }
+
+  /// Approve or reject a registration (or move an approved restaurant back to pending).
+  Future<void> setApprovalStatus(String id, String status) =>
+      _db.collection(Backend.restaurants).doc(id).update({'approvalStatus': status});
+
+  Future<void> setFeatured(String id, bool featured) =>
+      _db.collection(Backend.restaurants).doc(id).update({'isFeatured': featured});
+
+  Future<void> setMenuIsSample(String id, bool sample) =>
+      _db.collection(Backend.restaurants).doc(id).update({'menuIsSample': sample});
+
+  /// Adds (no id yet → approved immediately) or replaces a restaurant. Returns its id.
+  Future<String> saveRestaurant(Restaurant r) async {
+    final isNew = r.restaurantId.isEmpty;
+    final doc = isNew ? _db.collection(Backend.restaurants).doc() : _db.collection(Backend.restaurants).doc(r.restaurantId);
+    if (isNew) {
+      r
+        ..approvalStatus = Restaurant.statusApproved
+        ..createdAt = DateTime.now();
+    }
+    r.restaurantId = doc.id;
+    await doc.set(r.toMap());
+    return doc.id;
+  }
+
+  /// Deletes a restaurant and all of its dishes.
+  Future<void> deleteRestaurant(String id) async {
+    final items = await _db.collection(Backend.menuItems).where('restaurantId', isEqualTo: id).get();
+    final refs = [for (final d in items.docs) d.reference];
+    for (var start = 0; start < refs.length; start += _batchSize) {
+      final batch = _db.batch();
+      for (final ref in refs.sublist(start, (start + _batchSize).clamp(0, refs.length))) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+    // The restaurant goes last, so a failure part-way never leaves dishes without it.
+    await _db.collection(Backend.restaurants).doc(id).delete();
+  }
+
+  // ---------------- Menus ----------------
+
+  /// The restaurant's dishes straight from Firestore.
+  Future<List<MenuItem>> menu(String restaurantId) async {
+    final snap = await _db.collection(Backend.menuItems).where('restaurantId', isEqualTo: restaurantId).get();
+    return [for (final d in snap.docs) MenuItem.fromMap(d.id, d.data())];
+  }
+
+  /// Adds (no id yet) or replaces a dish.
+  Future<void> saveMenuItem(MenuItem item) async {
+    final doc =
+        item.itemId.isEmpty ? _db.collection(Backend.menuItems).doc() : _db.collection(Backend.menuItems).doc(item.itemId);
+    item.itemId = doc.id;
+    await doc.set(item.toMap());
+  }
+
+  Future<void> deleteMenuItem(String itemId) => _db.collection(Backend.menuItems).doc(itemId).delete();
+
+  // ---------------- Riders ----------------
+
+  /// Every rider profile, by name.
+  Future<List<DeliveryRider>> allRiders() async {
+    final snap = await _db.collection(Backend.riders).get();
+    final list = <DeliveryRider>[];
+    for (final d in snap.docs) {
+      try {
+        list.add(DeliveryRider.fromMap(d.id, d.data()));
+      } catch (_) {
+        // skip malformed documents
+      }
+    }
+    list.sort((a, b) => (a.riderName ?? '').toLowerCase().compareTo((b.riderName ?? '').toLowerCase()));
+    return list;
+  }
+
+  Future<DeliveryRider?> rider(String id) async {
+    final d = await _db.collection(Backend.riders).doc(id).get();
+    final data = d.data();
+    return data == null ? null : DeliveryRider.fromMap(d.id, data);
+  }
+
+  /// Verify (shown publicly if the rider also consents and is available) or un-verify.
+  Future<void> setRiderVerified(String id, bool verified) =>
+      _db.collection(Backend.riders).doc(id).update({'isVerified': verified, 'deactivatedByAdmin': false});
+
+  /// Deactivate: un-verified and flagged, so the rider can't switch the profile back on.
+  /// Reactivate restores verification.
+  Future<void> setRiderDeactivated(String id, bool deactivated) => _db
+      .collection(Backend.riders)
+      .doc(id)
+      .update({'deactivatedByAdmin': deactivated, 'isVerified': !deactivated});
+
+  Future<void> saveRider(DeliveryRider rider) =>
+      _db.collection(Backend.riders).doc(rider.riderId).set(rider.toMap());
+
+  Future<void> deleteRider(String id) => _db.collection(Backend.riders).doc(id).delete();
+
+  // ---------------- Cities and categories ----------------
+
+  Future<void> saveCity(City city) async {
+    await _db.collection(Backend.cities).doc(city.cityId).set(city.toMap());
+    CityRepository.instance.put(city.copy());
+  }
+
+  /// Deletes a city the administrator added, with the places imported into it from the map.
+  /// Refuses ([CityInUseException]) while restaurants registered by their owners are in it.
+  /// Returns the number of map places removed.
+  Future<int> deleteCity(String cityId) async {
+    final snap = await _db.collection(Backend.restaurants).where('cityId', isEqualTo: cityId).get();
+    final mapPlaces = <DocumentReference>[];
+    var registered = 0;
+    for (final d in snap.docs) {
+      if (d.data()['source'] == MapPlacesParser.sourceOsm) {
+        mapPlaces.add(d.reference);
+      } else {
+        registered++;
+      }
+    }
+    if (registered > 0) throw CityInUseException(registered);
+    for (var start = 0; start < mapPlaces.length; start += _batchSize) {
+      final batch = _db.batch();
+      for (final ref in mapPlaces.sublist(start, (start + _batchSize).clamp(0, mapPlaces.length))) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+    // The city goes last, so a failure part-way never leaves restaurants without their city.
+    await _db.collection(Backend.cities).doc(cityId).delete();
+    CityRepository.instance.remove(cityId);
+    return mapPlaces.length;
+  }
+
+  Future<void> saveCategory(Category category) async {
+    await _db.collection(Backend.categories).doc(category.categoryId).set(category.toMap());
+    CategoryRepository.instance.put(category.copy());
+  }
+}

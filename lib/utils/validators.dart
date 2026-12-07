@@ -56,6 +56,42 @@ class RestaurantValidator {
     return errors;
   }
 
+  /// Administrator form: the same checks, but what the administrator doesn't know (owner,
+  /// description, phone numbers, map location, hours, delivery) may stay empty.
+  static Set<RestaurantField> validateAdmin({
+    String? name,
+    String? owner,
+    String? cityId,
+    String? area,
+    String? address,
+    String? category,
+    String? phone,
+    String? whatsapp,
+    String? opening,
+    String? closing,
+    String? description,
+    String? locationText,
+    String? delivery,
+    String? chargesText,
+  }) {
+    final errors = validate(
+        name: name, owner: owner, cityId: cityId, area: area, address: address, category: category,
+        phone: phone, whatsapp: whatsapp, opening: opening, closing: closing, description: description,
+        locationText: locationText, delivery: delivery, chargesText: chargesText);
+    if (_len(owner) == 0) errors.remove(RestaurantField.owner);
+    if (_len(description) == 0) errors.remove(RestaurantField.description);
+    if (_len(phone) == 0) errors.remove(RestaurantField.phone);
+    if (_len(whatsapp) == 0) errors.remove(RestaurantField.whatsapp);
+    if (_len(locationText) == 0) errors.remove(RestaurantField.location);
+    if (_len(opening) == 0 && _len(closing) == 0) {
+      errors
+        ..remove(RestaurantField.opening)
+        ..remove(RestaurantField.closing);
+    }
+    if (delivery == null) errors.remove(RestaurantField.delivery);
+    return errors;
+  }
+
   static Set<ItemField> validateItem(String? name, String? section, String? price) {
     final errors = <ItemField>{};
     if (_len(name) < 2) errors.add(ItemField.name);

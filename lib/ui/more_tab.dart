@@ -2,11 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
 import '../repositories/registration_repository.dart';
+import 'admin_login_screen.dart';
 import 'restaurant_registration_screen.dart';
 import 'rider_profile_screen.dart';
 import 'rider_registration_screen.dart';
 import 'theme.dart';
-import 'widgets.dart';
 
 /// Registration, the registrations made on this device, administrator login and About.
 class MoreTab extends StatelessWidget {
@@ -94,7 +94,7 @@ class MoreTab extends StatelessWidget {
             option(Icons.manage_accounts_outlined, 'My Rider Profile', 'Hide, pause or delete your rider profile',
                 () => RiderProfileScreen.open(context, riderId)),
           option(Icons.lock_outline, 'Administrator Login', 'For FoodConnect Pakistan staff',
-              () => toast(context, 'This feature is being built in Phase 4.')),
+              () => AdminLoginScreen.open(context)),
           option(Icons.info_outline, 'About FoodConnect Pakistan', 'How the app works', () => _about(context)),
           const Padding(
             padding: EdgeInsets.all(24),

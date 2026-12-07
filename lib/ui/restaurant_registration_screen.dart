@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
+import '../repositories/admin_repository.dart';
 import '../repositories/places_repository.dart';
 import '../repositories/registration_repository.dart';
 import '../repositories/selected_city.dart';
@@ -10,14 +11,29 @@ import '../utils/validators.dart';
 import 'form_widgets.dart';
 import 'menu_item_dialog.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 /// Restaurant registration. The restaurant is saved as "pending" with the owner's own
 /// (optional) menu, and appears in the app only after an administrator approves it.
+///
+/// Administrator mode adds a restaurant (approved immediately) or edits one; photos and the
+/// menu are left out there (the menu has its own editor).
 class RestaurantRegistrationScreen extends StatefulWidget {
-  const RestaurantRegistrationScreen({super.key});
+  const RestaurantRegistrationScreen({super.key, this.admin = false, this.restaurantId});
+
+  final bool admin;
+
+  /// The restaurant an administrator edits; null adds a new one.
+  final String? restaurantId;
 
   static Future<void> open(BuildContext context) => Navigator.push(
       context, MaterialPageRoute(builder: (_) => const RestaurantRegistrationScreen()));
+
+  /// Administrator: add ([restaurantId] null) or edit a restaurant. True when saved.
+  static Future<bool?> openAdmin(BuildContext context, [String? restaurantId]) => Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+          builder: (_) => RestaurantRegistrationScreen(admin: true, restaurantId: restaurantId)));
 
   @override
   State<RestaurantRegistrationScreen> createState() => _RestaurantRegistrationScreenState();
@@ -47,10 +63,120 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
   Set<RestaurantField> _errors = {};
   bool _busy = false, _locating = false;
 
+  /// The restaurant being edited (administrator); its other fields are kept when saving.
+  Restaurant? _editing;
+  bool _loading = false;
+
   late final List<City> _cities = CityRepository.instance.activeCities;
   late final List<String> _categories = [
     for (final c in CategoryRepository.instance.activeCategories) c.categoryName,
   ];
+
+  bool get _admin => widget.admin;
+
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.restaurantId;
+    if (_admin && id != null) _load(id);
+  }
+
+  Future<void> _load(String id) async {
+    setState(() => _loading = true);
+    try {
+      final r = await AdminRepository.instance.restaurant(id);
+      if (!mounted) return;
+      if (r == null) {
+        toast(context, 'This entry no longer exists.');
+        Navigator.pop(context);
+        return;
+      }
+      setState(() {
+        _editing = r;
+        _fill(r);
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      toast(context, 'Couldn’t load: $e');
+      Navigator.pop(context);
+    }
+  }
+
+  void _fill(Restaurant r) {
+    _name.text = r.restaurantName ?? '';
+    _owner.text = r.ownerName ?? '';
+    final category = r.category?.trim();
+    if (category != null && category.isNotEmpty) {
+      if (!_categories.contains(category)) _categories.add(category);
+      _category = category;
+    }
+    _description.text = r.description ?? '';
+    _phone.text = r.phoneNumber ?? '';
+    final wa = r.whatsappNumber?.trim() ?? '';
+    _whatsappSame = wa.isEmpty || wa == r.phoneNumber;
+    if (!_whatsappSame) _whatsapp.text = wa;
+    final cityId = r.cityId;
+    if (cityId != null) {
+      var city = _cities.where((c) => c.cityId == cityId).firstOrNull;
+      if (city == null) {
+        city = CityRepository.instance.findById(cityId) ?? City(cityId, r.cityName ?? cityId, '', 0, 0);
+        _cities.add(city);
+      }
+      _city = city;
+    }
+    _area.text = r.area ?? '';
+    _address.text = r.address ?? '';
+    if (r.hasLocation) _location.text = LocationParser.format(r.latitude, r.longitude);
+    if (OpeningHours.parseMinutes(r.openingTime) >= 0) {
+      _openingValue = r.openingTime;
+      _opening.text = OpeningHours.to12Hour(r.openingTime!);
+    }
+    if (OpeningHours.parseMinutes(r.closingTime) >= 0) {
+      _closingValue = r.closingTime;
+      _closing.text = OpeningHours.to12Hour(r.closingTime!);
+    }
+    _delivery = r.deliveryAvailable == null ? null : (r.deliveryAvailable! ? 'yes' : 'no');
+    if (r.deliveryCharges != null) _charges.text = r.deliveryCharges!.round().toString();
+  }
+
+  void _clearHours() => setState(() {
+        _openingValue = _closingValue = null;
+        _opening.clear();
+        _closing.clear();
+        _errors
+          ..remove(RestaurantField.opening)
+          ..remove(RestaurantField.closing);
+      });
+
+  static String? _orNull(String text) => text.trim().isEmpty ? null : text.trim();
+
+  Future<void> _saveAsAdmin(Restaurant r) async {
+    final e = _editing;
+    if (e != null) {
+      r
+        ..restaurantId = e.restaurantId
+        ..approvalStatus = e.approvalStatus
+        ..isFeatured = e.isFeatured
+        ..ownerUid = e.ownerUid
+        ..menuIsSample = e.menuIsSample
+        ..createdAt = e.createdAt
+        ..logoUrl = e.logoUrl
+        ..coverImageUrl = e.coverImageUrl
+        ..source = e.source;
+    }
+    setState(() => _busy = true);
+    try {
+      await AdminRepository.instance.saveRestaurant(r);
+      if (!mounted) return;
+      toast(context, 'Saved');
+      Navigator.pop(context, true);
+    } catch (err) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await showSubmitError(context, err);
+    }
+  }
 
   @override
   void dispose() {
@@ -111,7 +237,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
   Future<void> _submit({bool withoutPhotos = false}) async {
     FocusScope.of(context).unfocus();
     final whatsappText = _whatsappSame ? _phone.text.trim() : _whatsapp.text.trim();
-    final errors = RestaurantValidator.validate(
+    final errors = (_admin ? RestaurantValidator.validateAdmin : RestaurantValidator.validate)(
       name: _name.text,
       owner: _owner.text,
       cityId: _city?.cityId,
@@ -133,27 +259,29 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
       return;
     }
 
-    final coords = LocationParser.parse(_location.text)!;
+    final coords = LocationParser.parse(_location.text);
     final delivers = _delivery == 'yes';
     final r = Restaurant(
       restaurantName: _name.text.trim(),
-      ownerName: _owner.text.trim(),
+      ownerName: _orNull(_owner.text),
       cityId: _city!.cityId,
       cityName: _city!.cityName,
       area: _area.text.trim(),
       address: _address.text.trim(),
       category: _category,
-      description: _description.text.trim(),
-      phoneNumber: _phone.text.trim(),
-      whatsappNumber: whatsappText,
+      description: _orNull(_description.text),
+      phoneNumber: _orNull(_phone.text),
+      whatsappNumber: _orNull(whatsappText),
       openingTime: _openingValue,
       closingTime: _closingValue,
-      deliveryAvailable: delivers,
+      // Unknown (administrator left it unchosen) stays null, so the app says "ask the restaurant".
+      deliveryAvailable: _delivery == null ? null : delivers,
       deliveryCharges:
           delivers ? RestaurantValidator.parseAmount(_charges.text, RestaurantValidator.maxDeliveryCharges) : null,
-      latitude: coords[0],
-      longitude: coords[1],
+      latitude: coords?[0] ?? 0,
+      longitude: coords?[1] ?? 0,
     );
+    if (_admin) return _saveAsAdmin(r);
 
     setState(() => _busy = true);
     try {
@@ -185,19 +313,30 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
   @override
   Widget build(BuildContext context) {
     final sections = <String>{for (final m in _menu) m.category ?? 'Menu'};
+    final title = !_admin
+        ? 'Register Your Restaurant'
+        : widget.restaurantId == null
+            ? 'Add restaurant'
+            : 'Edit restaurant';
+    if (_loading) {
+      return Scaffold(appBar: AppBar(title: Text(title)), body: const Center(child: CircularProgressIndicator()));
+    }
     return Scaffold(
-      appBar: AppBar(title: const Text('Register Your Restaurant')),
+      appBar: AppBar(title: Text(title)),
       body: AbsorbPointer(
         absorbing: _busy,
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(14)),
-            child: const Text(
-                'FoodConnect Pakistan checks every restaurant before it appears in the app. Customers will call '
-                'or WhatsApp you directly to order — the app does not take orders or payments.'),
+            child: Text(_admin
+                ? 'Fill in only what you know for sure. Unknown hours, phone numbers or delivery can stay empty '
+                    '— the app then asks customers to contact the restaurant.'
+                : 'FoodConnect Pakistan checks every restaurant before it appears in the app. Customers will call '
+                    'or WhatsApp you directly to order — the app does not take orders or payments.'),
           ),
 
+          if (!_admin) ...[
           const FormSection('Photos (optional)'),
           Row(children: [
             _photoBox(
@@ -221,6 +360,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
               ),
             ),
           ]),
+          ],
 
           const FormSection('Restaurant details'),
           FormTextField(
@@ -327,6 +467,11 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
                   error: _err(RestaurantField.closing, 'Choose a time')),
             ),
           ]),
+          if (_admin && (_openingValue != null || _closingValue != null))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(onPressed: _clearHours, child: const Text('Hours not known — clear')),
+            ),
 
           const FormSection('Delivery'),
           Wrap(spacing: 8, children: [
@@ -346,6 +491,12 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
                 _errors.remove(RestaurantField.delivery);
               }),
             ),
+            if (_admin)
+              ChoiceChip(
+                label: const Text('Not known'),
+                selected: _delivery == null,
+                onSelected: (_) => setState(() => _delivery = null),
+              ),
           ]),
           if (_errors.contains(RestaurantField.delivery)) const FieldError('Choose whether you deliver'),
           if (_delivery == 'yes')
@@ -359,6 +510,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
                   error: _err(RestaurantField.charges, 'Enter an amount from 0 to 5000, or leave empty')),
             ),
 
+          if (!_admin) ...[
           const FormSection('Your menu (optional)',
               subtitle: 'Add your dishes with prices. You can also send your menu later.'),
           for (final section in sections) ...[
@@ -376,18 +528,19 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
             child: TextButton.icon(
                 onPressed: () => _editDish(), icon: const Icon(Icons.add), label: const Text('Add dish')),
           ),
+          ],
 
           const SizedBox(height: 24),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             onPressed: _busy ? null : () => _submit(),
             child: _busy
-                ? const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-                    SizedBox(width: 12),
-                    Text('Submitting…'),
+                ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                    const SizedBox(width: 12),
+                    Text(_admin ? 'Saving…' : 'Submitting…'),
                   ])
-                : const Text('Submit for approval'),
+                : Text(_admin ? 'Save restaurant' : 'Submit for approval'),
           ),
         ]),
       ),
