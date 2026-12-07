@@ -7,7 +7,6 @@ import '../repositories/selected_city.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import 'rider_registration_screen.dart';
-import 'shell.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -77,7 +76,6 @@ class _RidersTabState extends State<RidersTab> {
               Icon(Icons.place, color: AppColors.secondary),
               const SizedBox(width: 4),
               Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
-              TextButton(onPressed: () => Shell.goTo(context, ShellTab.cities), child: const Text('Change city')),
             ]),
           ]),
         ),

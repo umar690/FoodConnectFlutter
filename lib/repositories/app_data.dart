@@ -43,7 +43,10 @@ class AppData extends ChangeNotifier {
 
   Future<void> _load() async {
     try {
-      restaurants = await RestaurantRepository.instance.approvedRestaurants();
+      // Only the cities the app serves (restaurants in other cities stay in Firestore).
+      restaurants = (await RestaurantRepository.instance.approvedRestaurants())
+          .where((r) => CityRepository.isSupported(r.cityId))
+          .toList();
       error = null;
       loaded = true;
     } catch (e) {

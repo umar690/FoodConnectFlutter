@@ -35,7 +35,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo for your FoodConnect registration.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Fill in your restaurant’s location on the registration form.</string>
+	<string>Shows the restaurants in your city, and fills in your restaurant’s location on the registration form.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

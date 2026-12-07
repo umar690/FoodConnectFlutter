@@ -7,11 +7,9 @@ import '../utils/formatters.dart';
 import 'menu_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'restaurant_list_screen.dart';
-import 'shell.dart';
 import 'theme.dart';
-import 'widgets.dart';
 
-enum _Kind { city, category, restaurant, area, food }
+enum _Kind { category, restaurant, area, food }
 
 class _Result {
   const _Result(this.kind, this.title, this.subtitle, this.onTap);
@@ -22,7 +20,7 @@ class _Result {
   final void Function(BuildContext) onTap;
 }
 
-/// One search box for cities, categories, restaurants, areas and dishes.
+/// One search box for categories, restaurants, areas and dishes in the user's city.
 class SearchTab extends StatefulWidget {
   const SearchTab({super.key, required this.query, required this.focus});
 
@@ -41,22 +39,17 @@ class _SearchTabState extends State<SearchTab> {
     final q = query.toLowerCase();
     bool has(String? text) => text != null && text.toLowerCase().contains(q);
     final data = AppData.instance;
+    final cityId = SelectedCity.instance.city?.cityId;
+    final restaurants = data.inCity(cityId);
     final results = <_Result>[
-      for (final c in CityRepository.instance.search(query))
-        _Result(_Kind.city, c.cityName, c.province, (ctx) {
-          SelectedCity.instance.select(c);
-          toast(ctx, 'Showing restaurants in ${c.cityName}');
-          Shell.goTo(ctx, ShellTab.home);
-        }),
       for (final c in CategoryRepository.instance.activeCategories)
         if (has(c.categoryName))
           _Result(_Kind.category, c.categoryName, null,
-              (ctx) => RestaurantListScreen.open(ctx,
-                  cityId: SelectedCity.instance.city?.cityId, category: c.categoryName)),
+              (ctx) => RestaurantListScreen.open(ctx, cityId: cityId, category: c.categoryName)),
     ];
     final areas = <_Result>[];
     final seenAreas = <String>{};
-    for (final r in data.restaurants) {
+    for (final r in restaurants) {
       if (has(r.restaurantName) || has(r.category) || has(r.area) || has(r.cityName)) {
         final where = Formatters.locationLine(r);
         results.add(_Result(_Kind.restaurant, r.restaurantName ?? '',
@@ -72,8 +65,8 @@ class _SearchTabState extends State<SearchTab> {
       }
     }
     results.addAll(areas);
-    final byId = DishStats.index(data.restaurants);
-    for (final item in DishStats.searchItems(data.restaurants, data.menuItems, query, _maxFood)) {
+    final byId = DishStats.index(restaurants);
+    for (final item in DishStats.searchItems(restaurants, data.menuItems, query, _maxFood)) {
       final r = byId[item.restaurantId];
       final price = '${Formatters.pkr(item.price)}${r?.menuIsSample == true ? ' (est.)' : ''}';
       results.add(_Result(_Kind.food, item.itemName ?? '', r == null ? price : '${r.restaurantName} · $price',
@@ -83,7 +76,6 @@ class _SearchTabState extends State<SearchTab> {
   }
 
   static (IconData, String) _look(_Kind k) => switch (k) {
-        _Kind.city => (Icons.location_city, 'City'),
         _Kind.category => (Icons.category_outlined, 'Category'),
         _Kind.restaurant => (Icons.restaurant, 'Restaurant'),
         _Kind.area => (Icons.place_outlined, 'Area'),
@@ -102,7 +94,7 @@ class _SearchTabState extends State<SearchTab> {
             focusNode: widget.focus,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'Search restaurants, food or cities…',
+              hintText: 'Search restaurants or food…',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: widget.query.text.isEmpty
                   ? null
@@ -120,7 +112,7 @@ class _SearchTabState extends State<SearchTab> {
           builder: (context, _) {
             final query = widget.query.text.trim();
             if (query.isEmpty) {
-              return const _Message('Type a restaurant, dish, city, area or category.');
+              return const _Message('Type a restaurant, dish, area or category.');
             }
             final results = _search(query);
             if (results.isEmpty) {

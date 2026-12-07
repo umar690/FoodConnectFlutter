@@ -3,12 +3,14 @@ import 'package:flutter/foundation.dart' hide Category;
 import '../models/models.dart';
 import 'backend.dart';
 
-/// Pakistani cities: the built-in service area plus cities the administrator adds in Firestore.
+/// The cities the app serves: Hasilpur, Bahawalpur and Lahore. Cities an administrator added in
+/// Firestore stay there and in the admin screens, but are not shown to users.
 class CityRepository extends ChangeNotifier {
   CityRepository._() {
     _cities.addAll([
       City('bahawalpur', 'Bahawalpur', _punjab, 29.3956, 71.6836),
       City('hasilpur', 'Hasilpur', _punjab, 29.6890, 72.5525),
+      City('lahore', 'Lahore', _punjab, 31.5204, 74.3587),
     ]);
   }
 
@@ -19,31 +21,30 @@ class CityRepository extends ChangeNotifier {
   /// The default city when the user hasn't picked one.
   static const defaultCityId = 'hasilpur';
 
-  /// Shown first in "Our Cities", in this order.
-  static const _popularIds = ['bahawalpur', 'hasilpur'];
+  /// The cities shown to users, in this order.
+  static const supportedIds = ['hasilpur', 'bahawalpur', 'lahore'];
+
+  static bool isSupported(String? cityId) => supportedIds.contains(cityId);
 
   final List<City> _cities = [];
 
   /// The built-in cities can be switched off but not deleted.
-  static bool isBuiltIn(String? cityId) => cityId == 'bahawalpur' || cityId == 'hasilpur';
+  static bool isBuiltIn(String? cityId) => isSupported(cityId);
 
   static int _byName(City a, City b) => a.cityName.toLowerCase().compareTo(b.cityName.toLowerCase());
 
-  /// Active cities, alphabetical.
-  List<City> get activeCities => _cities.where((c) => c.isActive).toList()..sort(_byName);
+  /// The supported cities that are switched on, alphabetical.
+  List<City> get activeCities =>
+      _cities.where((c) => c.isActive && isSupported(c.cityId)).toList()..sort(_byName);
 
   /// Every city including switched-off ones (administrator screens).
   List<City> get allCitiesIncludingInactive => List.of(_cities)..sort(_byName);
 
-  /// Popular cities first, then the other active cities alphabetically.
-  List<City> get popularCities {
-    final result = <City>[
-      for (final id in _popularIds)
-        if (findById(id)?.isActive ?? false) findById(id)!,
-    ];
-    final others = _cities.where((c) => c.isActive && !result.contains(c)).toList()..sort(_byName);
-    return result..addAll(others);
-  }
+  /// The supported cities that are switched on, in [supportedIds] order.
+  List<City> get popularCities => [
+        for (final id in supportedIds)
+          if (findById(id)?.isActive ?? false) findById(id)!,
+      ];
 
   List<City> search(String? query) {
     final q = (query ?? '').trim().toLowerCase();

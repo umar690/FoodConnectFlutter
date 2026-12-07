@@ -47,17 +47,6 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
 
   void _changed() => setState(() {});
 
-  Future<void> _pickCity() async {
-    final cities = CityRepository.instance.activeCities;
-    final i = await pickOne(context, 'Select City', ['All Cities', for (final c in cities) c.cityName],
-        cities.indexWhere((c) => c.cityId == filter.cityId) + 1);
-    if (i == null) return;
-    final id = i == 0 ? null : cities[i - 1].cityId;
-    setState(() {
-      if (id != filter.cityId) filter.area = null; // areas belong to a city
-      filter.cityId = id;
-    });
-  }
 
   Future<void> _pickCategory() async {
     final names = [for (final c in CategoryRepository.instance.activeCategories) c.categoryName];
@@ -111,7 +100,6 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
           child: Row(children: [
-            _chip(city == null ? 'City' : 'City: $cityName', city != null, _pickCity),
             _chip(filter.category == null ? 'Category' : 'Category: ${filter.category}', filter.category != null,
                 _pickCategory),
             _chip(filter.area == null ? 'Area' : 'Area: ${filter.area}', filter.area != null, _pickArea),

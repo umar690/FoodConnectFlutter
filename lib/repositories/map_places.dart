@@ -197,12 +197,12 @@ class MapPlacesCache extends ChangeNotifier {
     return null;
   }
 
-  /// Loads every active city's map places, starting with [first] (the city just switched to).
+  /// Loads every served city's map places, starting with [first] (the user's city).
   void refreshActiveCities([City? first]) {
     final order = <City>[
       ?first,
-      for (final c in CityRepository.instance.allCitiesIncludingInactive)
-        if (c.isActive && c.cityId != first?.cityId) c,
+      for (final c in CityRepository.instance.activeCities)
+        if (c.cityId != first?.cityId) c,
     ];
     refresh(order);
   }

@@ -1,16 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../repositories/app_data.dart';
-import 'cities_tab.dart';
 import 'home_tab.dart';
+import 'location_check.dart';
 import 'more_tab.dart';
 import 'riders_tab.dart';
 import 'search_tab.dart';
 import 'theme.dart';
 
-enum ShellTab { home, cities, search, riders, more }
+enum ShellTab { home, search, riders, more }
 
-/// The five main tabs. Any screen can switch tab or open Search through [Shell].
+/// The four main tabs. Any screen can switch tab or open Search through [Shell].
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -25,7 +25,6 @@ class MainShellState extends State<MainShell> {
 
   static const _titles = {
     ShellTab.home: 'FoodConnect Pakistan',
-    ShellTab.cities: 'Select City',
     ShellTab.search: 'Search',
     ShellTab.riders: 'Delivery Riders',
     ShellTab.more: 'More',
@@ -35,6 +34,10 @@ class MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     AppData.instance.reload();
+    // Show the restaurants in the user's city (asks for location access the first time).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) checkUserCity(context);
+    });
   }
 
   @override
@@ -78,7 +81,6 @@ class MainShellState extends State<MainShell> {
             index: _tab.index,
             children: [
               const HomeTab(),
-              const CitiesTab(),
               SearchTab(query: _query, focus: _searchFocus),
               const RidersTab(),
               const MoreTab(),
@@ -97,8 +99,6 @@ class MainShellState extends State<MainShell> {
             },
             destinations: const [
               NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-              NavigationDestination(
-                  icon: Icon(Icons.location_city_outlined), selectedIcon: Icon(Icons.location_city), label: 'Cities'),
               NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
               NavigationDestination(
                   icon: Icon(Icons.delivery_dining_outlined),

@@ -4,10 +4,11 @@ import '../models/models.dart';
 import '../repositories/app_data.dart';
 import '../repositories/backend.dart';
 import '../repositories/data_repository.dart';
-import '../repositories/map_places.dart';
 import '../repositories/places_repository.dart';
 import '../repositories/selected_city.dart';
+import '../repositories/user_location.dart';
 import '../utils/formatters.dart';
+import 'location_check.dart';
 import 'map_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'restaurant_list_screen.dart';
@@ -16,7 +17,7 @@ import 'shell.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Home: city, search, cities, categories, featured, popular dishes, riders, newest restaurants.
+/// Home: the user's city, search, categories, featured, popular dishes, riders, newest restaurants.
 class HomeTab extends StatelessWidget {
   const HomeTab({super.key});
 
@@ -28,7 +29,8 @@ class HomeTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = AppData.instance;
     return ListenableBuilder(
-      listenable: Listenable.merge([data, SelectedCity.instance, CityRepository.instance, CategoryRepository.instance]),
+      listenable: Listenable.merge(
+          [data, SelectedCity.instance, CityRepository.instance, CategoryRepository.instance, UserLocation.instance]),
       builder: (context, _) {
         final city = SelectedCity.instance.city;
         final cityId = city?.cityId;
@@ -37,7 +39,6 @@ class HomeTab extends StatelessWidget {
         final featured = RestaurantRepository.featured(data.restaurants, cityId);
         final newest = RestaurantRepository.newest(data.restaurants, cityId, _newLimit);
         final dishes = DishStats.popularDishes(inCity, data.menuItems, _dishMinRestaurants, _dishLimit);
-        final counts = RestaurantRepository.countByCity(data.restaurants);
         String? problem;
         if (!data.loaded && data.error != null) {
           problem = data.error is NotConfiguredException
@@ -50,23 +51,6 @@ class HomeTab extends StatelessWidget {
           onRefresh: data.reload,
           child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
             _header(context, label, cityId),
-            SectionHeader('Our Cities', onSeeAll: () => Shell.goTo(context, ShellTab.cities)),
-            SizedBox(
-              height: 74,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                children: [
-                  for (final c in CityRepository.instance.popularCities)
-                    _CityChip(
-                      city: c,
-                      count: counts[c.cityId] ?? 0,
-                      selected: c.cityId == cityId,
-                      onTap: () => _chooseCity(context, c, cityId),
-                    ),
-                ],
-              ),
-            ),
             SectionHeader('Restaurant Categories'),
             SizedBox(
               height: 104,
@@ -153,21 +137,30 @@ class HomeTab extends StatelessWidget {
         ),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Showing restaurants in', style: TextStyle(color: Colors.white70)),
+          Text(UserLocation.instance.checking ? 'Finding your location…' : 'Showing restaurants in',
+              style: const TextStyle(color: Colors.white70)),
           Row(children: [
             Expanded(
-              child: InkWell(
-                onTap: () => Shell.goTo(context, ShellTab.cities),
-                child: Row(children: [
-                  const Icon(Icons.place, color: Colors.white),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(label,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-                  ),
-                  const Icon(Icons.keyboard_arrow_down, color: Colors.white),
-                ]),
+              child: Semantics(
+                button: true,
+                hint: 'Check my location again',
+                child: InkWell(
+                  onTap: UserLocation.instance.checking ? null : () => checkUserCity(context),
+                  child: Row(children: [
+                    const Icon(Icons.place, color: Colors.white),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(label,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                    ),
+                    const SizedBox(width: 6),
+                    UserLocation.instance.checking
+                        ? const SizedBox(
+                            width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.my_location, color: Colors.white, size: 20),
+                  ]),
+                ),
               ),
             ),
             FilledButton.tonalIcon(
@@ -190,7 +183,7 @@ class HomeTab extends StatelessWidget {
                   Icon(Icons.search, color: AppColors.textSecondary),
                   SizedBox(width: 10),
                   Expanded(
-                      child: Text('Search restaurants, food or cities…',
+                      child: Text('Search restaurants or food…',
                           style: TextStyle(color: AppColors.textSecondary))),
                 ]),
               ),
@@ -198,14 +191,6 @@ class HomeTab extends StatelessWidget {
           ),
         ]),
       );
-
-  void _chooseCity(BuildContext context, City c, String? currentId) {
-    // Tapping the selected city again switches back to all cities.
-    final next = c.cityId == currentId ? null : c;
-    SelectedCity.instance.select(next);
-    MapPlacesCache.instance.refreshActiveCities(next);
-    toast(context, 'Showing restaurants in ${next?.cityName ?? 'All Cities'}');
-  }
 
   Widget _restaurantStrip(BuildContext context, List<Restaurant> list) => SizedBox(
         height: 240,
@@ -244,38 +229,6 @@ class HomeTab extends StatelessWidget {
             ]),
           ),
         ]),
-      );
-}
-
-class _CityChip extends StatelessWidget {
-  const _CityChip({required this.city, required this.count, required this.selected, required this.onTap});
-
-  final City city;
-  final int count;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Material(
-          color: selected ? AppColors.primary : AppColors.surfaceVariant,
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(city.cityName,
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, color: selected ? Colors.white : AppColors.textPrimary)),
-                Text(restaurantCount(count),
-                    style: TextStyle(fontSize: 12, color: selected ? Colors.white70 : AppColors.textSecondary)),
-              ]),
-            ),
-          ),
-        ),
       );
 }
 
