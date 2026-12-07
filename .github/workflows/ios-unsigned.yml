@@ -1,0 +1,44 @@
+# Builds an unsigned iPhone app (FoodConnect.ipa) on a free GitHub macOS machine.
+# Sideloadly on Windows signs it with your own Apple ID when it installs it on your iPhone.
+# Run it from the repository's Actions tab ("Run workflow"), or by pushing to main.
+name: iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Unit tests
+        run: flutter test
+
+      - name: Build iPhone app (no code signing)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package as IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry FoodConnect.ipa Payload
+          ls -lh FoodConnect.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FoodConnect-ipa
+          path: FoodConnect.ipa
+          retention-days: 30

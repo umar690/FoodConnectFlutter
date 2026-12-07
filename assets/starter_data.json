@@ -1,0 +1,205 @@
+{
+  "_readme": "Starter data for FoodConnect Pakistan. Restaurant names, categories and phone numbers were supplied by the project owner. Map locations, addresses, areas and opening hours were taken from each restaurant's Google Maps listing (checked 2026-11-23; every phone number listed there matched). Where Google Maps had no hours, they are left empty. Delivery is only marked where the restaurant itself says so. Menus are SAMPLE menus (typical items with estimated PKR prices) and are shown in the app with a 'Sample menu' label until each restaurant confirms its real menu. This data is used while Firebase is not connected; it can later be imported into Firestore.",
+
+  "menuTemplates": {
+    "fast_food": [
+      {"category": "Burgers", "itemName": "Zinger Burger", "description": "Crispy fried chicken fillet with lettuce and mayo in a soft bun.", "price": 450},
+      {"category": "Burgers", "itemName": "Zinger Cheese Burger", "description": "Zinger burger with a slice of cheese.", "price": 520},
+      {"category": "Burgers", "itemName": "Chicken Burger", "description": "Grilled chicken patty with lettuce, onion and sauce.", "price": 350},
+      {"category": "Burgers", "itemName": "Beef Burger", "description": "Beef patty with cheese, onion and burger sauce.", "price": 500},
+      {"category": "Fried Chicken", "itemName": "Chicken Broast (Quarter)", "description": "Pressure-fried chicken with fries, bun and garlic sauce.", "price": 550},
+      {"category": "Fried Chicken", "itemName": "Hot Wings (6 pcs)", "description": "Spicy fried chicken wings.", "price": 450},
+      {"category": "Rolls & Wraps", "itemName": "Chicken Paratha Roll", "description": "Chicken tikka strips with chutney rolled in a paratha.", "price": 300},
+      {"category": "Rolls & Wraps", "itemName": "Zinger Paratha Roll", "description": "Crispy chicken with mayo and garlic sauce in a paratha.", "price": 380},
+      {"category": "Fries & Sides", "itemName": "French Fries", "description": "Regular portion of salted fries.", "price": 200},
+      {"category": "Fries & Sides", "itemName": "Loaded Fries", "description": "Fries topped with chicken, cheese and sauces.", "price": 450},
+      {"category": "Drinks", "itemName": "Soft Drink (345 ml)", "description": "Chilled soft drink.", "price": 100},
+      {"category": "Drinks", "itemName": "Mint Margarita", "description": "Fresh mint and lemon blended with ice.", "price": 250}
+    ],
+
+    "broast": [
+      {"category": "Broast", "itemName": "Chicken Broast (Quarter)", "description": "Pressure-fried quarter chicken with fries, bun and garlic sauce.", "price": 550},
+      {"category": "Broast", "itemName": "Chicken Broast (Half)", "description": "Half chicken broast with fries, buns and garlic sauce.", "price": 1050},
+      {"category": "Broast", "itemName": "Chicken Broast (Full)", "description": "Full chicken broast with fries, buns and sauces.", "price": 2000},
+      {"category": "Burgers", "itemName": "Zinger Burger", "description": "Crispy fried chicken fillet with lettuce and mayo in a soft bun.", "price": 450},
+      {"category": "Burgers", "itemName": "Chicken Burger", "description": "Grilled chicken patty with lettuce, onion and sauce.", "price": 350},
+      {"category": "Sides", "itemName": "French Fries", "description": "Regular portion of salted fries.", "price": 200},
+      {"category": "Sides", "itemName": "Coleslaw", "description": "Creamy cabbage and carrot salad.", "price": 120},
+      {"category": "Sides", "itemName": "Garlic Sauce", "description": "Extra garlic mayo dip.", "price": 50},
+      {"category": "Drinks", "itemName": "Soft Drink (345 ml)", "description": "Chilled soft drink.", "price": 100},
+      {"category": "Drinks", "itemName": "Soft Drink (1.5 L)", "description": "Family-size soft drink.", "price": 250}
+    ],
+
+    "pizza": [
+      {"category": "Pizza", "itemName": "Chicken Tikka Pizza (Small)", "description": "Chicken tikka, onion, capsicum and mozzarella.", "price": 650},
+      {"category": "Pizza", "itemName": "Chicken Tikka Pizza (Medium)", "description": "Chicken tikka, onion, capsicum and mozzarella.", "price": 1150},
+      {"category": "Pizza", "itemName": "Chicken Tikka Pizza (Large)", "description": "Chicken tikka, onion, capsicum and mozzarella.", "price": 1650},
+      {"category": "Pizza", "itemName": "Chicken Fajita Pizza (Medium)", "description": "Fajita chicken, onion, capsicum and olives.", "price": 1150},
+      {"category": "Pizza", "itemName": "Cheese Lover Pizza (Medium)", "description": "Extra mozzarella and cheddar.", "price": 1050},
+      {"category": "Pizza", "itemName": "Special Pizza (Large)", "description": "House special with mixed chicken toppings.", "price": 1850},
+      {"category": "Pasta", "itemName": "Chicken Alfredo Pasta", "description": "Penne in creamy white sauce with chicken.", "price": 750},
+      {"category": "Sides", "itemName": "Garlic Bread", "description": "Toasted bread with garlic butter and cheese.", "price": 300},
+      {"category": "Sides", "itemName": "Oven-Baked Wings (6 pcs)", "description": "Chicken wings baked with house sauce.", "price": 500},
+      {"category": "Sides", "itemName": "French Fries", "description": "Regular portion of salted fries.", "price": 200},
+      {"category": "Drinks", "itemName": "Soft Drink (1.5 L)", "description": "Family-size soft drink.", "price": 250}
+    ],
+
+    "pizza_fast_food": [
+      {"category": "Pizza", "itemName": "Chicken Tikka Pizza (Small)", "description": "Chicken tikka, onion, capsicum and mozzarella.", "price": 650},
+      {"category": "Pizza", "itemName": "Chicken Tikka Pizza (Medium)", "description": "Chicken tikka, onion, capsicum and mozzarella.", "price": 1150},
+      {"category": "Pizza", "itemName": "Chicken Tikka Pizza (Large)", "description": "Chicken tikka, onion, capsicum and mozzarella.", "price": 1650},
+      {"category": "Pizza", "itemName": "Chicken Fajita Pizza (Medium)", "description": "Fajita chicken, onion, capsicum and olives.", "price": 1150},
+      {"category": "Pizza", "itemName": "Special Pizza (Large)", "description": "House special with mixed chicken toppings.", "price": 1850},
+      {"category": "Burgers", "itemName": "Zinger Burger", "description": "Crispy fried chicken fillet with lettuce and mayo in a soft bun.", "price": 450},
+      {"category": "Burgers", "itemName": "Pizza Burger", "description": "Chicken patty topped with pizza sauce and melted cheese.", "price": 550},
+      {"category": "Burgers", "itemName": "Beef Burger", "description": "Beef patty with cheese, onion and burger sauce.", "price": 500},
+      {"category": "Sides", "itemName": "French Fries", "description": "Regular portion of salted fries.", "price": 200},
+      {"category": "Sides", "itemName": "Hot Wings (6 pcs)", "description": "Spicy fried chicken wings.", "price": 450},
+      {"category": "Drinks", "itemName": "Soft Drink (345 ml)", "description": "Chilled soft drink.", "price": 100},
+      {"category": "Drinks", "itemName": "Soft Drink (1.5 L)", "description": "Family-size soft drink.", "price": 250}
+    ],
+
+    "pakistani": [
+      {"category": "Karahi & Handi", "itemName": "Chicken Karahi (Half)", "description": "Chicken cooked with tomatoes, green chillies and ginger.", "price": 1200},
+      {"category": "Karahi & Handi", "itemName": "Chicken Karahi (Full)", "description": "Chicken cooked with tomatoes, green chillies and ginger.", "price": 2200},
+      {"category": "Karahi & Handi", "itemName": "Chicken White Handi (Half)", "description": "Creamy chicken handi with yogurt and black pepper.", "price": 1350},
+      {"category": "Karahi & Handi", "itemName": "Mutton Karahi (Half)", "description": "Mutton cooked karahi-style.", "price": 2500},
+      {"category": "Rice", "itemName": "Chicken Biryani", "description": "Spiced rice layered with chicken, served with raita.", "price": 300},
+      {"category": "Rice", "itemName": "Chicken Pulao", "description": "Fragrant rice cooked in chicken stock.", "price": 280},
+      {"category": "Daal & Sabzi", "itemName": "Daal Mash", "description": "White lentils tempered with butter and spices.", "price": 300},
+      {"category": "Daal & Sabzi", "itemName": "Mix Sabzi", "description": "Seasonal vegetables cooked desi style.", "price": 250},
+      {"category": "Bread", "itemName": "Tandoori Roti", "description": "Fresh from the tandoor.", "price": 20},
+      {"category": "Bread", "itemName": "Naan", "description": "Soft tandoori naan.", "price": 30},
+      {"category": "Bread", "itemName": "Roghni Naan", "description": "Soft naan topped with sesame seeds.", "price": 60},
+      {"category": "Drinks & Sides", "itemName": "Raita", "description": "Yogurt with cucumber and mint.", "price": 80},
+      {"category": "Drinks & Sides", "itemName": "Salad", "description": "Fresh onion, tomato and cucumber.", "price": 60},
+      {"category": "Drinks & Sides", "itemName": "Sweet Lassi", "description": "Chilled sweet yogurt drink.", "price": 150},
+      {"category": "Drinks & Sides", "itemName": "Soft Drink (345 ml)", "description": "Chilled soft drink.", "price": 100}
+    ],
+
+    "pakistani_bbq": [
+      {"category": "BBQ", "itemName": "Chicken Tikka (Leg)", "description": "Charcoal-grilled chicken leg piece in tikka masala.", "price": 380},
+      {"category": "BBQ", "itemName": "Chicken Tikka (Chest)", "description": "Charcoal-grilled chicken chest piece in tikka masala.", "price": 420},
+      {"category": "BBQ", "itemName": "Malai Boti (10 pcs)", "description": "Creamy, mildly spiced boneless chicken cubes.", "price": 750},
+      {"category": "BBQ", "itemName": "Seekh Kabab (4 pcs)", "description": "Minced beef kababs grilled on skewers.", "price": 600},
+      {"category": "BBQ", "itemName": "Reshmi Kabab (4 pcs)", "description": "Soft minced chicken kababs.", "price": 650},
+      {"category": "Karahi", "itemName": "Chicken Karahi (Half)", "description": "Chicken cooked with tomatoes, green chillies and ginger.", "price": 1200},
+      {"category": "Karahi", "itemName": "Chicken Karahi (Full)", "description": "Chicken cooked with tomatoes, green chillies and ginger.", "price": 2200},
+      {"category": "Karahi", "itemName": "Mutton Karahi (Half)", "description": "Mutton cooked karahi-style.", "price": 2500},
+      {"category": "Rice", "itemName": "Chicken Biryani", "description": "Spiced rice layered with chicken, served with raita.", "price": 300},
+      {"category": "Bread", "itemName": "Tandoori Roti", "description": "Fresh from the tandoor.", "price": 20},
+      {"category": "Bread", "itemName": "Naan", "description": "Soft tandoori naan.", "price": 30},
+      {"category": "Drinks & Sides", "itemName": "Raita", "description": "Yogurt with cucumber and mint.", "price": 80},
+      {"category": "Drinks & Sides", "itemName": "Salad", "description": "Fresh onion, tomato and cucumber.", "price": 60},
+      {"category": "Drinks & Sides", "itemName": "Sweet Lassi", "description": "Chilled sweet yogurt drink.", "price": 150},
+      {"category": "Drinks & Sides", "itemName": "Soft Drink (345 ml)", "description": "Chilled soft drink.", "price": 100}
+    ],
+
+    "traditional": [
+      {"category": "Breakfast", "itemName": "Halwa Puri", "description": "Two puris with suji halwa and chana.", "price": 250},
+      {"category": "Breakfast", "itemName": "Channay with Naan", "description": "Spicy chickpea curry with fresh naan.", "price": 180},
+      {"category": "Traditional Dishes", "itemName": "Beef Nihari", "description": "Slow-cooked beef stew with ginger and green chillies.", "price": 450},
+      {"category": "Traditional Dishes", "itemName": "Paye", "description": "Slow-cooked trotters in a rich gravy.", "price": 450},
+      {"category": "Traditional Dishes", "itemName": "Desi Murgh Shorba", "description": "Desi chicken curry with thin, spicy gravy.", "price": 600},
+      {"category": "Traditional Dishes", "itemName": "Saag with Makai Roti", "description": "Mustard greens with maize-flour roti (seasonal).", "price": 350},
+      {"category": "Bread", "itemName": "Tandoori Roti", "description": "Fresh from the tandoor.", "price": 20},
+      {"category": "Bread", "itemName": "Naan", "description": "Soft tandoori naan.", "price": 30},
+      {"category": "Drinks & Desserts", "itemName": "Sweet Lassi", "description": "Chilled sweet yogurt drink.", "price": 150},
+      {"category": "Drinks & Desserts", "itemName": "Kheer", "description": "Rice pudding with milk and cardamom.", "price": 150}
+    ],
+
+    "bbq": [
+      {"category": "Tikka", "itemName": "Chicken Tikka (Leg)", "description": "Charcoal-grilled chicken leg piece in tikka masala.", "price": 380},
+      {"category": "Tikka", "itemName": "Chicken Tikka (Chest)", "description": "Charcoal-grilled chicken chest piece in tikka masala.", "price": 420},
+      {"category": "Tikka", "itemName": "Tikka Boti (10 pcs)", "description": "Boneless chicken tikka cubes.", "price": 650},
+      {"category": "Tikka", "itemName": "Malai Boti (10 pcs)", "description": "Creamy, mildly spiced boneless chicken cubes.", "price": 750},
+      {"category": "Kababs", "itemName": "Seekh Kabab (4 pcs)", "description": "Minced beef kababs grilled on skewers.", "price": 600},
+      {"category": "Kababs", "itemName": "Reshmi Kabab (4 pcs)", "description": "Soft minced chicken kababs.", "price": 650},
+      {"category": "Kababs", "itemName": "Beef Bihari Boti (Plate)", "description": "Thin beef strips marinated Bihari style.", "price": 800},
+      {"category": "Bread & Sides", "itemName": "Tandoori Roti", "description": "Fresh from the tandoor.", "price": 20},
+      {"category": "Bread & Sides", "itemName": "Naan", "description": "Soft tandoori naan.", "price": 30},
+      {"category": "Bread & Sides", "itemName": "Raita", "description": "Yogurt with cucumber and mint.", "price": 80},
+      {"category": "Bread & Sides", "itemName": "Mint Chutney", "description": "Fresh mint and yogurt chutney.", "price": 50},
+      {"category": "Drinks", "itemName": "Soft Drink (345 ml)", "description": "Chilled soft drink.", "price": 100}
+    ],
+
+    "cafe_pizza": [
+      {"category": "Tea & Coffee", "itemName": "Doodh Patti Chai", "description": "Strong milk tea brewed the desi way.", "price": 100},
+      {"category": "Tea & Coffee", "itemName": "Karak Chai", "description": "Extra-strong spiced tea.", "price": 120},
+      {"category": "Tea & Coffee", "itemName": "Green Tea (Kahwa)", "description": "Light green tea with cardamom.", "price": 80},
+      {"category": "Tea & Coffee", "itemName": "Cappuccino", "description": "Espresso with steamed milk foam.", "price": 350},
+      {"category": "Tea & Coffee", "itemName": "Cold Coffee", "description": "Chilled coffee blended with milk and ice cream.", "price": 400},
+      {"category": "Pizza", "itemName": "Chicken Tikka Pizza (Small)", "description": "Chicken tikka, onion, capsicum and mozzarella.", "price": 650},
+      {"category": "Pizza", "itemName": "Chicken Tikka Pizza (Medium)", "description": "Chicken tikka, onion, capsicum and mozzarella.", "price": 1150},
+      {"category": "Pizza", "itemName": "Chicken Fajita Pizza (Medium)", "description": "Fajita chicken, onion, capsicum and olives.", "price": 1150},
+      {"category": "Snacks", "itemName": "Club Sandwich", "description": "Triple-layer sandwich with chicken and egg, served with fries.", "price": 450},
+      {"category": "Snacks", "itemName": "French Fries", "description": "Regular portion of salted fries.", "price": 200},
+      {"category": "Desserts", "itemName": "Chocolate Brownie", "description": "Warm chocolate brownie.", "price": 250}
+    ],
+
+    "cafe_fast_food": [
+      {"category": "Tea & Coffee", "itemName": "Doodh Patti Chai", "description": "Strong milk tea brewed the desi way.", "price": 100},
+      {"category": "Tea & Coffee", "itemName": "Karak Chai", "description": "Extra-strong spiced tea.", "price": 120},
+      {"category": "Tea & Coffee", "itemName": "Green Tea (Kahwa)", "description": "Light green tea with cardamom.", "price": 80},
+      {"category": "Tea & Coffee", "itemName": "Cold Coffee", "description": "Chilled coffee blended with milk and ice cream.", "price": 400},
+      {"category": "Fast Food", "itemName": "Zinger Burger", "description": "Crispy fried chicken fillet with lettuce and mayo in a soft bun.", "price": 450},
+      {"category": "Fast Food", "itemName": "Chicken Shawarma", "description": "Chicken with garlic sauce wrapped in pita bread.", "price": 250},
+      {"category": "Fast Food", "itemName": "Club Sandwich", "description": "Triple-layer sandwich with chicken and egg, served with fries.", "price": 450},
+      {"category": "Fast Food", "itemName": "Chicken Paratha Roll", "description": "Chicken tikka strips with chutney rolled in a paratha.", "price": 300},
+      {"category": "Snacks", "itemName": "Samosa (2 pcs)", "description": "Crispy pastry filled with spiced potatoes.", "price": 80},
+      {"category": "Snacks", "itemName": "French Fries", "description": "Regular portion of salted fries.", "price": 200}
+    ]
+  },
+
+  "restaurants": [
+    {"restaurantId": "hasilpur-hfc", "restaurantName": "HFC Hasilpur", "category": "Fast Food", "phoneNumber": "062-2448484", "whatsappNumber": "", "isFeatured": true, "menuTemplate": "fast_food",
+     "area": "Bahawalpur Road", "address": "Bahawalpur Rd, Hasilpur", "latitude": 29.6972322, "longitude": 72.5456408, "openingTime": "00:00", "closingTime": "00:00"},
+    {"restaurantId": "hasilpur-yadgar-restaurant", "restaurantName": "Yadgar Restaurant", "category": "Pakistani Food / BBQ", "phoneNumber": "0300-2448334", "whatsappNumber": "0300-2448334", "isFeatured": true, "menuTemplate": "pakistani_bbq",
+     "area": "Bahawalpur Road", "address": "Main Bahawalpur Rd, near NADRA Office, Hasilpur", "latitude": 29.689159, "longitude": 72.5227039, "openingTime": "11:00", "closingTime": "01:00"},
+    {"restaurantId": "hasilpur-baba-rasheed-food-club", "restaurantName": "Baba Rasheed Food Club", "category": "Fast Food", "phoneNumber": "0300-5236403", "whatsappNumber": "0300-5236403", "isFeatured": true, "menuTemplate": "fast_food",
+     "area": "Main Bazar", "address": "Main Bazar, Hasilpur", "latitude": 29.6961052, "longitude": 72.5522578, "openingTime": "09:00", "closingTime": "23:00"},
+    {"restaurantId": "hasilpur-wah-ji-wah", "restaurantName": "Wah Ji Wah Restaurant", "category": "Pakistani Food", "phoneNumber": "0300-7851789", "whatsappNumber": "0300-7851789", "isFeatured": true, "menuTemplate": "pakistani",
+     "area": "Bahawalpur Road", "address": "Bahawalpur Rd, near Rohi Flying Coach Service, Hasilpur", "latitude": 29.6992863, "longitude": 72.5530117, "openingTime": "12:00", "closingTime": "01:00"},
+    {"restaurantId": "hasilpur-baba-mehnga", "restaurantName": "Baba Mehnga Restaurant", "category": "Traditional Food", "phoneNumber": "", "whatsappNumber": "", "isFeatured": false, "menuTemplate": "traditional",
+     "area": "Vehari Road", "address": "Hasilpur–Vehari Rd, Hasilpur", "latitude": 29.7367432, "longitude": 72.5505435, "openingTime": "11:00", "closingTime": "00:30"},
+    {"restaurantId": "hasilpur-pizza-62", "restaurantName": "Pizza 62", "category": "Pizza / Fast Food", "phoneNumber": "0309-4786262", "whatsappNumber": "0309-4786262", "isFeatured": true, "menuTemplate": "pizza_fast_food",
+     "area": "Bahawalpur Road", "address": "Bahawalpur Rd, opposite Gulberg Town, Hasilpur", "latitude": 29.6962849, "longitude": 72.5421024, "deliveryAvailable": true,
+     "description": "Free home delivery on orders above Rs. 500 (as stated by the restaurant on Google Maps)."},
+    {"restaurantId": "hasilpur-steam-cafe", "restaurantName": "Steam Cafe Hasilpur", "category": "Cafes / Pizza", "phoneNumber": "0309-6997733", "whatsappNumber": "0309-6997733", "isFeatured": true, "menuTemplate": "cafe_pizza",
+     "area": "Bahawalpur Road", "address": "Bahawalpur Rd, in Ghani Motors, Hasilpur", "latitude": 29.6973146, "longitude": 72.5463805, "openingTime": "11:00", "closingTime": "01:00"},
+    {"restaurantId": "hasilpur-hamza-pizza-club", "restaurantName": "Hamza Pizza Club", "category": "Pizza", "phoneNumber": "0302-6105882", "whatsappNumber": "0302-6105882", "isFeatured": false, "menuTemplate": "pizza",
+     "area": "Rasoolabad", "address": "Theem Chowk, Canal View, Rasoolabad, Hasilpur", "latitude": 29.7006233, "longitude": 72.5465067},
+    {"restaurantId": "hasilpur-almaida-pizza-garden", "restaurantName": "Almaida Pizza Garden", "category": "Pizza / Fast Food", "phoneNumber": "0308-5141777", "whatsappNumber": "0308-5141777", "isFeatured": false, "menuTemplate": "pizza_fast_food",
+     "area": "Aziz Abad Colony", "address": "Vehari Rd, Aziz Abad Colony, Hasilpur", "latitude": 29.7033908, "longitude": 72.5543147, "openingTime": "11:00", "closingTime": "01:00"},
+    {"restaurantId": "hasilpur-afc", "restaurantName": "AFC Hasilpur", "category": "Fast Food", "phoneNumber": "0325-0054284", "whatsappNumber": "0325-0054284", "isFeatured": false, "menuTemplate": "fast_food",
+     "area": "Bahawalpur Road", "address": "Bahawalpur Rd, near Darbar Phatak, Hasilpur", "latitude": 29.6930842, "longitude": 72.5331405, "openingTime": "11:00", "closingTime": "01:01"},
+    {"restaurantId": "hasilpur-pizzalogist", "restaurantName": "Pizzalogist Hasilpur", "category": "Pizza", "phoneNumber": "0300-1264659", "whatsappNumber": "0300-1264659", "isFeatured": false, "menuTemplate": "pizza",
+     "area": "Bahawalpur Road", "address": "Bahawalpur Rd, opposite Ramy PSO petrol pump, Hasilpur", "latitude": 29.6955779, "longitude": 72.5402392, "openingTime": "10:30", "closingTime": "01:00"},
+    {"restaurantId": "hasilpur-lasani-chicken-broast", "restaurantName": "Lasani Chicken Broast", "category": "Broast / Fast Food", "phoneNumber": "0300-7855604", "whatsappNumber": "0300-7855604", "isFeatured": false, "menuTemplate": "broast",
+     "area": "Main Bazar", "address": "Main Bazar, Resham Bazar, Hasilpur", "latitude": 29.6961327, "longitude": 72.5523318, "openingTime": "09:00", "closingTime": "22:00",
+     "description": "Closes at 9 PM on Fridays (per Google Maps)."},
+    {"restaurantId": "hasilpur-kkr-kazim-khan", "restaurantName": "KKR – Kazim Khan Restaurant", "category": "Pakistani Food / BBQ", "phoneNumber": "0302-3331855", "whatsappNumber": "0302-3331855", "isFeatured": false, "menuTemplate": "pakistani_bbq",
+     "area": "Rehman Town", "address": "Rehman Town, Hasilpur", "latitude": 29.695431, "longitude": 72.538244},
+    {"restaurantId": "hasilpur-cheezenes", "restaurantName": "Cheezenes Restaurant", "category": "Fast Food / Pizza", "phoneNumber": "0309-5870659", "whatsappNumber": "0309-5870659", "isFeatured": false, "menuTemplate": "pizza_fast_food",
+     "area": "Chonawala Road", "address": "Chonawala Road, opposite Al-Noor Central Business Park (in Al Wahab Motors), Hasilpur", "latitude": 29.6865082, "longitude": 72.5613593, "openingTime": "11:00", "closingTime": "02:00"},
+    {"restaurantId": "hasilpur-al-madina-hotel", "restaurantName": "Al Madina Hotel", "category": "Pakistani Food", "phoneNumber": "0307-3330747", "whatsappNumber": "0307-3330747", "isFeatured": false, "menuTemplate": "pakistani",
+     "area": "Vehari Road", "address": "Vehari Rd, near Muslim Adda, Hasilpur", "latitude": 29.6993428, "longitude": 72.5531486, "openingTime": "06:00", "closingTime": "23:30"},
+    {"restaurantId": "hasilpur-tasty-hotel", "restaurantName": "Tasty Hotel & Restaurant", "category": "Pakistani Food / BBQ", "phoneNumber": "0300-2441650", "whatsappNumber": "0300-2441650", "isFeatured": false, "menuTemplate": "pakistani_bbq",
+     "area": "Fateh Colony", "address": "Chishtian Rd, Fateh Colony, Hasilpur", "latitude": 29.6989117, "longitude": 72.5594918, "openingTime": "00:00", "closingTime": "00:00"},
+    {"restaurantId": "hasilpur-chai-hub", "restaurantName": "Chai Hub", "category": "Cafes / Fast Food", "phoneNumber": "0315-4151608", "whatsappNumber": "0315-4151608", "isFeatured": false, "menuTemplate": "cafe_fast_food",
+     "area": "Agriculture Colony", "address": "Agriculture Colony, Hasilpur", "latitude": 29.6959143, "longitude": 72.5531053, "openingTime": "16:00", "closingTime": "03:00",
+     "description": "Closes at midnight on Thursdays and Fridays (per Google Maps)."},
+    {"restaurantId": "hasilpur-baba-tikka-shop", "restaurantName": "Baba Tikka Shop", "category": "BBQ", "phoneNumber": "0300-7852365", "whatsappNumber": "0300-7852365", "isFeatured": false, "menuTemplate": "bbq",
+     "area": "Raja Chowk", "address": "Raja Chowk, Hasilpur", "latitude": 29.6937308, "longitude": 72.5478957},
+    {"restaurantId": "hasilpur-italian-bite-pizza", "restaurantName": "Italian Bite Pizza", "category": "Pizza", "phoneNumber": "0304-9476161", "whatsappNumber": "0304-9476161", "isFeatured": false, "menuTemplate": "pizza",
+     "area": "Chonawala Road", "address": "Chonawala Rd, near KIPS College, Hasilpur", "latitude": 29.6856195, "longitude": 72.5603942}
+  ],
+
+  "defaults": {
+    "cityId": "hasilpur",
+    "cityName": "Hasilpur",
+    "approvalStatus": "approved",
+    "menuIsSample": true,
+    "createdAt": "2026-11-22"
+  }
+}

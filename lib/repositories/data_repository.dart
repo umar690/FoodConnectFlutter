@@ -1,0 +1,233 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' hide Category;
+
+import '../models/models.dart';
+import 'backend.dart';
+import 'map_places.dart';
+import 'places_repository.dart';
+
+int _byName(String? a, String? b) => (a ?? '').toLowerCase().compareTo((b ?? '').toLowerCase());
+
+/// Approved restaurants: Firestore, plus the bundled starter restaurants Firestore doesn't
+/// have yet (until the administrator imports them), plus every city's map places.
+/// Filtering happens on the device, so filters are instant and need no indexes.
+class RestaurantRepository {
+  RestaurantRepository._();
+
+  static final instance = RestaurantRepository._();
+
+  Future<List<Restaurant>> approvedRestaurants() async {
+    final listed = await _listedRestaurants();
+    final active = {for (final c in CityRepository.instance.allCitiesIncludingInactive) if (c.isActive) c.cityId};
+    final merged = MapPlacesCache.merge(listed, MapPlacesCache.instance.snapshot, active);
+    merged.sort((a, b) => _byName(a.restaurantName, b.restaurantName));
+    return merged;
+  }
+
+  Future<List<Restaurant>> _listedRestaurants() async {
+    final starter = StarterDataSource.instance;
+    if (!Backend.isConfigured) return starter.restaurants();
+    try {
+      final snap = await Backend.db
+          .collection(Backend.restaurants)
+          .where('approvalStatus', isEqualTo: Restaurant.statusApproved)
+          .get();
+      final fromFirestore = _toRestaurants(snap.docs);
+      // After the import, Firestore is complete: deleted/rejected restaurants must stay hidden.
+      if (await StarterGate.imported()) return fromFirestore;
+      try {
+        return mergeById(fromFirestore, await starter.restaurants());
+      } catch (_) {
+        return fromFirestore;
+      }
+    } catch (e) {
+      // Offline or Firestore unavailable: still show the bundled restaurants.
+      debugPrint('Restaurants from bundled data: $e');
+      return starter.restaurants();
+    }
+  }
+
+  /// Firestore restaurants plus bundled ones whose id Firestore doesn't have.
+  static List<Restaurant> mergeById(List<Restaurant> primary, List<Restaurant> fallback) {
+    final ids = {for (final r in primary) r.restaurantId};
+    return [...primary, ...fallback.where((r) => !ids.contains(r.restaurantId))];
+  }
+
+  /// One approved restaurant, or null if it doesn't exist or isn't approved.
+  Future<Restaurant?> restaurant(String id) async {
+    final fromMap = MapPlacesCache.instance.find(id);
+    try {
+      return await _restaurantInner(id) ?? fromMap;
+    } catch (_) {
+      if (fromMap != null) return fromMap;
+      rethrow;
+    }
+  }
+
+  Future<Restaurant?> _restaurantInner(String id) async {
+    final starter = StarterDataSource.instance;
+    if (!Backend.isConfigured) return starter.restaurant(id);
+    try {
+      final doc = await Backend.db.collection(Backend.restaurants).doc(id).get();
+      if (!doc.exists) {
+        // Not in Firestore: the bundled copy, unless the starter data was imported (then a
+        // missing restaurant was deleted by an administrator).
+        return await StarterGate.imported() ? null : await starter.restaurant(id);
+      }
+      final r = Restaurant.fromMap(doc.id, doc.data()!);
+      return r.approvalStatus == Restaurant.statusApproved ? r : null;
+    } on FirebaseException catch (e) {
+      // The rules hide restaurants that aren't approved: "not available".
+      if (e.code == 'permission-denied') return null;
+      return starter.restaurant(id); // offline
+    }
+  }
+
+  static List<Restaurant> _toRestaurants(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+    final out = <Restaurant>[];
+    for (final d in docs) {
+      try {
+        out.add(Restaurant.fromMap(d.id, d.data()));
+      } catch (e) {
+        // One badly formatted document must not break the whole list.
+        debugPrint('Skipping restaurant ${d.id}: $e');
+      }
+    }
+    return out;
+  }
+
+  // ---- Helpers on an already-loaded list ----
+
+  static Map<String, int> countByCity(List<Restaurant> restaurants) {
+    final counts = <String, int>{};
+    for (final r in restaurants) {
+      if (r.cityId != null) counts[r.cityId!] = (counts[r.cityId!] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  static List<Restaurant> featured(List<Restaurant> restaurants, String? cityId) =>
+      restaurants.where((r) => r.isFeatured && (cityId == null || r.cityId == cityId)).toList();
+
+  /// Most recently registered first.
+  static List<Restaurant> newest(List<Restaurant> restaurants, String? cityId, int limit) {
+    final out = restaurants.where((r) => cityId == null || r.cityId == cityId).toList()
+      ..sort((a, b) {
+        if (a.createdAt == null && b.createdAt == null) return 0;
+        if (a.createdAt == null) return 1;
+        if (b.createdAt == null) return -1;
+        return b.createdAt!.compareTo(a.createdAt!);
+      });
+    return out.length > limit ? out.sublist(0, limit) : out;
+  }
+}
+
+/// Menus: Firestore, falling back to the bundled sample menu per restaurant.
+class MenuRepository {
+  MenuRepository._();
+
+  static final instance = MenuRepository._();
+
+  Future<List<MenuItem>> menu(String restaurantId) async {
+    final starter = StarterDataSource.instance;
+    if (!Backend.isConfigured) return starter.menu(restaurantId);
+    try {
+      final snap = await Backend.db.collection(Backend.menuItems).where('restaurantId', isEqualTo: restaurantId).get();
+      final items = _toItems(snap.docs);
+      if (items.isEmpty) {
+        return await StarterGate.imported() ? items : await starter.menu(restaurantId); // admin removed every dish
+      }
+      return items..sort(compareItems);
+    } catch (_) {
+      return starter.menu(restaurantId);
+    }
+  }
+
+  Future<List<MenuItem>> allMenuItems() async {
+    final starter = StarterDataSource.instance;
+    if (!Backend.isConfigured) return starter.allMenuItems();
+    try {
+      final snap = await Backend.db.collection(Backend.menuItems).get();
+      final fromFirestore = _toItems(snap.docs);
+      if (await StarterGate.imported()) return fromFirestore;
+      try {
+        return mergeByRestaurant(fromFirestore, await starter.allMenuItems());
+      } catch (_) {
+        return fromFirestore;
+      }
+    } catch (_) {
+      return starter.allMenuItems();
+    }
+  }
+
+  /// Bundled items only for restaurants that have no Firestore menu.
+  static List<MenuItem> mergeByRestaurant(List<MenuItem> primary, List<MenuItem> fallback) {
+    final withMenu = {for (final i in primary) i.restaurantId};
+    return [...primary, ...fallback.where((i) => !withMenu.contains(i.restaurantId))];
+  }
+
+  /// Menu sections in first-seen order; items without a section go under "Menu".
+  static Map<String, List<MenuItem>> groupByCategory(List<MenuItem> items) {
+    final groups = <String, List<MenuItem>>{};
+    for (final item in items) {
+      final section = (item.category ?? '').trim();
+      groups.putIfAbsent(section.isEmpty ? 'Menu' : section, () => []).add(item);
+    }
+    return groups;
+  }
+
+  /// Starter items keep file order (`<id>-<n>`); others by section then name.
+  static int compareItems(MenuItem a, MenuItem b) {
+    final na = _trailingNumber(a.itemId), nb = _trailingNumber(b.itemId);
+    if (na >= 0 && nb >= 0) return na.compareTo(nb);
+    final c = _byName(a.category, b.category);
+    return c != 0 ? c : _byName(a.itemName, b.itemName);
+  }
+
+  static int _trailingNumber(String id) {
+    final dash = id.lastIndexOf('-');
+    if (dash < 0 || dash == id.length - 1) return -1;
+    return int.tryParse(id.substring(dash + 1)) ?? -1;
+  }
+
+  static List<MenuItem> _toItems(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+    final out = <MenuItem>[];
+    for (final d in docs) {
+      try {
+        out.add(MenuItem.fromMap(d.id, d.data()));
+      } catch (e) {
+        debugPrint('Skipping menu item ${d.id}: $e');
+      }
+    }
+    return out;
+  }
+}
+
+/// Delivery riders who are verified, available and agreed to show their contact details.
+class RiderRepository {
+  RiderRepository._();
+
+  static final instance = RiderRepository._();
+
+  Future<List<DeliveryRider>> publicRiders(String? cityId) async {
+    if (!Backend.isConfigured) throw NotConfiguredException();
+    final snap = await Backend.db
+        .collection(Backend.riders)
+        .where('isVerified', isEqualTo: true)
+        .where('isAvailable', isEqualTo: true)
+        .where('publicContactConsent', isEqualTo: true)
+        .get();
+    final riders = <DeliveryRider>[];
+    for (final d in snap.docs) {
+      try {
+        final r = DeliveryRider.fromMap(d.id, d.data());
+        if (r.deactivatedByAdmin) continue;
+        if (cityId != null && r.cityId != cityId) continue;
+        riders.add(r);
+      } catch (_) {
+        // skip malformed documents
+      }
+    }
+    return riders..sort((a, b) => _byName(a.riderName, b.riderName));
+  }
+}
