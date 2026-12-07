@@ -8,6 +8,11 @@ class SplashView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Material gives the text its style (without it Flutter draws yellow debug underlines).
+    return Material(child: _content());
+  }
+
+  Widget _content() {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(

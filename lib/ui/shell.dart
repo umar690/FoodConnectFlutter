@@ -1,126 +1,130 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../models/models.dart';
-import '../repositories/data_repository.dart';
-import '../repositories/map_places.dart';
-import '../repositories/places_repository.dart';
-import '../repositories/selected_city.dart';
+import '../repositories/app_data.dart';
+import 'cities_tab.dart';
+import 'home_tab.dart';
+import 'more_tab.dart';
+import 'riders_tab.dart';
+import 'search_tab.dart';
 
-/// The five main tabs. Phase 1: placeholders; Home shows what data loaded.
+enum ShellTab { home, cities, search, riders, more }
+
+/// The five main tabs. Any screen can switch tab or open Search through [Shell].
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
   @override
-  State<MainShell> createState() => _MainShellState();
+  State<MainShell> createState() => MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
-  int _tab = 0;
+class MainShellState extends State<MainShell> {
+  ShellTab _tab = ShellTab.home;
+  final _query = TextEditingController();
+  final _searchFocus = FocusNode();
 
-  static const _titles = ['Home', 'Cities', 'Search', 'Riders', 'More'];
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(_tab == 0 ? 'FoodConnect Pakistan' : _titles[_tab])),
-      body: IndexedStack(
-        index: _tab,
-        children: [
-          const _DataStatusTab(),
-          for (final t in _titles.skip(1)) _ComingSoon(t),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(
-              icon: Icon(Icons.location_city_outlined), selectedIcon: Icon(Icons.location_city), label: 'Cities'),
-          NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
-          NavigationDestination(
-              icon: Icon(Icons.delivery_dining_outlined), selectedIcon: Icon(Icons.delivery_dining), label: 'Riders'),
-          NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
-        ],
-      ),
-    );
-  }
-}
-
-class _ComingSoon extends StatelessWidget {
-  const _ComingSoon(this.name);
-  final String name;
-
-  @override
-  Widget build(BuildContext context) =>
-      Center(child: Text('$name screen arrives in Phase 2', style: Theme.of(context).textTheme.bodyLarge));
-}
-
-/// How many restaurants each city has, so the data layer can be checked on a device.
-class _DataStatusTab extends StatefulWidget {
-  const _DataStatusTab();
-
-  @override
-  State<_DataStatusTab> createState() => _DataStatusTabState();
-}
-
-class _DataStatusTabState extends State<_DataStatusTab> {
-  late Future<List<Restaurant>> _future;
-  final _changes = Listenable.merge([MapPlacesCache.instance, CityRepository.instance, SelectedCity.instance]);
+  static const _titles = {
+    ShellTab.home: 'FoodConnect Pakistan',
+    ShellTab.cities: 'Select City',
+    ShellTab.search: 'Search',
+    ShellTab.riders: 'Delivery Riders',
+    ShellTab.more: 'More',
+  };
 
   @override
   void initState() {
     super.initState();
-    _future = RestaurantRepository.instance.approvedRestaurants();
-    _changes.addListener(_reload);
+    AppData.instance.reload();
   }
 
   @override
   void dispose() {
-    _changes.removeListener(_reload);
+    _query.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
-  void _reload() {
-    if (mounted) setState(() => _future = RestaurantRepository.instance.approvedRestaurants());
+  void goTo(ShellTab tab) {
+    // Back on a pushed screen? Return to the tabs first.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    if (tab != ShellTab.search) _searchFocus.unfocus();
+    setState(() => _tab = tab);
+  }
+
+  /// Opens Search with [query] filled in, or with the keyboard up when null.
+  void openSearch(String? query) {
+    goTo(ShellTab.search);
+    if (query != null) {
+      _query.text = query;
+      _searchFocus.unfocus();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<Restaurant>>(
-      future: _future,
-      builder: (context, snap) {
-        if (snap.hasError) return Center(child: Text('Could not load restaurants: ${snap.error}'));
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-        final all = snap.data!;
-        final counts = RestaurantRepository.countByCity(all);
-        final selected = SelectedCity.instance.city;
-        return RefreshIndicator(
-          onRefresh: () async => _reload(),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+    return Shell._(
+      state: this,
+      child: PopScope(
+        // Android back from another tab returns to Home before leaving the app.
+        canPop: _tab == ShellTab.home,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) goTo(ShellTab.home);
+        },
+        child: Scaffold(
+          appBar: AppBar(title: Text(_titles[_tab]!), scrolledUnderElevation: 0),
+          body: IndexedStack(
+            index: _tab.index,
             children: [
-              Text('${all.length} restaurants loaded', style: Theme.of(context).textTheme.titleLarge),
-              Text('Selected city: ${selected?.cityName ?? "All Cities"}'),
-              const SizedBox(height: 12),
-              for (final c in CityRepository.instance.popularCities)
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.location_city),
-                    title: Text(c.cityName),
-                    subtitle: Text('${counts[c.cityId] ?? 0} restaurants, '
-                        '${MapPlacesCache.instance.forCity(c.cityId).length} from the map'),
-                    selected: selected?.cityId == c.cityId,
-                    onTap: () {
-                      SelectedCity.instance.select(c);
-                      MapPlacesCache.instance.refreshActiveCities(c);
-                    },
-                  ),
-                ),
+              const HomeTab(),
+              const CitiesTab(),
+              SearchTab(query: _query, focus: _searchFocus),
+              const RidersTab(),
+              const MoreTab(),
             ],
           ),
-        );
-      },
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _tab.index,
+            onDestinationSelected: (i) {
+              final tab = ShellTab.values[i];
+              // An empty Search tab is only useful with the keyboard up.
+              if (tab == ShellTab.search && _query.text.trim().isEmpty) {
+                openSearch(null);
+              } else {
+                goTo(tab);
+              }
+            },
+            destinations: const [
+              NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+              NavigationDestination(
+                  icon: Icon(Icons.location_city_outlined), selectedIcon: Icon(Icons.location_city), label: 'Cities'),
+              NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
+              NavigationDestination(
+                  icon: Icon(Icons.delivery_dining_outlined),
+                  selectedIcon: Icon(Icons.delivery_dining),
+                  label: 'Riders'),
+              NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
+            ],
+          ),
+        ),
+      ),
     );
   }
+}
+
+/// Lets any screen under the tabs switch tab or open Search.
+class Shell extends InheritedWidget {
+  const Shell._({required this.state, required super.child});
+
+  final MainShellState state;
+
+  static MainShellState? _of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<Shell>()?.state;
+
+  static void goTo(BuildContext context, ShellTab tab) => _of(context)?.goTo(tab);
+
+  static void openSearch(BuildContext context, String? query) => _of(context)?.openSearch(query);
+
+  @override
+  bool updateShouldNotify(Shell oldWidget) => false;
 }

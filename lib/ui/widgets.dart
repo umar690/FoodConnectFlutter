@@ -1,0 +1,395 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../models/models.dart';
+import '../repositories/backend.dart';
+import '../utils/formatters.dart';
+import '../utils/opening_hours.dart';
+import 'theme.dart';
+
+bool notBlank(String? s) => s != null && s.trim().isNotEmpty;
+
+/// Small rounded label (Open now, Delivery available, ...).
+class Pill extends StatelessWidget {
+  const Pill(this.text, {super.key, this.background = AppColors.surfaceVariant, this.color = AppColors.textSecondary});
+
+  final String text;
+  final Color background;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(20)),
+        child: Text(text, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
+      );
+}
+
+/// "Open now" / "Closed", or nothing when the timings are unknown.
+class OpenStatusPill extends StatelessWidget {
+  const OpenStatusPill(this.r, {super.key});
+  final Restaurant r;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = OpeningHours.isOpenNow(r.openingTime, r.closingTime);
+    if (open == null) return const SizedBox.shrink();
+    return open
+        ? const Pill('Open now', background: AppColors.secondaryContainer, color: AppColors.secondary)
+        : const Pill('Closed');
+  }
+}
+
+/// "Delivery available", "No delivery" or "Ask about delivery" (the restaurant hasn't said).
+class DeliveryPill extends StatelessWidget {
+  const DeliveryPill(this.r, {super.key});
+  final Restaurant r;
+
+  @override
+  Widget build(BuildContext context) {
+    if (r.deliveryAvailable == null) return const Pill('Ask about delivery');
+    return r.isDeliveryConfirmed
+        ? const Pill('Delivery available', background: AppColors.primaryContainer, color: AppColors.primaryDark)
+        : const Pill('No delivery');
+  }
+}
+
+/// Cover photo (or logo), or a warm placeholder with the category's food emoji.
+class CoverImage extends StatelessWidget {
+  const CoverImage(this.r, {super.key, this.height = 140, this.emojiSize = 44});
+
+  final Restaurant r;
+  final double height;
+  final double emojiSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = notBlank(r.coverImageUrl) ? r.coverImageUrl : r.logoUrl;
+    final placeholder = Container(
+      height: height,
+      width: double.infinity,
+      color: AppColors.primaryContainer,
+      alignment: Alignment.center,
+      child: Text(CategoryIcons.forRestaurant(r.category), style: TextStyle(fontSize: emojiSize)),
+    );
+    if (!notBlank(url)) return placeholder;
+    return Image.network(url!,
+        height: height,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => placeholder,
+        loadingBuilder: (_, child, progress) =>
+            progress == null ? child : Container(height: height, color: AppColors.surfaceVariant));
+  }
+}
+
+/// Full-width restaurant card for listings.
+class RestaurantCard extends StatelessWidget {
+  const RestaurantCard(this.r, {super.key, required this.onTap, this.onMenu});
+
+  final Restaurant r;
+  final VoidCallback onTap;
+  final VoidCallback? onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final hours = OpeningHours.formatRange(r.openingTime, r.closingTime);
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CoverImage(r),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(r.restaurantName ?? '', style: t.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  if (notBlank(r.category))
+                    Text(r.category!, style: t.bodyMedium?.copyWith(color: AppColors.textSecondary)),
+                  const SizedBox(height: 4),
+                  Row(children: [
+                    const Icon(Icons.place_outlined, size: 16, color: AppColors.textSecondary),
+                    const SizedBox(width: 4),
+                    Expanded(
+                        child: Text(Formatters.locationLine(r),
+                            style: t.bodySmall?.copyWith(color: AppColors.textSecondary),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis)),
+                  ]),
+                  if (hours != null)
+                    Row(children: [
+                      const Icon(Icons.schedule, size: 16, color: AppColors.textSecondary),
+                      const SizedBox(width: 4),
+                      Text(hours, style: t.bodySmall?.copyWith(color: AppColors.textSecondary)),
+                    ]),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    OpenStatusPill(r),
+                    DeliveryPill(r),
+                    if (r.hasWhatsapp)
+                      const Pill('WhatsApp', background: AppColors.secondaryContainer, color: AppColors.secondary),
+                  ]),
+                  if (onMenu != null) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: onMenu,
+                        icon: const Icon(Icons.menu_book_outlined, size: 18),
+                        label: const Text('View Menu'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Narrow card for the horizontal lists on Home and the map.
+class RestaurantCompactCard extends StatelessWidget {
+  const RestaurantCompactCard(this.r, {super.key, required this.onTap, this.width = 220});
+
+  final Restaurant r;
+  final VoidCallback onTap;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return SizedBox(
+      width: width,
+      child: Card(
+        margin: const EdgeInsets.fromLTRB(4, 4, 8, 8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CoverImage(r, height: 100, emojiSize: 36),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(r.restaurantName ?? '',
+                        style: t.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                    Text(notBlank(r.category) ? r.category! : Formatters.locationLine(r),
+                        style: t.bodySmall?.copyWith(color: AppColors.textSecondary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 4, runSpacing: 4, children: [OpenStatusPill(r), DeliveryPill(r)]),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Section title with an optional "See all" link.
+class SectionHeader extends StatelessWidget {
+  const SectionHeader(this.title, {super.key, this.onSeeAll});
+
+  final String title;
+  final VoidCallback? onSeeAll;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 24, 12, 8),
+        child: Row(children: [
+          Expanded(
+              child: Text(title,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary))),
+          if (onSeeAll != null) TextButton(onPressed: onSeeAll, child: const Text('See all')),
+        ]),
+      );
+}
+
+/// Grey card with a message, for empty sections.
+class EmptyCard extends StatelessWidget {
+  const EmptyCard(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(16)),
+        child: Text(text, style: const TextStyle(color: AppColors.textSecondary)),
+      );
+}
+
+/// Full-screen loading / message / error state.
+class StateMessage extends StatelessWidget {
+  const StateMessage({super.key, required this.icon, required this.title, this.body, this.action, this.onAction});
+
+  final IconData icon;
+  final String title;
+  final String? body;
+  final String? action;
+  final VoidCallback? onAction;
+
+  /// "Couldn't load" with Try again, or "not connected" when Firebase is missing.
+  factory StateMessage.error(Object error, VoidCallback onRetry) {
+    final notConnected = error is NotConfiguredException;
+    return StateMessage(
+      icon: Icons.cloud_off,
+      title: notConnected ? 'Restaurant data isn’t connected yet' : 'Couldn’t load restaurants',
+      body: notConnected
+          ? 'This build isn’t connected to Firebase, so this can’t be loaded.'
+          : 'Please check your internet connection and try again.',
+      action: 'Try again',
+      onAction: onRetry,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 56, color: AppColors.primary),
+            const SizedBox(height: 16),
+            Text(title,
+                textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            if (body != null) ...[
+              const SizedBox(height: 8),
+              Text(body!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+            ],
+            if (action != null) ...[
+              const SizedBox(height: 20),
+              FilledButton(onPressed: onAction, child: Text(action!)),
+            ],
+          ]),
+        ),
+      );
+}
+
+/// One dish: photo or emoji, name, description, price, availability, WhatsApp "ask" button.
+class MenuItemTile extends StatelessWidget {
+  const MenuItemTile(this.item, {super.key, this.onAsk, this.showAvailability = true, this.highlighted = false});
+
+  final MenuItem item;
+  final VoidCallback? onAsk;
+
+  /// Hidden for sample menus, where availability isn't known.
+  final bool showAvailability;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final emoji = Container(
+      width: 64,
+      height: 64,
+      color: AppColors.primaryContainer,
+      alignment: Alignment.center,
+      child: Text(CategoryIcons.forMenuItem(item.itemName, item.category), style: const TextStyle(fontSize: 28)),
+    );
+    final photo = notBlank(item.imageUrl)
+        ? GestureDetector(
+            onTap: () => showImage(context, item.imageUrl!, item.itemName),
+            child: Image.network(item.imageUrl!,
+                width: 64, height: 64, fit: BoxFit.cover, errorBuilder: (_, _, _) => emoji),
+          )
+        : emoji;
+    return Container(
+      color: highlighted ? AppColors.primaryContainer : null,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ClipRRect(borderRadius: BorderRadius.circular(12), child: photo),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(item.itemName ?? '', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+            if (notBlank(item.description))
+              Text(item.description!, style: t.bodySmall?.copyWith(color: AppColors.textSecondary)),
+            const SizedBox(height: 4),
+            Row(children: [
+              Text(Formatters.pkr(item.price),
+                  style: const TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.bold)),
+              const SizedBox(width: 8),
+              if (showAvailability)
+                item.isAvailable
+                    ? const Pill('Available', background: AppColors.secondaryContainer, color: AppColors.secondary)
+                    : const Pill('Not available'),
+            ]),
+          ]),
+        ),
+        if (onAsk != null)
+          IconButton(
+            tooltip: 'Ask about ${item.itemName} on WhatsApp',
+            onPressed: onAsk,
+            icon: const Icon(Icons.chat_outlined, color: AppColors.secondary),
+          ),
+      ]),
+    );
+  }
+}
+
+/// A dish photo full screen; tap or Close to dismiss.
+void showImage(BuildContext context, String url, String? title) {
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => Dialog.fullscreen(
+      backgroundColor: Colors.black,
+      child: Stack(children: [
+        Center(child: InteractiveViewer(child: Image.network(url))),
+        SafeArea(
+          child: Row(children: [
+            IconButton(
+                tooltip: 'Close',
+                onPressed: () => Navigator.pop(ctx),
+                icon: const Icon(Icons.close, color: Colors.white)),
+            Expanded(
+                child: Text(title ?? '', style: const TextStyle(color: Colors.white), overflow: TextOverflow.ellipsis)),
+          ]),
+        ),
+      ]),
+    ),
+  );
+}
+
+/// "Showing restaurants in X" snackbar.
+void toast(BuildContext context, String text) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 2)));
+}
+
+String restaurantCount(int n) => n == 0 ? 'No restaurants yet' : n == 1 ? '1 restaurant' : '$n restaurants';
+
+/// Single-choice picker dialog; returns the chosen index or null.
+Future<int?> pickOne(BuildContext context, String title, List<String> options, int selected) =>
+    showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(title),
+        children: [
+          for (var i = 0; i < options.length; i++)
+            ListTile(
+              title: Text(options[i]),
+              leading: Icon(i == selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                  color: i == selected ? AppColors.primary : AppColors.textSecondary),
+              onTap: () => Navigator.pop(ctx, i),
+            ),
+        ],
+      ),
+    );
