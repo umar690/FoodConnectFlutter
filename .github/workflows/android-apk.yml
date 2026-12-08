@@ -15,10 +15,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Java 21, like Android Studio's own: Android lint crashes on Java 17 (List.removeLast).
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Cache Flutter
         uses: actions/cache@v4
