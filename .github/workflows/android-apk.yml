@@ -47,13 +47,34 @@ jobs:
       - name: Unit tests
         run: flutter test
 
-      - name: Build release APK
+      # Optional: sign with the real upload key. Add two repository secrets:
+      #   ANDROID_KEYSTORE_BASE64     = base64 of foodconnect-upload.jks
+      #   ANDROID_KEYSTORE_PROPERTIES = the text of keystore.properties (its storeFile line is replaced here)
+      - name: Use upload key (if secrets are set)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PROPS: ${{ secrets.ANDROID_KEYSTORE_PROPERTIES }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PROPS" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            printf '%s\n' "$KS_PROPS" | grep -v '^storeFile=' > android/keystore.properties
+            echo "storeFile=$RUNNER_TEMP/upload.jks" >> android/keystore.properties
+            echo "Signing with the upload key."
+          else
+            echo "No signing secrets: using the debug key."
+          fi
+
+      - name: Build release APK and Play Store bundle
         run: |
           flutter build apk --release
-          ls -lh build/app/outputs/flutter-apk/app-release.apk
+          flutter build appbundle --release
+          ls -lh build/app/outputs/flutter-apk/app-release.apk build/app/outputs/bundle/release/app-release.aab
+          rm -f android/keystore.properties
 
       - uses: actions/upload-artifact@v4
         with:
           name: FoodConnect-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
           retention-days: 30

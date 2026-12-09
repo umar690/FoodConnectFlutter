@@ -3,9 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../models/models.dart';
 import '../repositories/backend.dart';
 import '../repositories/data_repository.dart';
+import '../repositories/registration_repository.dart';
 import '../repositories/selected_city.dart';
+import '../repositories/user_location.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
+import 'location_check.dart';
+import 'rider_profile_screen.dart';
 import 'rider_registration_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -13,6 +17,9 @@ import 'widgets.dart';
 /// Verified riders who agreed to show their contact details, for the selected city.
 class RidersTab extends StatefulWidget {
   const RidersTab({super.key});
+
+  /// Bumped by the shell each time the Riders tab is opened, so the list is fresh.
+  static final shown = ValueNotifier<int>(0);
 
   @override
   State<RidersTab> createState() => _RidersTabState();
@@ -26,13 +33,21 @@ class _RidersTabState extends State<RidersTab> {
   void initState() {
     super.initState();
     SelectedCity.instance.addListener(_cityChanged);
+    RidersTab.shown.addListener(_refresh);
     _cityChanged();
   }
 
   @override
   void dispose() {
     SelectedCity.instance.removeListener(_cityChanged);
+    RidersTab.shown.removeListener(_refresh);
     super.dispose();
+  }
+
+  /// Opens [screen], then reloads the list (a rider may have registered or changed their profile).
+  Future<void> _openThenRefresh(Future<void> screen) async {
+    await screen;
+    if (mounted) _refresh();
   }
 
   void _cityChanged() {
@@ -72,11 +87,27 @@ class _RidersTabState extends State<RidersTab> {
                 'Riders listed here have verified their profile and agreed to show their contact details. '
                 'FoodConnect Pakistan does not assign riders or take bookings — you contact the rider and agree on delivery directly.'),
             const SizedBox(height: 10),
-            Row(children: [
-              Icon(Icons.place, color: AppColors.secondary),
-              const SizedBox(width: 4),
-              Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
-            ]),
+            // Tap to check the phone's location again (the city isn't picked by hand).
+            ListenableBuilder(
+              listenable: UserLocation.instance,
+              builder: (context, _) => InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: UserLocation.instance.checking ? null : () => checkUserCity(context),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(children: [
+                    Icon(Icons.place, color: AppColors.secondary),
+                    const SizedBox(width: 4),
+                    Expanded(
+                        child: Text(UserLocation.instance.checking ? 'Finding your location…' : label,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                    UserLocation.instance.checking
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : Icon(Icons.my_location, color: AppColors.secondary, size: 20),
+                  ]),
+                ),
+              ),
+            ),
           ]),
         ),
         FutureBuilder<List<DeliveryRider>>(
@@ -98,10 +129,26 @@ class _RidersTabState extends State<RidersTab> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
           child: OutlinedButton.icon(
-            onPressed: () => RiderRegistrationScreen.open(context),
+            onPressed: () => _openThenRefresh(RiderRegistrationScreen.open(context)),
             icon: const Icon(Icons.two_wheeler),
             label: const Text('Register as a Delivery Rider'),
           ),
+        ),
+        // Riders who registered on this phone can manage their profile from here too.
+        ListenableBuilder(
+          listenable: MyRegistrations.instance,
+          builder: (context, _) {
+            final riderId = MyRegistrations.instance.riderId;
+            if (riderId == null) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: TextButton.icon(
+                onPressed: () => _openThenRefresh(RiderProfileScreen.open(context, riderId)),
+                icon: const Icon(Icons.manage_accounts_outlined),
+                label: const Text('Manage my rider profile'),
+              ),
+            );
+          },
         ),
       ]),
     );

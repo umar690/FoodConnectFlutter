@@ -4,6 +4,7 @@ import '../models/models.dart';
 import '../repositories/app_data.dart';
 import '../repositories/map_places.dart';
 import '../repositories/places_repository.dart';
+import '../repositories/selected_city.dart';
 import '../utils/formatters.dart';
 import 'map_screen.dart';
 import 'menu_screen.dart';
@@ -28,7 +29,18 @@ class RestaurantListScreen extends StatefulWidget {
 }
 
 class _RestaurantListScreenState extends State<RestaurantListScreen> {
-  late final filter = RestaurantFilter(cityId: widget.cityId, category: widget.category, area: widget.area);
+  late final filter = RestaurantFilter(
+      cityId: widget.cityId ?? SelectedCity.instance.city?.cityId, category: widget.category, area: widget.area);
+
+  /// Category, area or delivery filters are set (the city comes from the phone's location).
+  bool get _hasExtraFilters => filter.category != null || filter.area != null || filter.deliveryOnly;
+
+  /// Clears every filter except the user's city.
+  void _clearFilters() => setState(() {
+        final city = filter.cityId;
+        filter.clear();
+        filter.cityId = city;
+      });
   final data = AppData.instance;
 
   @override
@@ -105,11 +117,11 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
             _chip(filter.area == null ? 'Area' : 'Area: ${filter.area}', filter.area != null, _pickArea),
             _chip('Delivery available', filter.deliveryOnly,
                 () => setState(() => filter.deliveryOnly = !filter.deliveryOnly)),
-            if (!filter.isEmpty)
+            if (_hasExtraFilters)
               ActionChip(
                 avatar: const Icon(Icons.close, size: 16),
                 label: const Text('Clear filters'),
-                onPressed: () => setState(filter.clear),
+                onPressed: _clearFilters,
               ),
           ]),
         ),
@@ -136,9 +148,9 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
       return StateMessage(
         icon: Icons.restaurant,
         title: 'No restaurants found',
-        body: 'No approved restaurants match these filters yet. Try another city or clear the filters.',
-        action: filter.isEmpty ? null : 'Clear filters',
-        onAction: filter.isEmpty ? null : () => setState(filter.clear),
+        body: 'No approved restaurants match these filters yet. Try clearing the filters.',
+        action: _hasExtraFilters ? 'Clear filters' : null,
+        onAction: _hasExtraFilters ? _clearFilters : null,
       );
     }
     return RefreshIndicator(

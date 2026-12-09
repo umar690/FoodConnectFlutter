@@ -179,7 +179,13 @@ class _MenuScreenState extends State<MenuScreen> {
                 ]),
               ),
             )
-          : null,
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                child: Text('Contact number not available yet.',
+                    textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
+              ),
+            ),
     );
   }
 }

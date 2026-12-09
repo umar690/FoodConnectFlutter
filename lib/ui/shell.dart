@@ -52,6 +52,7 @@ class MainShellState extends State<MainShell> {
     Navigator.of(context).popUntil((route) => route.isFirst);
     if (tab != ShellTab.search) _searchFocus.unfocus();
     setState(() => _tab = tab);
+    if (tab == ShellTab.riders) RidersTab.shown.value++;
   }
 
   /// Opens Search with [query] filled in, or with the keyboard up when null.

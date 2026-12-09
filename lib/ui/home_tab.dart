@@ -61,6 +61,7 @@ class HomeTab extends StatelessWidget {
                   for (final c in CategoryRepository.instance.activeCategories)
                     _CategoryBubble(
                       name: c.categoryName,
+                      imageUrl: c.categoryImage,
                       onTap: () => RestaurantListScreen.open(context, cityId: cityId, category: c.categoryName),
                     ),
                 ],
@@ -233,9 +234,10 @@ class HomeTab extends StatelessWidget {
 }
 
 class _CategoryBubble extends StatelessWidget {
-  const _CategoryBubble({required this.name, required this.onTap});
+  const _CategoryBubble({required this.name, this.imageUrl, required this.onTap});
 
   final String name;
+  final String? imageUrl;
   final VoidCallback onTap;
 
   @override
@@ -249,8 +251,16 @@ class _CategoryBubble extends StatelessWidget {
               width: 60,
               height: 60,
               alignment: Alignment.center,
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(gradient: AppGradients.soft, shape: BoxShape.circle),
-              child: Text(CategoryIcons.forCategory(name), style: const TextStyle(fontSize: 28)),
+              // The admin's category picture when set, otherwise the emoji.
+              child: notBlank(imageUrl)
+                  ? Image.network(imageUrl!,
+                      width: 60,
+                      height: 60,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Text(CategoryIcons.forCategory(name), style: const TextStyle(fontSize: 28)))
+                  : Text(CategoryIcons.forCategory(name), style: const TextStyle(fontSize: 28)),
             ),
             const SizedBox(height: 6),
             Text(name,

@@ -86,7 +86,8 @@ class _MapScreenState extends State<MapScreen> {
             style: TextButton.styleFrom(foregroundColor: Colors.white),
             onPressed: () {
               final target = city ?? CityRepository.instance.findById(CityRepository.defaultCityId);
-              Contact.nearbySearch(context, 'restaurants in ${target?.cityName ?? 'Hasilpur'}, Pakistan');
+              Contact.nearbySearch(context, 'restaurants in ${target?.cityName ?? 'Hasilpur'}, Pakistan',
+                  lat: target?.latitude, lon: target?.longitude);
             },
             icon: const Icon(Icons.open_in_new, size: 18),
             label: const Text('Google Maps'),

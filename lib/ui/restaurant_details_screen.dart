@@ -227,6 +227,20 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
           if (snap.connectionState != ConnectionState.done) {
             return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
           }
+          if (snap.hasError) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(children: [
+                Expanded(
+                    child: Text('Couldn’t load the menu. Please check your internet connection.',
+                        style: TextStyle(color: AppColors.textSecondary))),
+                TextButton(
+                  onPressed: () => setState(() => _menu = MenuRepository.instance.menu(widget.restaurantId)),
+                  child: const Text('Retry'),
+                ),
+              ]),
+            );
+          }
           final items = snap.data ?? const [];
           if (items.isEmpty) {
             return const EmptyCard(

@@ -42,7 +42,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
 
   City? _city = SelectedCity.instance.city;
   bool _whatsappSame = true;
-  String _vehicle = DeliveryRider.vehicleMotorcycle;
+  String? _vehicle; // the rider must choose
   bool _consent = false;
   PickedPhoto? _photo;
   Set<RiderField> _errors = {};
@@ -89,7 +89,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
           _city = city;
         }
         _areas.text = r.serviceAreas.join(', ');
-        _vehicle = r.vehicleType ?? DeliveryRider.vehicleMotorcycle;
+        _vehicle = r.vehicleType;
         _hours.text = r.workingHours ?? '';
         if (r.deliveryCharges != null) _charges.text = r.deliveryCharges!.round().toString();
         _loading = false;
@@ -281,6 +281,12 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
             ])
               ChoiceChip(label: Text(v), selected: _vehicle == v, onSelected: (_) => setState(() => _vehicle = v)),
           ]),
+          if (_errors.contains(RiderField.vehicle))
+            Padding(
+              padding: const EdgeInsets.only(top: 4, left: 12),
+              child: Text('Choose your vehicle type',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
+            ),
           const SizedBox(height: 16),
           FormTextField(
               controller: _hours,

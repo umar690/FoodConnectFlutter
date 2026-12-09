@@ -113,22 +113,14 @@ class RestaurantCard extends StatelessWidget {
                   Text(r.restaurantName ?? '', style: t.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                   if (notBlank(r.category))
                     Text(r.category!, style: t.bodyMedium?.copyWith(color: AppColors.textSecondary)),
-                  const SizedBox(height: 4),
-                  Row(children: [
-                    Icon(Icons.place_outlined, size: 16, color: AppColors.textSecondary),
-                    const SizedBox(width: 4),
-                    Expanded(
-                        child: Text(Formatters.locationLine(r),
-                            style: t.bodySmall?.copyWith(color: AppColors.textSecondary),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis)),
-                  ]),
-                  if (hours != null)
-                    Row(children: [
-                      Icon(Icons.schedule, size: 16, color: AppColors.textSecondary),
-                      const SizedBox(width: 4),
-                      Text(hours, style: t.bodySmall?.copyWith(color: AppColors.textSecondary)),
-                    ]),
+                  const SizedBox(height: 6),
+                  _line(t, Icons.place_outlined, [
+                    if (notBlank(r.address)) r.address!.trim(),
+                    Formatters.locationLine(r),
+                  ].where((s) => s.isNotEmpty).join('\n')),
+                  _line(t, Icons.schedule, hours ?? 'Timings not provided'),
+                  _line(t, Icons.call_outlined,
+                      notBlank(r.phoneNumber) ? r.phoneNumber!.trim() : 'Phone number not available'),
                   const SizedBox(height: 8),
                   Wrap(spacing: 6, runSpacing: 6, children: [
                     OpenStatusPill(r),
@@ -155,6 +147,19 @@ class RestaurantCard extends StatelessWidget {
       ),
     );
   }
+
+  static Widget _line(TextTheme t, IconData icon, String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 3),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, size: 16, color: AppColors.textSecondary),
+          const SizedBox(width: 6),
+          Expanded(
+              child: Text(text,
+                  style: t.bodySmall?.copyWith(color: AppColors.textSecondary),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis)),
+        ]),
+      );
 }
 
 /// Narrow card for the horizontal lists on Home and the map.

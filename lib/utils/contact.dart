@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -51,20 +52,40 @@ class Contact {
     if (!await _open(uri) && context.mounted) _toast(context, 'WhatsApp is not available on this device.');
   }
 
-  /// The restaurant on Google Maps (the app if installed, else the browser): its saved
-  /// coordinates, or a search for its address.
+  static bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static String _ll(double lat, double lon) => '${lat.toStringAsFixed(6)},${lon.toStringAsFixed(6)}';
+
+  /// The restaurant in a maps app: a labelled pin at its saved coordinates, or a search for its
+  /// address. On Android any maps app can answer (geo: link); otherwise Google Maps (app or browser).
   static Future<void> openMap(BuildContext context, Restaurant r) async {
-    final query = r.hasLocation
-        ? '${r.latitude.toStringAsFixed(6)},${r.longitude.toStringAsFixed(6)}'
-        : [r.restaurantName, r.address, r.area, r.cityName, 'Pakistan']
-            .where((p) => p != null && p.trim().isNotEmpty)
-            .map((p) => p!.trim())
-            .join(', ');
-    await _openMapsSearch(context, query);
+    final address = [r.restaurantName, r.address, r.area, r.cityName, 'Pakistan']
+        .where((p) => p != null && p.trim().isNotEmpty)
+        .map((p) => p!.trim())
+        .join(', ');
+    if (r.hasLocation) {
+      final ll = _ll(r.latitude, r.longitude);
+      final label = (r.restaurantName ?? '').replaceAll(RegExp(r'[()]'), '').trim();
+      final geo = Uri.parse('geo:$ll?q=${Uri.encodeComponent(label.isEmpty ? ll : '$ll($label)')}');
+      if (_isAndroid && await _open(geo)) return;
+      if (!context.mounted) return;
+      return _openMapsSearch(context, ll);
+    }
+    final geo = Uri.parse('geo:0,0?q=${Uri.encodeComponent(address)}');
+    if (_isAndroid && await _open(geo)) return;
+    if (!context.mounted) return;
+    await _openMapsSearch(context, address);
   }
 
-  /// A Google Maps search such as "restaurants in Hasilpur, Pakistan".
-  static Future<void> nearbySearch(BuildContext context, String query) => _openMapsSearch(context, query);
+  /// A maps search such as "restaurants" around a city centre, or "restaurants in Hasilpur, Pakistan".
+  static Future<void> nearbySearch(BuildContext context, String query, {double? lat, double? lon}) async {
+    if (_isAndroid && lat != null && lon != null && (lat != 0 || lon != 0)) {
+      final geo = Uri.parse('geo:${_ll(lat, lon)}?q=${Uri.encodeComponent(query)}');
+      if (await _open(geo)) return;
+    }
+    if (!context.mounted) return;
+    await _openMapsSearch(context, query);
+  }
 
   static Future<void> _openMapsSearch(BuildContext context, String query) async {
     final uri = Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': query});

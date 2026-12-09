@@ -1,0 +1,120 @@
+# Builds a SIGNED iPhone app and sends it to TestFlight / App Store Connect, on a GitHub macOS machine.
+# No Mac needed: Xcode's cloud signing creates the certificate and profile from an App Store Connect API key.
+#
+# One-time setup (needs a paid Apple Developer account, $99/year):
+#   1. App Store Connect > Apps > "+" > New App, bundle ID com.foodconnect.pakistan.
+#   2. App Store Connect > Users and Access > Integrations > App Store Connect API > Team Keys >
+#      generate a key with the Admin role (cloud signing needs Admin). Download the .p8 file once.
+#   3. In this GitHub repository: Settings > Secrets and variables > Actions > New repository secret:
+#        APPLE_TEAM_ID            your 10-character Team ID (developer.apple.com > Membership)
+#        ASC_KEY_ID               the key's Key ID
+#        ASC_ISSUER_ID            the Issuer ID shown above the keys list
+#        ASC_PRIVATE_KEY          the whole text of the .p8 file
+#   4. Actions tab > "iOS signed (TestFlight)" > Run workflow.
+# The build then shows up in App Store Connect > TestFlight, ready to install with the TestFlight app.
+name: iOS signed (TestFlight)
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Send the build to App Store Connect / TestFlight
+        type: boolean
+        default: true
+
+jobs:
+  build-ios-signed:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+    steps:
+      - name: Check signing secrets
+        run: |
+          missing=""
+          for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing. See the setup steps at the top of ios-signed.yml."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Cache Flutter
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/flutter
+            ~/.pub-cache
+          key: flutter-3.50.1-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Install Flutter 3.50.1
+        run: |
+          if [ ! -x "$HOME/flutter/bin/flutter" ]; then
+            git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git "$HOME/flutter"
+          fi
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          "$HOME/flutter/bin/flutter" config --no-analytics --no-cli-animations
+          "$HOME/flutter/bin/flutter" precache --ios --no-android
+
+      - name: Get packages and test
+        run: |
+          flutter pub get
+          flutter test
+
+      - name: Write API key
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+
+      # Build number = this workflow's run number, so every upload is accepted as a new build.
+      - name: Prepare Flutter build
+        run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
+
+      - name: Archive (signed)
+        run: |
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" -destination 'generic/platform=iOS' \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            archive
+
+      - name: Export IPA (and upload)
+        run: |
+          DEST=export
+          [ "${{ inputs.upload }}" = "true" ] && DEST=upload
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$DEST</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath build/ipa \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ls -lh build/ipa || true
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.upload }}
+        with:
+          name: FoodConnect-signed-ipa
+          path: build/ipa/*.ipa
+          retention-days: 30
+
+      - name: Remove API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
