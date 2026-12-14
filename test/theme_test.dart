@@ -9,7 +9,7 @@ void main() {
 
   testWidgets('settings has the city, About, privacy policy, contact and version rows', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    tester.view.physicalSize = const Size(1080, 6000);
+    tester.view.physicalSize = const Size(1080, 9000);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: const SettingsScreen()));
     for (final title in ['Your city', 'About City Food Cart', 'Privacy policy', 'Contact us', 'App version']) {
@@ -62,7 +62,7 @@ void main() {
     final s = ThemeSettings.instance
       ..mode = ThemeMode.system
       ..palette = AppPalette.saffron;
-    tester.view.physicalSize = const Size(1080, 6000);
+    tester.view.physicalSize = const Size(1080, 9000);
     tester.view.devicePixelRatio = 2.6;
     addTearDown(tester.view.reset);
 
