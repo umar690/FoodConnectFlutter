@@ -8,7 +8,9 @@ plugins {
 
 android {
     namespace = "com.foodconnect.pakistan"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications and androidx.core 1.19 need Android 37 APIs to compile against
+    // (the app still targets flutter.targetSdkVersion).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
