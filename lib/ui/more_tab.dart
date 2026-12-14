@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/registration_repository.dart';
 import 'admin_login_screen.dart';
@@ -28,27 +29,27 @@ class MoreTab extends StatelessWidget {
     try {
       final r = await RegistrationRepository.instance.myRestaurant(id);
       if (r == null) {
-        message = 'This registration no longer exists.';
+        message = tr('This registration no longer exists.');
         await MyRegistrations.instance.setRestaurantId(null);
       } else {
-        final name = r.restaurantName ?? 'Your restaurant';
+        final name = r.restaurantName ?? tr('Your restaurant');
         message = switch (r.approvalStatus) {
-          Restaurant.statusApproved => '“$name” is approved and visible in the app.',
-          Restaurant.statusRejected => '“$name” was not approved. Please contact City Food Cart for details.',
-          _ => '“$name” is waiting for approval.',
+          Restaurant.statusApproved => trf('“{name}” is approved and visible in the app.', {'name': name}),
+          Restaurant.statusRejected => trf('“{name}” was not approved. Please contact City Food Cart for details.', {'name': name}),
+          _ => trf('“{name}” is waiting for approval.', {'name': name}),
         };
       }
     } catch (e) {
-      message = 'Couldn’t check the status: $e';
+      message = trf('Couldn’t check the status: {error}', {'error': e});
     }
     if (!context.mounted) return;
     Navigator.pop(context); // the progress spinner
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('My Restaurant Registration'),
+        title: Text(tr('My Restaurant Registration')),
         content: Text(message),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
       ),
     );
   }
@@ -72,26 +73,26 @@ class MoreTab extends StatelessWidget {
         final restaurantId = mine.restaurantId;
         final riderId = mine.riderId;
         return ListView(padding: const EdgeInsets.symmetric(vertical: 12), children: [
-          option(Icons.storefront, 'Register Your Restaurant', 'Submit your restaurant for approval',
+          option(Icons.storefront, tr('Register Your Restaurant'), tr('Submit your restaurant for approval'),
               () => RestaurantRegistrationScreen.open(context)),
           if (restaurantId != null)
-            option(Icons.fact_check_outlined, 'My Restaurant Registration', 'Check your registration status',
+            option(Icons.fact_check_outlined, tr('My Restaurant Registration'), tr('Check your registration status'),
                 () => _myRestaurantStatus(context, restaurantId)),
-          option(Icons.two_wheeler, 'Register as a Delivery Rider', 'Offer delivery services in your city',
+          option(Icons.two_wheeler, tr('Register as a Delivery Rider'), tr('Offer delivery services in your city'),
               () => RiderRegistrationScreen.open(context)),
           if (riderId != null)
-            option(Icons.manage_accounts_outlined, 'My Rider Profile', 'Go online, edit, hide or delete your profile',
+            option(Icons.manage_accounts_outlined, tr('My Rider Profile'), tr('Go online, edit, hide or delete your profile'),
                 () => RiderProfileScreen.open(context, riderId)),
-          option(Icons.restaurant_menu, 'Restaurant owner login', 'Update your menu, prices and photos',
+          option(Icons.restaurant_menu, tr('Restaurant owner login'), tr('Update your menu, prices and photos'),
               () => OwnerScreen.open(context)),
-          option(Icons.settings_outlined, 'Settings', 'Theme, your city, privacy and contact',
+          option(Icons.settings_outlined, tr('Settings'), tr('Theme, your city, privacy and contact'),
               () => SettingsScreen.open(context)),
-          option(Icons.lock_outline, 'Administrator Login', 'For City Food Cart staff',
+          option(Icons.lock_outline, tr('Administrator Login'), tr('For City Food Cart staff'),
               () => AdminLoginScreen.open(context)),
-          option(Icons.info_outline, 'About City Food Cart', 'How the app works', () => SettingsScreen.showAbout(context)),
+          option(Icons.info_outline, tr('About City Food Cart'), tr('How the app works'), () => SettingsScreen.showAbout(context)),
           Padding(
             padding: EdgeInsets.all(24),
-            child: Text('Version $version',
+            child: Text(trf('Version {version}', {'version': version}),
                 textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
           ),
         ]);

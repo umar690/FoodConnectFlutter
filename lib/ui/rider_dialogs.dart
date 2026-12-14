@@ -1,5 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../l10n/app_language.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
@@ -31,7 +33,7 @@ class RiderOnlinePill extends StatelessWidget {
   const RiderOnlinePill({super.key});
 
   @override
-  Widget build(BuildContext context) => Pill('● Online today',
+  Widget build(BuildContext context) => Pill(tr('● Online today'),
       background: RiderColors.onlineContainer(context), color: RiderColors.onlineText(context));
 }
 
@@ -79,33 +81,34 @@ class RidersGuide {
             ),
           ),
           const SizedBox(height: 14),
-          const Center(
-            child: Text('Riders deliver more than food',
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          Center(
+            child: Text(tr('Riders deliver more than food'),
+                textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
           ),
           const SizedBox(height: 6),
           Text(
-              'Local riders in your city can pick up and drop off almost anything. Ask the rider what they can do.',
+              tr('Local riders in your city can pick up and drop off almost anything. Ask the rider what they can do.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 16),
-          row(Icons.restaurant, 'Food from any restaurant', 'Order from a restaurant and ask a rider to bring it to you.'),
-          row(Icons.shopping_cart_outlined, 'Shopping from stores',
-              'Groceries, bakery items or anything from a shop in the city.'),
-          row(Icons.local_shipping_outlined, 'Medicines and parcels',
-              'Pharmacy items, documents or a parcel from one place to another.'),
-          row(Icons.chat_outlined, 'Call or WhatsApp the rider',
-              'Tell them what to pick up and where, and agree on the charges directly with the rider.'),
-          row(Icons.info_outline, 'New riders join often', 'Riders who registered recently are marked “New”.'),
+          row(Icons.restaurant, tr('Food from any restaurant'),
+              tr('Order from a restaurant and ask a rider to bring it to you.')),
+          row(Icons.shopping_cart_outlined, tr('Shopping from stores'),
+              tr('Groceries, bakery items or anything from a shop in the city.')),
+          row(Icons.local_shipping_outlined, tr('Medicines and parcels'),
+              tr('Pharmacy items, documents or a parcel from one place to another.')),
+          row(Icons.chat_outlined, tr('Call or WhatsApp the rider'),
+              tr('Tell them what to pick up and where, and agree on the charges directly with the rider.')),
+          row(Icons.info_outline, tr('New riders join often'), tr('Riders who registered recently are marked “New”.')),
           const SizedBox(height: 4),
           SizedBox(
             width: double.infinity,
-            child: FilledButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Find a rider')),
+            child: FilledButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Find a rider'))),
           ),
           if (onRegister != null)
             SizedBox(
               width: double.infinity,
-              child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('I’m a rider: register')),
+              child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('I’m a rider: register'))),
             ),
         ]),
       ),
@@ -118,15 +121,15 @@ class RidersGuide {
 Future<RiderDeliveryKind?> askDeliveryKind(BuildContext context) => showDialog<RiderDeliveryKind>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('What do you need delivered?'),
+        title: Text(tr('What do you need delivered?')),
         children: [
           for (final k in RiderDeliveryKind.all)
-            SimpleDialogOption(onPressed: () => Navigator.pop(ctx, k), child: Text(k.label)),
+            SimpleDialogOption(onPressed: () => Navigator.pop(ctx, k), child: Text(tr(k.label))),
           Align(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              padding: const EdgeInsetsDirectional.only(end: 16),
+              child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
             ),
           ),
         ],
@@ -145,13 +148,13 @@ bool isOwnRider(DeliveryRider rider) {
 /// Completes with true when a rating was saved.
 Future<bool> showRateRiderDialog(BuildContext context, DeliveryRider rider) async {
   if (isOwnRider(rider)) {
-    toast(context, 'You can’t rate your own profile.');
+    toast(context, tr('You can’t rate your own profile.'));
     return false;
   }
   await RiderContactMemory.clear();
   if (!context.mounted) return false;
   final saved = await showDialog<bool>(context: context, builder: (_) => _RateRiderDialog(rider));
-  if (saved == true && context.mounted) toast(context, 'Thanks for rating!');
+  if (saved == true && context.mounted) toast(context, tr('Thanks for rating!'));
   return saved == true;
 }
 
@@ -165,7 +168,8 @@ class _RateRiderDialog extends StatefulWidget {
 
 class _RateRiderDialogState extends State<_RateRiderDialog> {
   int _stars = 0;
-  String _label = 'Tap the stars';
+  /// Null shows "Tap the stars".
+  String? _label;
   bool _saving = false;
 
   @override
@@ -175,7 +179,7 @@ class _RateRiderDialogState extends State<_RateRiderDialog> {
       if (mounted && _stars == 0 && RiderRatings.isValidStars(mine)) {
         setState(() {
           _stars = mine;
-          _label = 'Your rating: ${RiderRatings.words[mine - 1]}';
+          _label = trf('Your rating: {rating}', {'rating': tr(RiderRatings.words[mine - 1])});
         });
       }
     }).catchError((_) {
@@ -185,12 +189,12 @@ class _RateRiderDialogState extends State<_RateRiderDialog> {
 
   void _pick(int n) => setState(() {
         _stars = n;
-        _label = RiderRatings.words[n - 1];
+        _label = tr(RiderRatings.words[n - 1]);
       });
 
   Future<void> _save() async {
     if (!RiderRatings.isValidStars(_stars)) {
-      setState(() => _label = 'Pick 1 to 5 stars first');
+      setState(() => _label = tr('Pick 1 to 5 stars first'));
       return;
     }
     setState(() => _saving = true);
@@ -200,29 +204,29 @@ class _RateRiderDialogState extends State<_RateRiderDialog> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      toast(context, 'Couldn’t save: $e');
+      toast(context, trf('Couldn’t save: {error}', {'error': e}));
     }
   }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text('Rate ${widget.rider.riderName ?? ''}'),
+        title: Text(trf('Rate {name}', {'name': widget.rider.riderName ?? ''})),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             for (var i = 1; i <= RiderRatings.maxStars; i++)
               IconButton(
-                tooltip: RiderRatings.words[i - 1],
+                tooltip: tr(RiderRatings.words[i - 1]),
                 onPressed: _saving ? null : () => _pick(i),
                 icon: Icon(i <= _stars ? Icons.star_rounded : Icons.star_outline_rounded,
                     color: AppColors.primary, size: 34),
               ),
           ]),
           const SizedBox(height: 8),
-          Text(_label, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
+          Text(_label ?? tr('Tap the stars'), textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
         ]),
         actions: [
-          TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: _saving ? null : _save, child: const Text('Save')),
+          TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: _saving ? null : _save, child: Text(tr('Save'))),
         ],
       );
 }

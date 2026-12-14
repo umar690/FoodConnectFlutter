@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/app_language.dart';
 import '../models/news_post.dart';
 import '../repositories/news_repository.dart';
 import '../repositories/registration_repository.dart';
@@ -127,14 +128,14 @@ class UpdateChecks with WidgetsBindingObserver {
   static List<({String title, String body, String? target})> newsMessages(List<NewsPost> fresh, String place) {
     if (fresh.length <= maxNewsEach) {
       return [
-        for (final p in fresh) (title: '📰 ${p.title}', body: '$place · ${excerpt(p.body)}', target: p.newsId),
+        for (final p in fresh) (title: trf('📰 {title}', {'title': p.title}), body: trf('{place} · {text}', {'place': place, 'text': excerpt(p.body)}), target: p.newsId),
       ];
     }
     final n = fresh.length;
     return [
       (
-        title: '📰 $n new post${n == 1 ? '' : 's'} in $place',
-        body: 'Latest: ${fresh.first.title}',
+        title: trn(n, '📰 1 new post in {place}', '📰 {n} new posts in {place}', {'place': place}),
+        body: trf('Latest: {title}', {'title': fresh.first.title}),
         target: null,
       ),
     ];
@@ -155,8 +156,8 @@ class UpdateChecks with WidgetsBindingObserver {
       if (justApproved(p.getInt(key) ?? -1, verified)) {
         await n.post(
           AppNotifications.typeRider,
-          '✅ Your rider profile is approved',
-          'Customers can now find and call you in the Riders tab. Tap “Go online for today” when you’re working.',
+          tr('✅ Your rider profile is approved'),
+          tr('Customers can now find and call you in the Riders tab. Tap “Go online for today” when you’re working.'),
           target: riderId,
         );
       }

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../models/user_profile.dart';
 import '../repositories/backend.dart';
@@ -23,16 +24,16 @@ Future<void> askToLogIn(BuildContext context, String message) => showDialog<void
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.account_circle_outlined),
-        title: const Text('Log in first'),
+        title: Text(tr('Log in first')),
         content: Text(message),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);
               AccountScreen.open(context);
             },
-            child: const Text('Log in / Sign up'),
+            child: Text(tr('Log in / Sign up')),
           ),
         ],
       ),
@@ -104,25 +105,25 @@ Future<void> showRiderContact(BuildContext context, String riderId) async {
   if (!context.mounted) return;
   final r = rider;
   if (r == null) {
-    showAccountSnack(context, 'This rider isn’t available right now.');
+    showAccountSnack(context, tr('This rider isn’t available right now.'));
     return;
   }
   final areas = r.serviceAreas.isEmpty ? (r.cityName ?? '') : r.serviceAreas.join(', ');
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(r.riderName ?? 'Rider'),
+      title: Text(r.riderName ?? tr('Rider')),
       content: Text([
-        if (areas.isNotEmpty) 'Delivers in: $areas',
-        if (r.workingHours != null && r.workingHours!.isNotEmpty) 'Hours: ${r.workingHours}',
+        if (areas.isNotEmpty) trf('Delivers in: {areas}', {'areas': areas}),
+        if (r.workingHours != null && r.workingHours!.isNotEmpty) trf('Hours: {hours}', {'hours': r.workingHours}),
       ].join('\n')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close'))),
         if (r.phoneNumber != null && r.phoneNumber!.isNotEmpty)
           TextButton.icon(
             onPressed: () => Contact.dial(context, r.phoneNumber),
             icon: const Icon(Icons.call),
-            label: const Text('Call'),
+            label: Text(tr('Call')),
           ),
         if (r.whatsappNumber != null && r.whatsappNumber!.isNotEmpty)
           FilledButton.icon(

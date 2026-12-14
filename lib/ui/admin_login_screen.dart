@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/backend.dart';
 import 'admin_dashboard_screen.dart';
@@ -58,7 +59,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     final email = _email.text.trim();
     final password = _password.text;
     if (email.isEmpty || password.isEmpty) {
-      setState(() => _error = 'Wrong email or password.');
+      setState(() => _error = tr('Wrong email or password.'));
       return;
     }
     setState(() {
@@ -75,14 +76,14 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       setState(() {
         _busy = false;
         _error = switch (e) {
-          NotAdminException() => 'This account isn’t an administrator.',
-          NotConfiguredException() => 'Firebase isn’t available on this device.',
+          NotAdminException() => tr('This account isn’t an administrator.'),
+          NotConfiguredException() => tr('Firebase isn’t available on this device.'),
           FirebaseAuthException(code: 'invalid-credential' || 'wrong-password' || 'user-not-found' || 'invalid-email') =>
-            'Wrong email or password.',
+            tr('Wrong email or password.'),
           FirebaseAuthException(code: 'too-many-requests') =>
-            'Too many attempts. Please wait a few minutes and try again.',
-          FirebaseAuthException(code: 'network-request-failed') => 'No internet connection. Please try again.',
-          _ => 'Couldn’t sign in: $e',
+            tr('Too many attempts. Please wait a few minutes and try again.'),
+          FirebaseAuthException(code: 'network-request-failed') => tr('No internet connection. Please try again.'),
+          _ => trf('Couldn’t sign in: {error}', {'error': e}),
         };
       });
     }
@@ -91,7 +92,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: GradientAppBar(title: const Text('Administrator Login')),
+      appBar: GradientAppBar(title: Text(tr('Administrator Login'))),
       body: AutofillGroup(
         child: ListView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -99,8 +100,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             children: [
           Icon(Icons.admin_panel_settings_outlined, size: 64, color: AppColors.primary),
           const SizedBox(height: 12),
-          const Text(
-            'For City Food Cart staff. Sign in with the administrator email and password set up in Firebase.',
+          Text(
+            tr('For City Food Cart staff. Sign in with the administrator email and password set up in Firebase.'),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
@@ -111,7 +112,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             autofillHints: const [AutofillHints.email, AutofillHints.username],
             autocorrect: false,
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+            decoration: InputDecoration(labelText: tr('Email'), border: const OutlineInputBorder()),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -124,10 +125,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _signIn(),
             decoration: InputDecoration(
-              labelText: 'Password',
+              labelText: tr('Password'),
               border: const OutlineInputBorder(),
               suffixIcon: IconButton(
-                tooltip: _hidePassword ? 'Show password' : 'Hide password',
+                tooltip: _hidePassword ? tr('Show password') : tr('Hide password'),
                 icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                 onPressed: () => setState(() => _hidePassword = !_hidePassword),
               ),
@@ -142,7 +143,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             onPressed: _busy ? null : _signIn,
-            child: Text(_busy ? 'Signing in…' : 'Sign in'),
+            child: Text(_busy ? tr('Signing in…') : tr('Sign in')),
           ),
         ]),
       ),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../models/user_profile.dart';
 import '../repositories/account_repository.dart';
@@ -130,12 +131,12 @@ class _ProfileTabState extends State<ProfileTab> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Log out'),
-        content: const Text(
-            'Log out of your account on this phone? Your favourites and orders stay saved in your account.'),
+        title: Text(tr('Log out')),
+        content: Text(
+            tr('Log out of your account on this phone? Your favourites and orders stay saved in your account.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Log out')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Log out'))),
         ],
       ),
     );
@@ -147,19 +148,19 @@ class _ProfileTabState extends State<ProfileTab> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete my account'),
-        content: const SingleChildScrollView(
-          child: Text(
+        title: Text(tr('Delete my account')),
+        content: SingleChildScrollView(
+          child: Text(tr(
               'This permanently deletes your account: your profile, photo, delivery details, favourites, order '
               'history, the rider ratings you gave and your rider profile. It can\'t be undone.\n\nRestaurant '
-              'listings aren\'t removed; owners can ask us to remove one.'),
+              'listings aren\'t removed; owners can ask us to remove one.')),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
           FilledButton(
             style: plainButtonStyle(AppColors.danger, foreground: Colors.white),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete for ever'),
+            child: Text(tr('Delete for ever')),
           ),
         ],
       ),
@@ -171,11 +172,11 @@ class _ProfileTabState extends State<ProfileTab> {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const AlertDialog(
+      builder: (_) => AlertDialog(
         content: Row(children: [
-          CircularProgressIndicator(),
-          SizedBox(width: 20),
-          Expanded(child: Text('Deleting your account…')),
+          const CircularProgressIndicator(),
+          const SizedBox(width: 20),
+          Expanded(child: Text(tr('Deleting your account…'))),
         ]),
       ),
     );
@@ -192,22 +193,22 @@ class _ProfileTabState extends State<ProfileTab> {
       await MyRegistrations.instance.setRiderId(null);
       await LastOrder.instance.dismiss();
       await RecentSearches.instance.clear();
-      if (mounted) showAccountSnack(context, 'Your account and its data were deleted.');
+      if (mounted) showAccountSnack(context, tr('Your account and its data were deleted.'));
     } else if (error is ReLoginNeededException) {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Log in again to finish'),
-          content: const Text(
-              'Your data was deleted. For safety, removing the login itself needs a recent sign-in: log in again, '
-              'then tap Delete my account once more.'),
+          title: Text(tr('Log in again to finish')),
+          content: Text(
+              tr('Your data was deleted. For safety, removing the login itself needs a recent sign-in: log in again, '
+                  'then tap Delete my account once more.')),
           actions: [
             FilledButton(
               onPressed: () {
                 Navigator.pop(ctx);
                 _openAccount();
               },
-              child: const Text('OK'),
+              child: Text(tr('OK')),
             ),
           ],
         ),
@@ -216,8 +217,8 @@ class _ProfileTabState extends State<ProfileTab> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          content: const Text('Couldn\'t delete the account. Check your internet and try again.'),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+          content: Text(tr('Couldn\'t delete the account. Check your internet and try again.')),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
         ),
       );
     }
@@ -235,10 +236,10 @@ class _ProfileTabState extends State<ProfileTab> {
     String name;
     String sub;
     if (!loggedIn) {
-      name = 'Welcome';
-      sub = 'Log in to save your favourites';
+      name = tr('Welcome');
+      sub = tr('Log in to save your favourites');
     } else {
-      final loginName = AccountRepository.notEmpty(account.displayName) ? account.displayName! : 'Your account';
+      final loginName = AccountRepository.notEmpty(account.displayName) ? account.displayName! : tr('Your account');
       name = p != null && p.name.isNotEmpty ? p.name : loginName;
       sub = _cityLine(p) ?? AccountRepository.label(account);
     }
@@ -253,7 +254,7 @@ class _ProfileTabState extends State<ProfileTab> {
           Row(children: [
             Semantics(
               button: true,
-              label: loggedIn ? 'Edit profile' : 'Log in',
+              label: loggedIn ? tr('Edit profile') : tr('Log in'),
               child: GestureDetector(
                 onTap: loggedIn ? _openEdit : _openAccount,
                 child: ProfileAvatar(photo: p?.photo, name: avatarName),
@@ -261,9 +262,9 @@ class _ProfileTabState extends State<ProfileTab> {
             ),
             const SizedBox(width: 12),
             if (loggedIn) ...[
-              _stat(_favorites?.length, 'Favourites', () => setState(() => _tab = ProfileGrid.tabRestaurants)),
-              _stat(_orderCount, 'Orders', () => OrdersScreen.open(context)),
-              _stat(p?.interests.length, 'Interests', _openEdit),
+              _stat(_favorites?.length, tr('Favourites'), () => setState(() => _tab = ProfileGrid.tabRestaurants)),
+              _stat(_orderCount, tr('Orders'), () => OrdersScreen.open(context)),
+              _stat(p?.interests.length, tr('Interests'), _openEdit),
             ],
           ]),
           const SizedBox(height: 12),
@@ -278,28 +279,28 @@ class _ProfileTabState extends State<ProfileTab> {
           if (!loggedIn) _loginCard() else ..._accountSection(p),
           if (loggedIn || riderId != null) ...[
             const SizedBox(height: 20),
-            Text('My account',
+            Text(tr('My account'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
             const SizedBox(height: 4),
           ],
           if (loggedIn)
-            _row(Icons.receipt_long_outlined, 'My orders', 'Orders you sent on WhatsApp',
+            _row(Icons.receipt_long_outlined, tr('My orders'), tr('Orders you sent on WhatsApp'),
                 () => OrdersScreen.open(context)),
           if (riderId != null)
-            _row(Icons.two_wheeler, 'My Rider Profile', 'Hide, pause or delete your rider profile',
+            _row(Icons.two_wheeler, tr('My Rider Profile'), tr('Hide, pause or delete your rider profile'),
                 () => RiderProfileScreen.open(context, riderId)),
           if (loggedIn) ...[
             const SizedBox(height: 16),
             OutlinedButton.icon(
               onPressed: _confirmLogout,
               icon: const Icon(Icons.logout),
-              label: const Text('Log out'),
+              label: Text(tr('Log out')),
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
             ),
             TextButton(
               onPressed: _confirmDeleteAccount,
               style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-              child: const Text('Delete my account'),
+              child: Text(tr('Delete my account')),
             ),
           ],
         ],
@@ -344,19 +345,19 @@ class _ProfileTabState extends State<ProfileTab> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Log in or create an account',
+            Text(tr('Log in or create an account'),
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
             const SizedBox(height: 8),
             Text(
-              '• Save favourite restaurants and riders\n• Keep your delivery address for WhatsApp orders\n'
-              '• See the orders you sent\n\nBrowsing and ordering work without an account too.',
+              tr('• Save favourite restaurants and riders\n• Keep your delivery address for WhatsApp orders\n'
+                  '• See the orders you sent\n\nBrowsing and ordering work without an account too.'),
               style: TextStyle(color: AppColors.textSecondary, height: 1.4),
             ),
             const SizedBox(height: 14),
             FilledButton(
               style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(46)),
               onPressed: _openAccount,
-              child: const Text('Log in / Sign up'),
+              child: Text(tr('Log in / Sign up')),
             ),
           ]),
         ),
@@ -369,21 +370,21 @@ class _ProfileTabState extends State<ProfileTab> {
     return [
       Row(children: [
         Expanded(
-          child: OutlinedButton(onPressed: _openEdit, child: const Text('Edit profile')),
+          child: OutlinedButton(onPressed: _openEdit, child: Text(tr('Edit profile'))),
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: OutlinedButton(onPressed: _openAccount, child: const Text('Delivery details')),
+          child: OutlinedButton(onPressed: _openAccount, child: Text(tr('Delivery details'))),
         ),
       ]),
       const SizedBox(height: 10),
       if (interests.isEmpty && p != null)
         Align(
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
             onPressed: _openEdit,
             icon: const Icon(Icons.add),
-            label: const Text('Add your food interests'),
+            label: Text(tr('Add your food interests')),
           ),
         )
       else if (interests.isNotEmpty)
@@ -392,7 +393,7 @@ class _ProfileTabState extends State<ProfileTab> {
           child: Row(children: [
             for (final s in interests)
               Padding(
-                padding: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsetsDirectional.only(end: 8),
                 child: Chip(
                   label: Text('${CategoryIcons.forCategory(s)} $s'),
                   backgroundColor: AppColors.primaryContainer,
@@ -405,10 +406,14 @@ class _ProfileTabState extends State<ProfileTab> {
       const SizedBox(height: 12),
       SegmentedButton<int>(
         showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(value: ProfileGrid.tabRestaurants, icon: Icon(Icons.storefront_outlined), label: Text('Restaurants')),
-          ButtonSegment(value: ProfileGrid.tabBakeries, icon: Icon(Icons.cake_outlined), label: Text('Bakeries')),
-          ButtonSegment(value: ProfileGrid.tabRiders, icon: Icon(Icons.two_wheeler), label: Text('Riders')),
+        segments: [
+          ButtonSegment(
+              value: ProfileGrid.tabRestaurants,
+              icon: const Icon(Icons.storefront_outlined),
+              label: Text(tr('Restaurants'))),
+          ButtonSegment(
+              value: ProfileGrid.tabBakeries, icon: const Icon(Icons.cake_outlined), label: Text(tr('Bakeries'))),
+          ButtonSegment(value: ProfileGrid.tabRiders, icon: const Icon(Icons.two_wheeler), label: Text(tr('Riders'))),
         ],
         selected: {_tab},
         onSelectionChanged: (s) => setState(() => _tab = s.first),
@@ -432,9 +437,9 @@ class _ProfileTabState extends State<ProfileTab> {
 
   Widget _emptyGrid() {
     final (emoji, title) = switch (_tab) {
-      ProfileGrid.tabBakeries => ('🥐', 'No favourite bakeries yet'),
-      ProfileGrid.tabRiders => ('🛵', 'No favourite riders yet'),
-      _ => ('🍽️', 'No favourite restaurants yet'),
+      ProfileGrid.tabBakeries => ('🥐', tr('No favourite bakeries yet')),
+      ProfileGrid.tabRiders => ('🛵', tr('No favourite riders yet')),
+      _ => ('🍽️', tr('No favourite restaurants yet')),
     };
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
@@ -443,7 +448,7 @@ class _ProfileTabState extends State<ProfileTab> {
         const SizedBox(height: 8),
         Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
         const SizedBox(height: 4),
-        Text('Tap the ♡ on a restaurant, bakery or rider to show it here.',
+        Text(tr('Tap the ♡ on a restaurant, bakery or rider to show it here.'),
             textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
       ]),
     );

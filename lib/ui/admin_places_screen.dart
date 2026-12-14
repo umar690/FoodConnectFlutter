@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/map_places.dart';
@@ -46,7 +47,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
   }
 
   Future<void> _toggleCity(City city, bool on) async {
-    await runAdminChange(context, () => _repo.saveCity(city.copy()..isActive = on), done: 'Saved');
+    await runAdminChange(context, () => _repo.saveCity(city.copy()..isActive = on), done: tr('Saved'));
     if (!mounted) return;
     setState(() {});
     // Switching a city on fills it with its restaurants and cafés from the map.
@@ -54,22 +55,22 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
   }
 
   Future<void> _toggleCategory(Category c, bool on) async {
-    await runAdminChange(context, () => _repo.saveCategory(c.copy()..isActive = on), done: 'Saved');
+    await runAdminChange(context, () => _repo.saveCategory(c.copy()..isActive = on), done: tr('Saved'));
     if (mounted) setState(() {});
   }
 
   Future<void> _deleteCity(City city) async {
     if (!await confirmDelete(
         context,
-        'Delete ${city.cityName}?',
-        'The city will be removed from the app, together with the restaurants and cafés added to it from '
-            'the map. This can’t be undone.\n\nTo hide it for now instead, switch it Off.')) {
+        trf('Delete {city}?', {'city': city.cityName}),
+        tr('The city will be removed from the app, together with the restaurants and cafés added to it from '
+            'the map. This can’t be undone.\n\nTo hide it for now instead, switch it Off.'))) {
       return;
     }
     try {
       await _repo.deleteCity(city.cityId);
       if (!mounted) return;
-      toast(context, '${city.cityName} deleted');
+      toast(context, trf('{city} deleted', {'city': city.cityName}));
       setState(() {});
     } on CityInUseException catch (e) {
       if (!mounted) return;
@@ -77,14 +78,18 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('Can’t delete ${city.cityName} yet'),
-          content: Text('$n restaurant${n == 1 ? ' registered by its owner is' : 's registered by their owners are'} '
-              'listed in this city. Move or delete ${n == 1 ? 'it' : 'them'} in Restaurants & menus first.'),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+          title: Text(trf('Can’t delete {city} yet', {'city': city.cityName})),
+          content: Text(trn(
+              n,
+              '{n} restaurant registered by its owner is listed in this city. Move or delete it in '
+                  'Restaurants & menus first.',
+              '{n} restaurants registered by their owners are listed in this city. Move or delete them in '
+                  'Restaurants & menus first.')),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
         ),
       );
     } catch (e) {
-      if (mounted) toast(context, 'Couldn’t do that: $e');
+      if (mounted) toast(context, trf('Couldn’t do that: {error}', {'error': e}));
     }
   }
 
@@ -96,13 +101,13 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
       builder: (_) => PopScope(
         canPop: false,
         child: AlertDialog(
-          title: Text('Finding restaurants in ${city.cityName}…'),
-          content: const Row(children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 16),
+          title: Text(trf('Finding restaurants in {city}…', {'city': city.cityName})),
+          content: Row(children: [
+            const CircularProgressIndicator(),
+            const SizedBox(width: 16),
             Expanded(
-                child: Text('Looking up restaurants, fast food places and cafés on OpenStreetMap. This can take up '
-                    'to a minute.')),
+                child: Text(tr('Looking up restaurants, fast food places and cafés on OpenStreetMap. This can take up '
+                    'to a minute.'))),
           ]),
         ),
       ),
@@ -116,9 +121,9 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('${city.cityName} is ready'),
-          content: Text('Added ${r.added} restaurants from the map. ${r.alreadyListed} were already listed and '
-              'were left as they are.'),
+          title: Text(trf('{city} is ready', {'city': city.cityName})),
+          content: Text(trf('Added {added} restaurants from the map. {listed} were already listed and '
+              'were left as they are.', {'added': r.added, 'listed': r.alreadyListed})),
           actions: [
             TextButton(
               onPressed: () {
@@ -126,9 +131,9 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                 Navigator.push(context,
                     MaterialPageRoute(builder: (_) => const AdminRestaurantsScreen(initialTab: 1)));
               },
-              child: const Text('Restaurants & menus'),
+              child: Text(tr('Restaurants & menus')),
             ),
-            FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+            FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK'))),
           ],
         ),
       );
@@ -138,7 +143,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Couldn’t fetch restaurants'),
+          title: Text(tr('Couldn’t fetch restaurants')),
           content: Text('$e'),
           actions: [
             TextButton(
@@ -146,9 +151,9 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                 Navigator.pop(ctx);
                 _fetchFromMap(city);
               },
-              child: const Text('Retry'),
+              child: Text(tr('Retry')),
             ),
-            FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+            FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK'))),
           ],
         ),
       );
@@ -171,12 +176,13 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
       province.text = _defaultProvince;
     }
     String? nameError, locationError;
-    final what = _categories ? 'category' : 'city';
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialog) => AlertDialog(
-          title: Text('${existing == null ? 'Add' : 'Edit'} $what'),
+          title: Text(existing == null
+              ? (_categories ? tr('Add category') : tr('Add city'))
+              : (_categories ? tr('Edit category') : tr('Edit city'))),
           content: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -185,20 +191,20 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                 autofocus: existing == null,
                 textCapitalization: TextCapitalization.words,
                 decoration: InputDecoration(
-                    labelText: _categories ? 'Category name' : 'City name', errorText: nameError),
+                    labelText: _categories ? tr('Category name') : tr('City name'), errorText: nameError),
               ),
               if (!_categories) ...[
                 TextField(
                   controller: province,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Province'),
+                  decoration: InputDecoration(labelText: tr('Province')),
                 ),
                 TextField(
                   controller: location,
                   keyboardType: TextInputType.url,
                   decoration: InputDecoration(
-                    labelText: 'Centre location (optional)',
-                    helperText: 'Coordinates or a Google Maps link',
+                    labelText: tr('Centre location (optional)'),
+                    helperText: tr('Coordinates or a Google Maps link'),
                     errorText: locationError,
                   ),
                 ),
@@ -207,8 +213,8 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
           ),
           actions: [
             if (existing is City)
-              TextButton(onPressed: () => Navigator.pop(ctx, 'fetch'), child: const Text('Fetch from map')),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              TextButton(onPressed: () => Navigator.pop(ctx, 'fetch'), child: Text(tr('Fetch from map'))),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
             FilledButton(
               onPressed: () {
                 final n = name.text.trim();
@@ -216,17 +222,17 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                 final loc = location.text.trim();
                 setDialog(() {
                   nameError = n.length < 2
-                      ? 'Enter a name (2 characters or more).'
+                      ? tr('Enter a name (2 characters or more).')
                       : (id != null && (id.isEmpty || _exists(id)))
-                          ? 'That already exists.'
+                          ? tr('That already exists.')
                           : null;
                   locationError = !_categories && loc.isNotEmpty && LocationParser.parse(loc) == null
-                      ? 'Paste a Google Maps link with coordinates, or type the coordinates'
+                      ? tr('Paste a Google Maps link with coordinates, or type the coordinates')
                       : null;
                 });
                 if (nameError == null && locationError == null) Navigator.pop(ctx, 'save');
               },
-              child: const Text('Save'),
+              child: Text(tr('Save')),
             ),
           ],
         ),
@@ -244,7 +250,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
 
     if (_categories) {
       final c = existing is Category ? (existing.copy()..categoryName = n) : Category(AdminFilters.slug(n), n);
-      await runAdminChange(context, () => _repo.saveCategory(c), done: 'Saved');
+      await runAdminChange(context, () => _repo.saveCategory(c), done: tr('Saved'));
       if (mounted) setState(() {});
       return;
     }
@@ -261,7 +267,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
     await runAdminChange(context, () async {
       await _repo.saveCity(c);
       saved = true;
-    }, done: 'Saved');
+    }, done: tr('Saved'));
     if (!mounted) return;
     setState(() {});
     // New city: fill it with restaurants from the map.
@@ -274,13 +280,13 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _categories ? 'Categories' : 'Cities';
+    final title = _categories ? tr('Categories') : tr('Cities');
     return Scaffold(
       appBar: GradientAppBar(title: Text(title)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(null),
         icon: const Icon(Icons.add),
-        label: Text(_categories ? 'Add category' : 'Add city'),
+        label: Text(_categories ? tr('Add category') : tr('Add city')),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -288,13 +294,13 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
               onRefresh: _load,
               child: ListView(padding: const EdgeInsets.only(top: 8, bottom: 96), children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 8),
                   child: Text(
                     _categories
-                        ? 'Switch On or Off to show or hide in the app. Tap a row to rename it.'
-                        : 'Switch On or Off to show or hide in the app. Tap a row to rename it, and the bin to '
+                        ? tr('Switch On or Off to show or hide in the app. Tap a row to rename it.')
+                        : tr('Switch On or Off to show or hide in the app. Tap a row to rename it, and the bin to '
                             'delete a city you added. A new city is filled automatically with the restaurants and '
-                            'cafés found on the map.',
+                            'cafés found on the map.'),
                     style: TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
@@ -304,7 +310,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                       icon: CategoryIcons.forCategory(c.categoryName),
                       title: c.categoryName,
                       subtitle: c.categoryId,
-                      badge: c.isActive ? null : 'Hidden',
+                      badge: c.isActive ? null : tr('Hidden'),
                       switchOn: c.isActive,
                       onToggle: (on) => _toggleCategory(c, on),
                       onTap: () => _edit(c),
@@ -316,7 +322,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                       title: c.cityName,
                       subtitle: c.province,
                       detail: c.latitude != 0 || c.longitude != 0 ? LocationParser.format(c.latitude, c.longitude) : null,
-                      badge: c.isActive ? null : 'Hidden',
+                      badge: c.isActive ? null : tr('Hidden'),
                       switchOn: c.isActive,
                       onToggle: (on) => _toggleCity(c, on),
                       onTap: () => _edit(c),

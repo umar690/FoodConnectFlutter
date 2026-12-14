@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../models/news_post.dart';
 import '../repositories/backend.dart';
@@ -63,9 +64,9 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
     FocusScope.of(context).unfocus();
     final e = _email.text.trim();
     final p = _password.text;
-    if (!OwnerAccess.isValidEmail(e)) return setState(() => _error = 'Enter a valid email address');
+    if (!OwnerAccess.isValidEmail(e)) return setState(() => _error = tr('Enter a valid email address'));
     if (!OwnerAccess.isValidPassword(p)) {
-      return setState(() => _error = 'Password must be at least ${OwnerAccess.minPassword} characters');
+      return setState(() => _error = trf('Password must be at least {n} characters', {'n': OwnerAccess.minPassword}));
     }
     setState(() {
       _busy = true;
@@ -92,14 +93,14 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
 
   Future<void> _forgot() async {
     final e = _email.text.trim();
-    if (!OwnerAccess.isValidEmail(e)) return setState(() => _error = 'Enter a valid email address');
+    if (!OwnerAccess.isValidEmail(e)) return setState(() => _error = tr('Enter a valid email address'));
     try {
       await _repo.sendPasswordReset(e);
     } catch (_) {
       // Same message either way, so the screen doesn't reveal which emails have a login.
     }
     if (mounted) {
-      toast(context, 'If ${OwnerAccess.normalizeEmail(e)} has a login, a password reset link has been sent to it.');
+      toast(context, trf('If {email} has a login, a password reset link has been sent to it.', {'email': OwnerAccess.normalizeEmail(e)}));
     }
   }
 
@@ -112,7 +113,7 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
       verified = await _repo.refresh();
     } catch (e) {
       verified = _repo.currentEmailUser?.emailVerified ?? false;
-      if (mounted) toast(context, 'Couldn’t check: $e');
+      if (mounted) toast(context, trf('Couldn’t check: {error}', {'error': e}));
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -123,16 +124,16 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
       _loadRestaurants();
     } else {
       setState(() => _step = _Step.verify);
-      if (userAsked) toast(context, 'Not confirmed yet. Tap the link in the email first.');
+      if (userAsked) toast(context, tr('Not confirmed yet. Tap the link in the email first.'));
     }
   }
 
   Future<void> _resend() async {
     try {
       await _repo.sendVerification();
-      if (mounted) toast(context, 'Confirmation link sent');
+      if (mounted) toast(context, tr('Confirmation link sent'));
     } catch (e) {
-      if (mounted) toast(context, 'Couldn’t send: $e');
+      if (mounted) toast(context, trf('Couldn’t send: {error}', {'error': e}));
     }
   }
 
@@ -162,30 +163,30 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
         _restaurants = [];
         _busy = false;
       });
-      toast(context, 'Couldn’t load your restaurants: $e');
+      toast(context, trf('Couldn’t load your restaurants: {error}', {'error': e}));
     }
   }
 
   // ---- Screens ----
 
   Widget _login() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text(
+        Text(tr(
             'Log in with the email your restaurant was registered with to update its menu, prices, photos and '
-            'details.'),
+            'details.')),
         const SizedBox(height: 16),
         TextField(
           controller: _email,
           keyboardType: TextInputType.emailAddress,
           autocorrect: false,
           autofillHints: const [AutofillHints.email],
-          decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+          decoration: InputDecoration(labelText: tr('Email'), border: const OutlineInputBorder()),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _password,
           obscureText: true,
           autofillHints: const [AutofillHints.password],
-          decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()),
+          decoration: InputDecoration(labelText: tr('Password'), border: const OutlineInputBorder()),
           onSubmitted: (_) => _submit(false),
         ),
         if (_error != null)
@@ -194,31 +195,33 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
             child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         const SizedBox(height: 16),
-        FilledButton(onPressed: _busy ? null : () => _submit(false), child: const Text('Log in')),
+        FilledButton(onPressed: _busy ? null : () => _submit(false), child: Text(tr('Log in'))),
         const SizedBox(height: 8),
-        OutlinedButton(onPressed: _busy ? null : () => _submit(true), child: const Text('Create owner login')),
-        TextButton(onPressed: _busy ? null : _forgot, child: const Text('Forgot password?')),
+        OutlinedButton(onPressed: _busy ? null : () => _submit(true), child: Text(tr('Create owner login'))),
+        TextButton(onPressed: _busy ? null : _forgot, child: Text(tr('Forgot password?'))),
       ]);
 
   Widget _verify() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('We sent a confirmation link to ${_repo.currentEmailUser?.email ?? ''}.\n\n'
-            'Open that email (check Spam too), tap the link, then come back and tap “I’ve confirmed my email”.'),
+        Text(trf(
+            'We sent a confirmation link to {email}.\n\n'
+            'Open that email (check Spam too), tap the link, then come back and tap “I’ve confirmed my email”.',
+            {'email': _repo.currentEmailUser?.email ?? ''})),
         const SizedBox(height: 16),
         FilledButton(
-            onPressed: _busy ? null : () => _checkVerified(true), child: const Text('I’ve confirmed my email')),
-        TextButton(onPressed: _busy ? null : _resend, child: const Text('Send the link again')),
+            onPressed: _busy ? null : () => _checkVerified(true), child: Text(tr('I’ve confirmed my email'))),
+        TextButton(onPressed: _busy ? null : _resend, child: Text(tr('Send the link again'))),
       ]);
 
   Widget _list() {
     final list = _restaurants;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Signed in as ${_repo.currentEmailUser?.email ?? ''}', style: TextStyle(color: AppColors.textSecondary)),
+      Text(trf('Signed in as {email}', {'email': _repo.currentEmailUser?.email ?? ''}), style: TextStyle(color: AppColors.textSecondary)),
       const SizedBox(height: 12),
-      const Text('My restaurants', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      Text(tr('My restaurants'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
       if (list != null && list.isEmpty)
-        Text('No restaurant is linked to this email yet. Register your restaurant with this email '
-            '(More → Register your restaurant), or ask City Food Cart to add this email to your listing.'),
+        Text(tr('No restaurant is linked to this email yet. Register your restaurant with this email '
+            '(More → Register your restaurant), or ask City Food Cart to add this email to your listing.')),
       for (final r in list ?? const <Restaurant>[]) _restaurantCard(r),
     ]);
   }
@@ -242,23 +245,23 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
                 if (saved == true && mounted) _loadRestaurants();
               },
               icon: const Icon(Icons.edit_outlined, size: 18),
-              label: const Text('Edit info'),
+              label: Text(tr('Edit info')),
             ),
             OutlinedButton.icon(
               onPressed: () => MenuEditorScreen.open(context, r.restaurantId, name, owner: true),
               icon: const Icon(Icons.restaurant_menu, size: 18),
-              label: const Text('Edit menu'),
+              label: Text(tr('Edit menu')),
             ),
             if (approved)
               OutlinedButton.icon(
                 onPressed: () => showOwnerDealDialog(context, r),
                 icon: const Icon(Icons.local_offer_outlined, size: 18),
-                label: const Text('Post a deal'),
+                label: Text(tr('Post a deal')),
               ),
             if (approved)
               TextButton(
                 onPressed: () => RestaurantDetailsScreen.open(context, r.restaurantId),
-                child: const Text('View page'),
+                child: Text(tr('View page')),
               ),
           ]),
         ]),
@@ -271,16 +274,16 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
     final signedIn = _step != _Step.login;
     return Scaffold(
       appBar: GradientAppBar(
-        title: const Text('Restaurant owner'),
+        title: Text(tr('Restaurant owner')),
         actions: [
-          if (signedIn) TextButton(onPressed: _signOut, child: const Text('Log out', style: TextStyle(color: Colors.white))),
+          if (signedIn) TextButton(onPressed: _signOut, child: Text(tr('Log out'), style: const TextStyle(color: Colors.white))),
         ],
       ),
       body: !Backend.isConfigured
-          ? const StateMessage(
+          ? StateMessage(
               icon: Icons.cloud_off,
-              title: 'Owner login isn’t available',
-              body: 'This build isn’t connected to Firebase.')
+              title: tr('Owner login isn’t available'),
+              body: tr('This build isn’t connected to Firebase.'))
           : RefreshIndicator(
               onRefresh: () => _step == _Step.list ? _loadRestaurants() : _checkVerified(false),
               child: ListView(padding: const EdgeInsets.all(16), children: [
@@ -302,32 +305,32 @@ String ownerStatusText(Restaurant r) {
   final city = (r.cityName ?? '').isEmpty ? '' : '${r.cityName} · ';
   return city +
       switch (r.approvalStatus) {
-        Restaurant.statusApproved => 'Live in the app',
-        Restaurant.statusRejected => 'Not approved',
-        _ => 'Waiting for approval',
+        Restaurant.statusApproved => tr('Live in the app'),
+        Restaurant.statusRejected => tr('Not approved'),
+        _ => tr('Waiting for approval'),
       };
 }
 
 /// A friendly message for a failed owner sign-in or sign-up.
 String ownerAuthError(Object e) {
-  if (e is NotConfiguredException) return 'This build isn’t connected to Firebase.';
+  if (e is NotConfiguredException) return tr('This build isn’t connected to Firebase.');
   if (e is FirebaseAuthException) {
     switch (e.code) {
       case 'email-already-in-use':
-        return 'This email already has a login. Use Log in, or Forgot password.';
+        return tr('This email already has a login. Use Log in, or Forgot password.');
       case 'weak-password':
-        return 'Password must be at least ${OwnerAccess.minPassword} characters';
+        return trf('Password must be at least {n} characters', {'n': OwnerAccess.minPassword});
       case 'invalid-email':
-        return 'Enter a valid email address';
+        return tr('Enter a valid email address');
       case 'invalid-credential':
       case 'wrong-password':
       case 'user-not-found':
       case 'user-disabled':
-        return 'Email or password is wrong. No login yet? Tap Create owner login.';
+        return tr('Email or password is wrong. No login yet? Tap Create owner login.');
     }
-    return 'Couldn’t sign in: ${e.message ?? e.code}';
+    return trf('Couldn’t sign in: {error}', {'error': e.message ?? e.code});
   }
-  return 'Couldn’t sign in: $e';
+  return trf('Couldn’t sign in: {error}', {'error': e});
 }
 
 /// "Post a deal": a deal for City Food Cart to check and publish in News for the restaurant's
@@ -338,9 +341,9 @@ Future<void> showOwnerDealDialog(BuildContext context, Restaurant r) async {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Deal sent'),
-        content: const Text('Thanks! It will appear in News once City Food Cart approves it.'),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+        title: Text(tr('Deal sent')),
+        content: Text(tr('Thanks! It will appear in News once City Food Cart approves it.')),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
       ),
     );
   }
@@ -378,7 +381,7 @@ class _OwnerDealDialogState extends State<_OwnerDealDialog> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _sending = false);
-      toast(context, 'Couldn’t send: $e');
+      toast(context, trf('Couldn’t send: {error}', {'error': e}));
     }
   }
 
@@ -386,10 +389,10 @@ class _OwnerDealDialogState extends State<_OwnerDealDialog> {
   Widget build(BuildContext context) {
     final t = _title.text.trim(), b = _body.text.trim();
     return AlertDialog(
-      title: Text('Deal from ${widget.r.restaurantName ?? ''}'),
+      title: Text(trf('Deal from {restaurant}', {'restaurant': widget.r.restaurantName ?? ''})),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('City Food Cart checks your deal, then shows it in News for your city and notifies customers there.',
+          Text(tr('City Food Cart checks your deal, then shows it in News for your city and notifies customers there.'),
               style: TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 12),
           TextField(
@@ -397,9 +400,9 @@ class _OwnerDealDialogState extends State<_OwnerDealDialog> {
             maxLength: NewsPost.maxTitle,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
-              labelText: 'Deal title, e.g. 20% off all pizzas this weekend',
+              labelText: tr('Deal title, e.g. 20% off all pizzas this weekend'),
               border: const OutlineInputBorder(),
-              errorText: _submitted && t.length < NewsPost.minTitle ? 'Add a short title' : null,
+              errorText: _submitted && t.length < NewsPost.minTitle ? tr('Add a short title') : null,
             ),
           ),
           const SizedBox(height: 8),
@@ -410,16 +413,16 @@ class _OwnerDealDialogState extends State<_OwnerDealDialog> {
             maxLines: 6,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
-              labelText: 'Details: what, price, dates, conditions',
+              labelText: tr('Details: what, price, dates, conditions'),
               border: const OutlineInputBorder(),
-              errorText: _submitted && b.isEmpty ? 'Add the details' : null,
+              errorText: _submitted && b.isEmpty ? tr('Add the details') : null,
             ),
           ),
         ]),
       ),
       actions: [
-        TextButton(onPressed: _sending ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _sending ? null : _send, child: Text(_sending ? 'Sending…' : 'Send')),
+        TextButton(onPressed: _sending ? null : () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
+        FilledButton(onPressed: _sending ? null : _send, child: Text(_sending ? tr('Sending…') : tr('Send'))),
       ],
     );
   }

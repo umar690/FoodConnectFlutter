@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import 'theme.dart';
 
 /// City Food Cart splash: orange gradient with soft circles, logo, name and tagline.
@@ -35,11 +36,11 @@ class SplashView extends StatelessWidget {
                 SizedBox(height: 24),
                 Text('City Food Cart',
                     style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
-                Text('PAKISTAN', style: TextStyle(color: Colors.white, fontSize: 16, letterSpacing: 6)),
+                Text(tr('PAKISTAN'), style: TextStyle(color: Colors.white, fontSize: 16, letterSpacing: AppLanguage.instance.isUrdu ? 0 : 6)),
                 SizedBox(height: 20),
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 32),
-                  child: Text('Discover Restaurants. Fill Your Cart. Order on WhatsApp.',
+                  child: Text(tr('Discover Restaurants. Fill Your Cart. Order on WhatsApp.'),
                       textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 15)),
                 ),
                 SizedBox(height: 40),

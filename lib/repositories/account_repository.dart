@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import '../l10n/app_language.dart';
 import '../models/user_profile.dart';
 import 'backend.dart';
 
@@ -326,37 +327,37 @@ class AccountRepository extends ChangeNotifier {
   static String loginErrorMessage(Object e) {
     if (e is FirebaseAuthException) {
       final message = e.message ?? '';
-      if (message.contains('BILLING_NOT_ENABLED')) return errNotEnabled;
+      if (message.contains('BILLING_NOT_ENABLED')) return tr(errNotEnabled);
       switch (e.code) {
         case 'weak-password':
-          return errPassword;
+          return tr(errPassword);
         case 'email-already-in-use':
         case 'credential-already-in-use':
-          return errExists;
+          return tr(errExists);
         case 'invalid-verification-code':
         case 'invalid-verification-id':
         case 'session-expired':
-          return errCode;
+          return tr(errCode);
         case 'invalid-phone-number':
-          return errPhone;
+          return tr(errPhone);
         case 'user-not-found':
         case 'wrong-password':
         case 'invalid-credential':
         case 'invalid-email':
         case 'user-disabled':
         case 'INVALID_LOGIN_CREDENTIALS':
-          return errLogin;
+          return tr(errLogin);
         case 'operation-not-allowed':
-          return errNotEnabled;
+          return tr(errNotEnabled);
         case 'network-request-failed':
-          return errNetwork;
+          return tr(errNetwork);
         case 'too-many-requests':
-          return errTooMany;
+          return tr(errTooMany);
       }
-      return 'Couldn’t save: ${message.isEmpty ? e.code : message}';
+      return trf('Couldn’t save: {error}', {'error': message.isEmpty ? e.code : message});
     }
-    if (e is NotConfiguredException) return notConnected;
-    return 'Couldn’t save: $e';
+    if (e is NotConfiguredException) return tr(notConnected);
+    return trf('Couldn’t save: {error}', {'error': e});
   }
 
   static const errPassword = 'Password must be at least $minPassword characters';
@@ -373,10 +374,10 @@ class AccountRepository extends ChangeNotifier {
 /// The login could not be removed because it is too old; the data is already deleted.
 class ReLoginNeededException implements Exception {
   @override
-  String toString() => 'Sign in again to finish deleting the account';
+  String toString() => tr('Sign in again to finish deleting the account');
 }
 
 class NotLoggedInException implements Exception {
   @override
-  String toString() => 'Please log in first';
+  String toString() => tr('Please log in first');
 }

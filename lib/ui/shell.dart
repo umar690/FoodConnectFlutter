@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../notifications/app_notifications.dart';
 import '../notifications/update_checks.dart';
 import '../repositories/account_repository.dart';
@@ -31,14 +32,15 @@ class MainShellState extends State<MainShell> {
   final _query = TextEditingController();
   final _searchFocus = FocusNode();
 
-  static const _titles = {
-    ShellTab.home: 'City Food Cart',
-    ShellTab.search: 'Search',
-    ShellTab.riders: 'Delivery Riders',
-    ShellTab.cart: 'My Cart',
-    ShellTab.profile: 'Profile',
-    ShellTab.more: 'More',
-  };
+  /// The app bar title of [tab], in the app's language.
+  static String _title(ShellTab tab) => switch (tab) {
+        ShellTab.home => 'City Food Cart',
+        ShellTab.search => tr('Search'),
+        ShellTab.riders => tr('Delivery Riders'),
+        ShellTab.cart => tr('My Cart'),
+        ShellTab.profile => tr('Profile'),
+        ShellTab.more => tr('More'),
+      };
 
   @override
   void initState() {
@@ -103,7 +105,7 @@ class MainShellState extends State<MainShell> {
           if (!didPop) goTo(ShellTab.home);
         },
         child: Scaffold(
-          appBar: GradientAppBar(title: Text(_titles[_tab]!), scrolledUnderElevation: 0),
+          appBar: GradientAppBar(title: Text(_title(_tab)), scrolledUnderElevation: 0),
           body: Column(
             children: [
               Expanded(
@@ -147,21 +149,25 @@ class MainShellState extends State<MainShell> {
                   }
                 },
                 destinations: [
-                  const NavigationDestination(
-                      icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-                  const NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
-                  const NavigationDestination(
-                      icon: Icon(Icons.delivery_dining_outlined),
-                      selectedIcon: Icon(Icons.delivery_dining),
-                      label: 'Riders'),
+                  NavigationDestination(
+                      icon: const Icon(Icons.home_outlined),
+                      selectedIcon: const Icon(Icons.home),
+                      label: tr('Home')),
+                  NavigationDestination(icon: const Icon(Icons.search), label: tr('Search')),
+                  NavigationDestination(
+                      icon: const Icon(Icons.delivery_dining_outlined),
+                      selectedIcon: const Icon(Icons.delivery_dining),
+                      label: tr('Riders')),
                   NavigationDestination(
                       icon: cartIcon(Icons.shopping_cart_outlined),
                       selectedIcon: cartIcon(Icons.shopping_cart),
-                      label: 'Cart',
-                      tooltip: inCart > 0 ? 'Cart, $inCart item${inCart == 1 ? '' : 's'}' : 'Cart'),
-                  const NavigationDestination(
-                      icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
-                  const NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
+                      label: tr('Cart'),
+                      tooltip: inCart > 0 ? trn(inCart, 'Cart, 1 item', 'Cart, {n} items') : tr('Cart')),
+                  NavigationDestination(
+                      icon: const Icon(Icons.person_outline),
+                      selectedIcon: const Icon(Icons.person),
+                      label: tr('Profile')),
+                  NavigationDestination(icon: const Icon(Icons.menu), label: tr('More')),
                 ],
               );
             },

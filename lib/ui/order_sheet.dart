@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../models/user_profile.dart';
 import '../notifications/app_notifications.dart';
@@ -131,10 +132,10 @@ class _OrderSheetState extends State<_OrderSheet> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Your order',
+              tr('Your order'),
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
             ),
-            Text('from ${r.restaurantName ?? ''}', style: TextStyle(color: AppColors.textSecondary)),
+            Text(trf('from {restaurant}', {'restaurant': r.restaurantName ?? ''}), style: TextStyle(color: AppColors.textSecondary)),
             const SizedBox(height: 12),
             for (final line in c.lines) _line(t, line),
             Divider(height: 17, color: AppColors.outline),
@@ -142,7 +143,7 @@ class _OrderSheetState extends State<_OrderSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    estimated ? 'Estimated total' : 'Total',
+                    estimated ? tr('Estimated total') : tr('Total'),
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -156,7 +157,7 @@ class _OrderSheetState extends State<_OrderSheet> {
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
-                  'Prices are estimates from a sample menu.',
+                  tr('Prices are estimates from a sample menu.'),
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
               ),
@@ -168,12 +169,12 @@ class _OrderSheetState extends State<_OrderSheet> {
               maxLines: 4,
               keyboardType: TextInputType.multiline,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Delivery address or note (optional)', counterText: ''),
+              decoration: InputDecoration(labelText: tr('Delivery address or note (optional)'), counterText: ''),
             ),
             const SizedBox(height: 10),
             Text(
-              'WhatsApp opens with your order written for you. Check it, then tap send. The restaurant confirms '
-              'the final price and delivery. You pay them directly.',
+              tr('WhatsApp opens with your order written for you. Check it, then tap send. The restaurant confirms '
+              'the final price and delivery. You pay them directly.'),
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 14),
@@ -181,13 +182,13 @@ class _OrderSheetState extends State<_OrderSheet> {
               style: gradientButtonStyle(AppGradients.rider),
               onPressed: _send,
               icon: const Icon(Icons.chat),
-              label: const Text('Send order on WhatsApp'),
+              label: Text(tr('Send order on WhatsApp')),
             ),
             TextButton.icon(
               style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
               onPressed: _clear,
               icon: const Icon(Icons.delete_outline),
-              label: const Text('Clear order'),
+              label: Text(tr('Clear order')),
             ),
           ],
         ),
@@ -244,13 +245,13 @@ class CartStepper extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          tooltip: 'Remove one',
+          tooltip: tr('Remove one'),
           visualDensity: VisualDensity.compact,
           onPressed: onMinus,
           icon: Icon(Icons.remove, size: 18, color: AppColors.primary),
         ),
         Semantics(
-          label: '$quantity of ${itemName ?? ''} in your order',
+          label: trf('{n} of {item} in your order', {'n': quantity, 'item': itemName ?? ''}),
           excludeSemantics: true,
           child: SizedBox(
             width: 22,
@@ -262,7 +263,7 @@ class CartStepper extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'Add one more',
+          tooltip: tr('Add one more'),
           visualDensity: VisualDensity.compact,
           onPressed: quantity >= OrderCart.maxQuantity ? null : onPlus,
           icon: Icon(Icons.add, size: 18, color: AppColors.primary),

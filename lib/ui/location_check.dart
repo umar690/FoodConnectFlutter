@@ -1,6 +1,7 @@
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/map_places.dart';
 import '../repositories/places_repository.dart';
@@ -19,7 +20,7 @@ Future<void> checkUserCity(BuildContext context) async {
     if (!context.mounted) return;
     if (city != null) {
       MapPlacesCache.instance.refreshActiveCities(city);
-      toast(context, 'Showing restaurants in ${city.cityName}');
+      toast(context, trf('Showing restaurants in {city}', {'city': city.cityName}));
       return;
     }
     final problem = location.problem;
@@ -33,7 +34,7 @@ Future<void> checkUserCity(BuildContext context) async {
     if (choice is City) {
       await SelectedCity.instance.select(choice);
       MapPlacesCache.instance.refreshActiveCities(choice);
-      if (context.mounted) toast(context, 'Showing restaurants in ${choice.cityName}');
+      if (context.mounted) toast(context, trf('Showing restaurants in {city}', {'city': choice.cityName}));
       return;
     }
     if (choice != NotAvailableDialog.retry) return;
@@ -55,28 +56,31 @@ class NotAvailableDialog extends StatelessWidget {
     final names = CityRepository.instance.supportedCities.map((c) => c.cityName).toList();
     final served = names.length < 2
         ? names.join()
-        : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+        : trf('{list} and {last}', {
+            'list': names.sublist(0, names.length - 1).join(tr(', ')),
+            'last': names.last,
+          });
     final (IconData icon, String title, String body) = switch (problem) {
       LocationProblem.outside => (
           Icons.wrong_location_outlined,
-          'Currently not available in your city',
-          'City Food Cart is available in $served only. We hope to come to your city soon. '
-              'You can still browse one of these cities:'
+          tr('Currently not available in your city'),
+          trf('City Food Cart is available in {cities} only. We hope to come to your city soon. '
+              'You can still browse one of these cities:', {'cities': served})
         ),
       LocationProblem.off => (
           Icons.location_off_outlined,
-          'Location is turned off',
-          'Turn on location so we can show restaurants in your city, or choose a city:'
+          tr('Location is turned off'),
+          tr('Turn on location so we can show restaurants in your city, or choose a city:')
         ),
       LocationProblem.denied => (
           Icons.location_disabled_outlined,
-          'Location not allowed',
-          'Allow location access so we can show restaurants in your city, or choose a city:'
+          tr('Location not allowed'),
+          tr('Allow location access so we can show restaurants in your city, or choose a city:')
         ),
       LocationProblem.unknown => (
           Icons.location_searching,
-          'Couldn’t find your location',
-          'Please try again, or choose a city:'
+          tr('Couldn’t find your location'),
+          tr('Please try again, or choose a city:')
         ),
     };
     return PopScope(
@@ -90,7 +94,7 @@ class NotAvailableDialog extends StatelessWidget {
             const SizedBox(height: 12),
             for (final c in CityRepository.instance.supportedCities)
               Card(
-                margin: const EdgeInsets.only(bottom: 8),
+                margin: const EdgeInsetsDirectional.only(bottom: 8),
                 child: ListTile(
                   leading: Icon(Icons.location_city, color: AppColors.primary),
                   title: Text(c.cityName, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -103,10 +107,10 @@ class NotAvailableDialog extends StatelessWidget {
         ),
         actions: [
           if (problem == LocationProblem.off)
-            TextButton(onPressed: Geolocator.openLocationSettings, child: const Text('Location settings')),
+            TextButton(onPressed: Geolocator.openLocationSettings, child: Text(tr('Location settings'))),
           if (problem == LocationProblem.denied)
-            TextButton(onPressed: Geolocator.openAppSettings, child: const Text('App settings')),
-          TextButton(onPressed: () => Navigator.pop(context, retry), child: const Text('Try again')),
+            TextButton(onPressed: Geolocator.openAppSettings, child: Text(tr('App settings'))),
+          TextButton(onPressed: () => Navigator.pop(context, retry), child: Text(tr('Try again'))),
         ],
       ),
     );

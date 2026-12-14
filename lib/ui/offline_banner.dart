@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
+
 /// A strip that says "You’re offline · showing saved info" while the phone has no internet, and
 /// "Back online · pull down to refresh" for a moment when it returns. Checks only while the app
 /// is in the foreground.
@@ -100,7 +102,7 @@ class _OfflineBannerState extends State<OfflineBanner> with WidgetsBindingObserv
               color: _show == _Show.offline ? _grey : _green,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               child: Text(
-                _show == _Show.offline ? 'You’re offline · showing saved info' : 'Back online · pull down to refresh',
+                _show == _Show.offline ? tr('You’re offline · showing saved info') : tr('Back online · pull down to refresh'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
               ),

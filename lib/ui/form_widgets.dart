@@ -3,6 +3,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../repositories/backend.dart';
 import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
@@ -151,7 +152,7 @@ Future<PickedPhoto?> pickPhoto(BuildContext context, {required double maxSide}) 
     return PickedPhoto(file, await file.readAsBytes());
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Couldn’t open your photos: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(trf('Couldn’t open your photos: {error}', {'error': e}))));
     }
     return null;
   }
@@ -184,13 +185,13 @@ Future<String?> currentLocationText(BuildContext context) async {
   const failed = 'Couldn’t get your location. Turn on location, or paste a Google Maps link.';
   try {
     if (!await Geolocator.isLocationServiceEnabled()) {
-      say(failed);
+      say(tr(failed));
       return null;
     }
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
     if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
-      say('Location permission is needed to use your current location.');
+      say(tr('Location permission is needed to use your current location.'));
       return null;
     }
     Position? position;
@@ -201,12 +202,12 @@ Future<String?> currentLocationText(BuildContext context) async {
       position = await Geolocator.getLastKnownPosition();
     }
     if (position == null) {
-      say(failed);
+      say(tr(failed));
       return null;
     }
     return LocationParser.format(position.latitude, position.longitude);
   } catch (_) {
-    say(failed);
+    say(tr(failed));
     return null;
   }
 }
@@ -217,13 +218,13 @@ Future<void> showSubmitError(BuildContext context, Object error) {
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(notConnected ? 'Can’t submit yet' : 'Something went wrong'),
+      title: Text(notConnected ? tr('Can’t submit yet') : tr('Something went wrong')),
       content: Text(notConnected
-          ? 'This build of the app isn’t connected to Firebase, so registrations can’t be sent. '
-              'Your answers are still on the form.'
-          : 'Couldn’t submit: ${_message(error)}\n\nCheck your internet connection and try again. '
-              'Your answers are still on the form.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+          ? tr('This build of the app isn’t connected to Firebase, so registrations can’t be sent. '
+              'Your answers are still on the form.')
+          : trf('Couldn’t submit: {error}\n\nCheck your internet connection and try again. '
+              'Your answers are still on the form.', {'error': _message(error)})),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
     ),
   );
 }
@@ -233,16 +234,16 @@ Future<bool> askSubmitWithoutPhotos(BuildContext context, {bool single = false})
   final answer = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(single ? 'Photo couldn’t be uploaded' : 'Photos couldn’t be uploaded'),
+      title: Text(single ? tr('Photo couldn’t be uploaded') : tr('Photos couldn’t be uploaded')),
       content: Text(single
-          ? 'Photo uploads aren’t available right now. Submit without the photo? You can send it later.'
-          : 'Photo uploads aren’t available right now. Submit your restaurant without photos? '
-              'You can send photos later.'),
+          ? tr('Photo uploads aren’t available right now. Submit without the photo? You can send it later.')
+          : tr('Photo uploads aren’t available right now. Submit your restaurant without photos? '
+              'You can send photos later.')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
         FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(single ? 'Submit without photo' : 'Submit without photos')),
+            child: Text(single ? tr('Submit without photo') : tr('Submit without photos'))),
       ],
     ),
   );
@@ -257,7 +258,7 @@ Future<void> showSubmitted(BuildContext context, {required String title, require
     builder: (ctx) => AlertDialog(
       title: Text(title),
       content: Text(body),
-      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
     ),
   );
   if (context.mounted) Navigator.pop(context);

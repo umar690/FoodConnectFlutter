@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import 'formatters.dart';
 import 'opening_hours.dart';
@@ -10,19 +11,19 @@ import 'opening_hours.dart';
 class ShareText {
   ShareText._();
 
-  static const footer = 'Found on City Food Cart';
+  static String get footer => tr('Found on City Food Cart');
 
   static Future<void> shareRestaurant(BuildContext context, Restaurant r) => _send(
         context,
         restaurantText(footer, r.restaurantName, r.category, Formatters.locationLine(r),
             OpeningHours.formatRange(r.openingTime, r.closingTime), r.phoneNumber, r.whatsappNumber),
-        'Share ${r.restaurantName ?? ''}',
+        trf('Share {name}', {'name': r.restaurantName ?? ''}),
       );
 
   static Future<void> shareRider(BuildContext context, DeliveryRider r) => _send(
         context,
         riderText(footer, r.riderName, r.vehicleType, r.cityName, r.serviceAreas, r.phoneNumber, r.whatsappNumber),
-        'Share rider ${r.riderName ?? ''}',
+        trf('Share rider {name}', {'name': r.riderName ?? ''}),
       );
 
   /// The message for a restaurant; empty details are left out.
@@ -76,7 +77,7 @@ class ShareText {
     } catch (_) {
       messenger
         ?..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('No app to share with'), duration: Duration(seconds: 2)));
+        ..showSnackBar(SnackBar(content: Text(tr('No app to share with')), duration: const Duration(seconds: 2)));
     }
   }
 }

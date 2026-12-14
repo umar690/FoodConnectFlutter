@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/user_profile.dart';
 import '../repositories/account_repository.dart';
 import '../repositories/backend.dart';
@@ -89,9 +90,9 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Can’t log in yet'),
-        content: const Text(AccountRepository.notConnected),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+        title: Text(tr('Can’t log in yet')),
+        content: Text(tr(AccountRepository.notConnected)),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
       ),
     );
     return false;
@@ -102,7 +103,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
   }
 
   void _showLoginError(Object e) {
-    if (mounted) setState(() => _loginError = AccountRepository.loginErrorMessage(e));
+    if (mounted) setState(() => _loginError = tr(AccountRepository.loginErrorMessage(e)));
   }
 
   // ---- Email ----
@@ -111,8 +112,8 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
     final e = _email.text.trim();
     final p = _password.text;
     setState(() {
-      _emailError = AccountRepository.isValidEmail(e) ? null : 'Enter a valid email address';
-      _passwordError = AccountRepository.isValidPassword(p) ? null : AccountRepository.errPassword;
+      _emailError = AccountRepository.isValidEmail(e) ? null : tr('Enter a valid email address');
+      _passwordError = AccountRepository.isValidPassword(p) ? null : tr(AccountRepository.errPassword);
       _loginError = null;
     });
     if (_emailError != null || _passwordError != null || !_firebaseReady()) return;
@@ -124,7 +125,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
         await _repo.signInEmail(e, p);
       }
       _password.clear();
-      if (mounted) showAccountSnack(context, signUp ? 'Account created. Check your email to confirm it.' : 'You’re logged in');
+      if (mounted) showAccountSnack(context, signUp ? tr('Account created. Check your email to confirm it.') : tr('You’re logged in'));
     } catch (err) {
       _showLoginError(err);
     } finally {
@@ -135,14 +136,15 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
   Future<void> _forgotPassword() async {
     final e = _email.text.trim();
     if (!AccountRepository.isValidEmail(e)) {
-      setState(() => _emailError = 'Type your email above first');
+      setState(() => _emailError = tr('Type your email above first'));
       return;
     }
     if (!_firebaseReady()) return;
     try {
       await _repo.sendPasswordReset(e);
       if (mounted) {
-        showAccountSnack(context, 'If ${AccountRepository.normalizeEmail(e)} has a login, a password reset link has been sent to it.');
+        showAccountSnack(context, trf('If {email} has a login, a password reset link has been sent to it.',
+            {'email': AccountRepository.normalizeEmail(e)}));
       }
     } catch (err) {
       _showLoginError(err);
@@ -152,9 +154,9 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
   Future<void> _resendVerification() async {
     try {
       await _repo.resendVerification();
-      if (mounted) showAccountSnack(context, 'Confirmation email sent');
+      if (mounted) showAccountSnack(context, tr('Confirmation email sent'));
     } catch (e) {
-      if (mounted) showAccountSnack(context, 'Couldn’t save: $e');
+      if (mounted) showAccountSnack(context, trf('Couldn’t save: {error}', {'error': e}));
     }
   }
 
@@ -170,9 +172,9 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
     final number = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Continue with phone number'),
+        title: Text(tr('Continue with phone number')),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('We’ll send a 6-digit code by SMS to this number.'),
+          Text(tr('We’ll send a 6-digit code by SMS to this number.')),
           TextField(
             controller: input,
             autofocus: true,
@@ -181,15 +183,15 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, input.text), child: const Text('Send code')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, input.text), child: Text(tr('Send code'))),
         ],
       ),
     );
     if (number == null || !mounted) return;
     final e164 = PhoneUtils.toE164(number);
     if (e164 == null) {
-      showAccountSnack(context, AccountRepository.errPhone);
+      showAccountSnack(context, tr(AccountRepository.errPhone));
       return;
     }
     await _sendCode(e164, null);
@@ -237,9 +239,9 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
       barrierDismissible: false,
       routeSettings: const RouteSettings(name: _codeRoute),
       builder: (ctx) => AlertDialog(
-        title: const Text('Enter the code'),
+        title: Text(tr('Enter the code')),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Type the 6-digit code sent to $_phoneE164.'),
+          Text(trf('Type the 6-digit code sent to {phone}.', {'phone': _phoneE164})),
           TextField(
             controller: input,
             autofocus: true,
@@ -247,13 +249,13 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
             autofillHints: const [AutofillHints.oneTimeCode],
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             maxLength: 6,
-            decoration: const InputDecoration(hintText: '6-digit code', counterText: ''),
+            decoration: InputDecoration(hintText: tr('6-digit code'), counterText: ''),
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, '\u0000resend'), child: const Text('Resend')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, input.text.trim()), child: const Text('Verify')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, '\u0000resend'), child: Text(tr('Resend'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, input.text.trim()), child: Text(tr('Verify'))),
         ],
       ),
     );
@@ -265,7 +267,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
     }
     final id = _verificationId;
     if (answer.length < 6 || id == null) {
-      showAccountSnack(context, AccountRepository.errCode);
+      showAccountSnack(context, tr(AccountRepository.errCode));
       return _askCode();
     }
     await _finishLogin(_repo.signInWithPhoneCode(id, answer));
@@ -275,7 +277,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
     _setBusy(true);
     try {
       await login;
-      if (mounted) showAccountSnack(context, 'You’re logged in');
+      if (mounted) showAccountSnack(context, tr('You’re logged in'));
     } catch (e) {
       _showLoginError(e);
     } finally {
@@ -307,13 +309,13 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
   Future<void> _saveProfile() async {
     final p = _profile;
     if (p == null) {
-      showAccountSnack(context, 'Couldn’t load your details. Check your internet and try again.');
+      showAccountSnack(context, tr('Couldn’t load your details. Check your internet and try again.'));
       _loadProfile();
       return;
     }
     final phone = _phone.text.trim();
     if (phone.isNotEmpty && PhoneUtils.toE164(phone) == null) {
-      setState(() => _phoneError = AccountRepository.errPhone);
+      setState(() => _phoneError = tr(AccountRepository.errPhone));
       return;
     }
     setState(() => _phoneError = null);
@@ -331,9 +333,9 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
     _setBusy(true);
     try {
       await _repo.saveProfile(p);
-      if (mounted) showAccountSnack(context, 'Details saved');
+      if (mounted) showAccountSnack(context, tr('Details saved'));
     } catch (e) {
-      if (mounted) showAccountSnack(context, 'Couldn’t save: $e');
+      if (mounted) showAccountSnack(context, trf('Couldn’t save: {error}', {'error': e}));
     } finally {
       _setBusy(false);
     }
@@ -343,12 +345,12 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Log out'),
-        content: const Text(
-            'Log out of your account on this phone? Your favourites and orders stay saved in your account.'),
+        title: Text(tr('Log out')),
+        content: Text(
+            tr('Log out of your account on this phone? Your favourites and orders stay saved in your account.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Log out')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Log out'))),
         ],
       ),
     );
@@ -362,7 +364,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
     final u = _repo.account;
     return Scaffold(
       appBar: GradientAppBar(
-        title: Text(u != null ? 'My account' : 'Log in or sign up'),
+        title: Text(u != null ? tr('My account') : tr('Log in or sign up')),
         bottom: _busy
             ? const PreferredSize(preferredSize: Size.fromHeight(3), child: LinearProgressIndicator(minHeight: 3))
             : null,
@@ -382,8 +384,8 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
     final registered = mine.riderId != null || mine.restaurantId != null;
     return [
       Text(
-        'Browsing needs no account. Log in to save favourite restaurants and riders, keep your delivery '
-        'address for WhatsApp orders, and see the orders you sent.',
+        tr('Browsing needs no account. Log in to save favourite restaurants and riders, keep your delivery '
+            'address for WhatsApp orders, and see the orders you sent.'),
         style: TextStyle(color: AppColors.textSecondary, height: 1.4),
       ),
       if (registered) ...[
@@ -391,16 +393,16 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(12)),
-          child: const Text(
-              'You registered a rider or restaurant on this phone. Sign up for a new account to keep managing it '
-              'from here; logging in to a different account that already exists won’t include it.'),
+          child: Text(
+              tr('You registered a rider or restaurant on this phone. Sign up for a new account to keep managing it '
+                  'from here; logging in to a different account that already exists won’t include it.')),
         ),
       ],
       const SizedBox(height: 20),
       OutlinedButton.icon(
         onPressed: _busy ? null : _askPhoneNumber,
         icon: const Icon(Icons.phone_iphone),
-        label: const Text('Continue with phone number'),
+        label: Text(tr('Continue with phone number')),
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
       ),
       const SizedBox(height: 20),
@@ -408,7 +410,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
         const Expanded(child: Divider()),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Text('or use your email', style: TextStyle(color: AppColors.textSecondary)),
+          child: Text(tr('or use your email'), style: TextStyle(color: AppColors.textSecondary)),
         ),
         const Expanded(child: Divider()),
       ]),
@@ -418,14 +420,14 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
         keyboardType: TextInputType.emailAddress,
         autofillHints: const [AutofillHints.email],
         autocorrect: false,
-        decoration: InputDecoration(labelText: 'Email', errorText: _emailError),
+        decoration: InputDecoration(labelText: tr('Email'), errorText: _emailError),
       ),
       const SizedBox(height: 12),
       TextField(
         controller: _password,
         obscureText: true,
         autofillHints: const [AutofillHints.password],
-        decoration: InputDecoration(labelText: 'Password (6+ characters)', errorText: _passwordError),
+        decoration: InputDecoration(labelText: tr('Password (6+ characters)'), errorText: _passwordError),
       ),
       if (_loginError != null)
         Padding(
@@ -438,7 +440,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
           child: FilledButton(
             style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(48)),
             onPressed: _busy ? null : () => _emailLogin(false),
-            child: const Text('Log in'),
+            child: Text(tr('Log in')),
           ),
         ),
         const SizedBox(width: 12),
@@ -446,13 +448,13 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
           child: OutlinedButton(
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: _busy ? null : () => _emailLogin(true),
-            child: const Text('Sign up'),
+            child: Text(tr('Sign up')),
           ),
         ),
       ]),
       Align(
-        alignment: Alignment.centerRight,
-        child: TextButton(onPressed: _busy ? null : _forgotPassword, child: const Text('Forgot password?')),
+        alignment: AlignmentDirectional.centerEnd,
+        child: TextButton(onPressed: _busy ? null : _forgotPassword, child: Text(tr('Forgot password?'))),
       ),
     ];
   }
@@ -470,44 +472,45 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
           ),
         );
     return [
-      Text('Logged in as ${AccountRepository.label(u)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+      Text(trf('Logged in as {name}', {'name': AccountRepository.label(u)}), style: const TextStyle(fontWeight: FontWeight.w600)),
       if (verifyNote)
         Container(
           margin: const EdgeInsets.only(top: 12),
-          padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 4, 4),
           decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(12)),
           child: Row(children: [
-            const Expanded(child: Text('Please confirm your email (we sent you a link).')),
-            TextButton(onPressed: _resendVerification, child: const Text('Resend')),
+            Expanded(child: Text(tr('Please confirm your email (we sent you a link).'))),
+            TextButton(onPressed: _resendVerification, child: Text(tr('Resend'))),
           ]),
         ),
       const SizedBox(height: 12),
-      option(Icons.favorite_border, 'My favourites', 'Restaurants and riders you saved',
+      option(Icons.favorite_border, tr('My favourites'), tr('Restaurants and riders you saved'),
           () => AccountFavoritesScreen.open(context)),
-      option(Icons.receipt_long_outlined, 'My orders', 'Orders you sent on WhatsApp', () => OrdersScreen.open(context)),
+      option(Icons.receipt_long_outlined, tr('My orders'), tr('Orders you sent on WhatsApp'),
+          () => OrdersScreen.open(context)),
       const SizedBox(height: 20),
-      Text('Delivery details', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-      Text('Filled in for you when you order on WhatsApp.', style: TextStyle(color: AppColors.textSecondary)),
+      Text(tr('Delivery details'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+      Text(tr('Filled in for you when you order on WhatsApp.'), style: TextStyle(color: AppColors.textSecondary)),
       const SizedBox(height: 12),
       TextField(
         controller: _name,
         maxLength: UserProfile.maxName,
         textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(labelText: 'Your name', counterText: ''),
+        decoration: InputDecoration(labelText: tr('Your name'), counterText: ''),
       ),
       const SizedBox(height: 12),
       TextField(
         controller: _phone,
         keyboardType: TextInputType.phone,
         maxLength: UserProfile.maxPhone,
-        decoration: InputDecoration(labelText: 'Phone number', counterText: '', errorText: _phoneError),
+        decoration: InputDecoration(labelText: tr('Phone number'), counterText: '', errorText: _phoneError),
       ),
       const SizedBox(height: 12),
       TextField(
         controller: _area,
         maxLength: UserProfile.maxArea,
         textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(labelText: 'Area (e.g. Model Town)', counterText: ''),
+        decoration: InputDecoration(labelText: tr('Area (e.g. Model Town)'), counterText: ''),
       ),
       const SizedBox(height: 12),
       TextField(
@@ -516,19 +519,19 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
         minLines: 1,
         maxLines: 3,
         textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(labelText: 'House / street address', counterText: ''),
+        decoration: InputDecoration(labelText: tr('House / street address'), counterText: ''),
       ),
       const SizedBox(height: 16),
       FilledButton(
         style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(48)),
         onPressed: _busy ? null : _saveProfile,
-        child: const Text('Save details'),
+        child: Text(tr('Save details')),
       ),
       const SizedBox(height: 24),
       OutlinedButton.icon(
         onPressed: _busy ? null : _confirmSignOut,
         icon: const Icon(Icons.logout),
-        label: const Text('Log out'),
+        label: Text(tr('Log out')),
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
       ),
     ];

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/data_repository.dart';
 import '../repositories/order_cart.dart';
@@ -76,9 +77,9 @@ class _MenuScreenState extends State<MenuScreen> {
             appBar: GradientAppBar(),
             body: StateMessage(
               icon: Icons.restaurant,
-              title: 'Restaurant not available',
-              body: 'This restaurant may have been removed or is awaiting approval.',
-              action: 'Back',
+              title: tr('Restaurant not available'),
+              body: tr('This restaurant may have been removed or is awaiting approval.'),
+              action: tr('Back'),
               onAction: () => Navigator.pop(context),
             ),
           );
@@ -90,7 +91,7 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 
   Widget _menu(Restaurant r, List<MenuItem> items) {
-    final count = '${items.length} item${items.length == 1 ? '' : 's'}';
+    final count = trn(items.length, '1 item', '{n} items');
     final sections = MenuRepository.groupByCategory(items);
     final canCall = notBlank(r.phoneNumber);
     final canChat = r.hasWhatsapp;
@@ -111,16 +112,16 @@ class _MenuScreenState extends State<MenuScreen> {
     return Scaffold(
       appBar: GradientAppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(r.restaurantName ?? 'Food Menu'),
-          Text(items.isEmpty ? 'Food Menu' : '${r.menuIsSample ? 'Sample menu · estimated prices' : 'Food Menu'} · $count',
+          Text(r.restaurantName ?? tr('Food Menu')),
+          Text(items.isEmpty ? tr('Food Menu') : '${r.menuIsSample ? tr('Sample menu · estimated prices') : tr('Food Menu')} · $count',
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.normal)),
         ]),
       ),
       body: items.isEmpty
-          ? const StateMessage(
+          ? StateMessage(
               icon: Icons.menu_book_outlined,
-              title: 'Food Menu',
-              body: 'This restaurant hasn’t added its menu yet. Call or WhatsApp them to ask what’s available.')
+              title: tr('Food Menu'),
+              body: tr('This restaurant hasn’t added its menu yet. Call or WhatsApp them to ask what’s available.'))
           : Column(children: [
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -128,7 +129,7 @@ class _MenuScreenState extends State<MenuScreen> {
                 child: Row(children: [
                   for (final s in sections.keys)
                     Padding(
-                      padding: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsetsDirectional.only(end: 8),
                       child: ActionChip(label: Text(s), onPressed: () => _scrollTo('section:$s')),
                     ),
                 ]),
@@ -144,11 +145,13 @@ class _MenuScreenState extends State<MenuScreen> {
                         decoration:
                             BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(14)),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('Sample menu',
+                          Text(tr('Sample menu'),
                               style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
                           const SizedBox(height: 4),
-                          Text('These are typical items with estimated prices. ${r.restaurantName} hasn’t confirmed '
-                              'this menu yet, so please confirm items, prices and availability when you contact them.'),
+                          Text(trf(
+                              'These are typical items with estimated prices. {restaurant} hasn’t confirmed '
+                              'this menu yet, so please confirm items, prices and availability when you contact them.',
+                              {'restaurant': r.restaurantName})),
                         ]),
                       ),
                     for (final entry in sections.entries) ...[
@@ -177,8 +180,8 @@ class _MenuScreenState extends State<MenuScreen> {
                       child: FilledButton.icon(
                         onPressed: () => showOrderSheet(context, r),
                         icon: const Icon(Icons.shopping_cart),
-                        label: Text('View order · ${cart.count} item${cart.count == 1 ? '' : 's'} · '
-                            '${Formatters.pkr(cart.total)}'),
+                        label: Text(trn(cart.count, 'View order · 1 item · {total}', 'View order · {n} items · {total}',
+                            {'total': Formatters.pkr(cart.total)})),
                       ),
                     ),
                   Row(children: [
@@ -187,7 +190,7 @@ class _MenuScreenState extends State<MenuScreen> {
                         child: FilledButton.icon(
                           onPressed: () => Contact.dial(context, r.phoneNumber),
                           icon: const Icon(Icons.call),
-                          label: const Text('Call'),
+                          label: Text(tr('Call')),
                         ),
                       ),
                     // With an order, the general "Order Through WhatsApp" button would only confuse.
@@ -198,7 +201,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           style: gradientButtonStyle(AppGradients.rider),
                           onPressed: () => Contact.whatsApp(context, r.whatsappNumber, Contact.restaurantMessage),
                           icon: const Icon(Icons.chat),
-                          label: const Text('Order Through WhatsApp'),
+                          label: Text(tr('Order Through WhatsApp')),
                         ),
                       ),
                   ]),
@@ -208,7 +211,7 @@ class _MenuScreenState extends State<MenuScreen> {
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                child: Text('Contact number not available yet.',
+                child: Text(tr('Contact number not available yet.'),
                     textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
               ),
             ),
@@ -237,14 +240,14 @@ class _MenuScreenState extends State<MenuScreen> {
         tile,
         Padding(
           // Lined up under the dish name (16 padding + 64 photo + 12 gap).
-          padding: const EdgeInsets.fromLTRB(92, 0, 16, 10),
+          padding: const EdgeInsetsDirectional.fromSTEB(92, 0, 16, 10),
           child: q == 0
               ? Semantics(
-                  label: 'Add ${item.itemName} to your order',
+                  label: trf('Add {item} to your order', {'item': item.itemName}),
                   child: OutlinedButton.icon(
                     onPressed: () => cart.change(item, 1),
                     icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Add'),
+                    label: Text(tr('Add')),
                   ),
                 )
               : CartStepper(

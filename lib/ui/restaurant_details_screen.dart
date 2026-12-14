@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../models/user_profile.dart';
 import '../repositories/data_repository.dart';
@@ -55,9 +56,9 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
         } else if (snap.data == null) {
           body = StateMessage(
             icon: Icons.restaurant,
-            title: 'Restaurant not available',
-            body: 'This restaurant may have been removed or is awaiting approval.',
-            action: 'Back',
+            title: tr('Restaurant not available'),
+            body: tr('This restaurant may have been removed or is awaiting approval.'),
+            action: tr('Back'),
             onAction: () => Navigator.pop(context),
           );
         } else {
@@ -88,7 +89,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
           ),
           Builder(
             builder: (context) => IconButton(
-              tooltip: 'Share',
+              tooltip: tr('Share'),
               icon: const Icon(Icons.share),
               onPressed: () => ShareText.shareRestaurant(context, r),
             ),
@@ -119,7 +120,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
             Row(children: [
               if (notBlank(r.logoUrl))
                 Padding(
-                  padding: const EdgeInsets.only(right: 12),
+                  padding: const EdgeInsetsDirectional.only(end: 12),
                   child: CircleAvatar(radius: 26, backgroundImage: NetworkImage(r.logoUrl!)),
                 ),
               Expanded(
@@ -140,19 +141,19 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
             const SizedBox(height: 16),
             // Quick actions
             Row(children: [
-              if (canCall) Expanded(child: _action(Icons.call, 'Call', AppColors.primary, call)),
+              if (canCall) Expanded(child: _action(Icons.call, tr('Call'), AppColors.primary, call)),
               if (canChat) Expanded(child: _action(Icons.chat, 'WhatsApp', AppColors.secondary, chat)),
               Expanded(
-                  child: _action(Icons.directions, 'Location', AppColors.primaryDark,
+                  child: _action(Icons.directions, tr('Location'), AppColors.primaryDark,
                       () => Contact.openMap(context, r))),
             ]),
             const SizedBox(height: 8),
             _infoCard(r),
             if (notBlank(r.description)) ...[
-              const SectionHeaderPadless('About'),
+              SectionHeaderPadless(tr('About')),
               Text(r.description!, style: TextStyle(color: AppColors.textSecondary, height: 1.4)),
             ],
-            const SectionHeaderPadless('Food Menu'),
+            SectionHeaderPadless(tr('Food Menu')),
           ]),
         ),
       ),
@@ -165,17 +166,17 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(16)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Contact Restaurant for Delivery',
+              Text(tr('Contact Restaurant for Delivery'),
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
               const SizedBox(height: 6),
-              const Text(
-                  'City Food Cart does not take orders. Call or WhatsApp the restaurant to order and arrange delivery directly.'),
+              Text(tr(
+                  'City Food Cart does not take orders. Call or WhatsApp the restaurant to order and arrange delivery directly.')),
               const SizedBox(height: 12),
               if (!canCall && !canChat)
-                Text('Contact number not available yet.', style: TextStyle(color: AppColors.textSecondary)),
+                Text(tr('Contact number not available yet.'), style: TextStyle(color: AppColors.textSecondary)),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 if (canCall)
-                  FilledButton.icon(onPressed: call, icon: const Icon(Icons.call), label: const Text('Call Restaurant')),
+                  FilledButton.icon(onPressed: call, icon: const Icon(Icons.call), label: Text(tr('Call Restaurant'))),
                 if (canChat)
                   FilledButton.icon(
                     style: gradientButtonStyle(AppGradients.rider),
@@ -212,8 +213,8 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
         child: Column(children: [
           _infoRow(Icons.place_outlined, address.isNotEmpty ? address : location,
               address.isNotEmpty && location.isNotEmpty && !address.contains(location) ? location : null),
-          _infoRow(Icons.schedule, hours ?? 'Timings not provided'),
-          _infoRow(Icons.call_outlined, notBlank(r.phoneNumber) ? r.phoneNumber! : 'Phone number not available'),
+          _infoRow(Icons.schedule, hours ?? tr('Timings not provided')),
+          _infoRow(Icons.call_outlined, notBlank(r.phoneNumber) ? r.phoneNumber! : tr('Phone number not available')),
           if (r.hasWhatsapp) _infoRow(Icons.chat_outlined, r.whatsappNumber!),
           _infoRow(Icons.delivery_dining_outlined, _deliveryText(r)),
         ]),
@@ -229,15 +230,15 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
       );
 
   static String _deliveryText(Restaurant r) {
-    if (r.deliveryAvailable == null) return 'Ask the restaurant whether they deliver';
-    if (!r.isDeliveryConfirmed) return 'No delivery';
+    if (r.deliveryAvailable == null) return tr('Ask the restaurant whether they deliver');
+    if (!r.isDeliveryConfirmed) return tr('No delivery');
     final c = r.deliveryCharges;
     final charges = c == null
-        ? 'Ask the restaurant about delivery charges'
+        ? tr('Ask the restaurant about delivery charges')
         : c == 0
-            ? 'Free delivery'
-            : 'Delivery charges: ${Formatters.pkr(c)}';
-    return 'Delivery available\n$charges';
+            ? tr('Free delivery')
+            : trf('Delivery charges: {amount}', {'amount': Formatters.pkr(c)});
+    return '${tr('Delivery available')}\n$charges';
   }
 
   Widget _menuPreview(Restaurant r) => FutureBuilder<List<MenuItem>>(
@@ -251,25 +252,25 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(children: [
                 Expanded(
-                    child: Text('Couldn’t load the menu. Please check your internet connection.',
+                    child: Text(tr('Couldn’t load the menu. Please check your internet connection.'),
                         style: TextStyle(color: AppColors.textSecondary))),
                 TextButton(
                   onPressed: () => setState(() => _menu = MenuRepository.instance.menu(widget.restaurantId)),
-                  child: const Text('Retry'),
+                  child: Text(tr('Retry')),
                 ),
               ]),
             );
           }
           final items = snap.data ?? const [];
           if (items.isEmpty) {
-            return const EmptyCard(
-                'This restaurant hasn’t added its menu yet. Call or WhatsApp them to ask what’s available.');
+            return EmptyCard(tr(
+                'This restaurant hasn’t added its menu yet. Call or WhatsApp them to ask what’s available.'));
           }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (r.menuIsSample)
               Padding(
                 padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
-                child: Text('Sample menu · estimated prices',
+                child: Text(tr('Sample menu · estimated prices'),
                     style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
               ),
             for (final item in items.take(_previewCount))
@@ -285,7 +286,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
               child: FilledButton.tonalIcon(
                 onPressed: () => MenuScreen.open(context, r.restaurantId),
                 icon: const Icon(Icons.menu_book_outlined),
-                label: Text('View full menu (${items.length} item${items.length == 1 ? '' : 's'})'),
+                label: Text(trn(items.length, 'View full menu (1 item)', 'View full menu ({n} items)')),
               ),
             ),
           ]);

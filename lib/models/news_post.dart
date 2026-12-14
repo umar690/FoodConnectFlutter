@@ -1,5 +1,7 @@
 // News & deals ("News" in Firestore), same fields as the Android app's NewsPost.
 
+import '../l10n/app_language.dart';
+
 /// An announcement or deal shown in News. A post is for one city, or for every city when
 /// [cityId] is null. A deal a restaurant owner sent waits hidden until the administrator
 /// publishes it.
@@ -124,18 +126,18 @@ class NewsFeed {
 
   /// "Just now", "5 min ago", "3 hours ago", "Yesterday", "4 days ago", or the date.
   static String when(DateTime? at, [DateTime? now]) {
-    if (at == null) return 'Just now';
+    if (at == null) return tr('Just now');
     final d = (now ?? DateTime.now()).difference(at);
-    if (d.inMinutes < 1) return 'Just now';
-    if (d.inHours < 1) return '${d.inMinutes} min ago';
-    if (d.inDays < 1) return d.inHours == 1 ? '1 hour ago' : '${d.inHours} hours ago';
-    if (d.inDays == 1) return 'Yesterday';
-    if (d.inDays < 7) return '${d.inDays} days ago';
+    if (d.inMinutes < 1) return tr('Just now');
+    if (d.inHours < 1) return trf('{n} min ago', {'n': d.inMinutes});
+    if (d.inDays < 1) return trn(d.inHours, '1 hour ago', '{n} hours ago');
+    if (d.inDays == 1) return tr('Yesterday');
+    if (d.inDays < 7) return trf('{n} days ago', {'n': d.inDays});
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${at.day} ${months[at.month - 1]} ${at.year}';
+    return '${at.day} ${tr(months[at.month - 1])} ${at.year}';
   }
 
   /// "`when` · `city or All cities`".
   static String meta(NewsPost p, [DateTime? now]) =>
-      '${when(p.createdAt, now)} · ${(p.cityName ?? '').isEmpty ? 'All cities' : p.cityName}';
+      '${when(p.createdAt, now)} · ${(p.cityName ?? '').isEmpty ? tr('All cities') : p.cityName}';
 }

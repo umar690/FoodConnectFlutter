@@ -1,3 +1,4 @@
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 
 /// Average stars and how many ratings.
@@ -17,7 +18,8 @@ class RiderRatings {
   static const minStars = 1;
   static const maxStars = 5;
 
-  static const words = ['1 star: Poor', '2 stars: Not good', '3 stars: OK', '4 stars: Good', '5 stars: Excellent'];
+  static List<String> get words =>
+      [tr('1 star: Poor'), tr('2 stars: Not good'), tr('3 stars: OK'), tr('4 stars: Good'), tr('5 stars: Excellent')];
 
   /// One rating per rider per user.
   static String docId(String riderId, String uid) => '${riderId}_$uid';
@@ -41,9 +43,9 @@ class RiderRatings {
 
   /// "★ 4.6 (12 ratings)".
   static String line(RatingSummary s) =>
-      '★ ${formatAverage(s.average)} (${s.count} ${s.count == 1 ? 'rating' : 'ratings'})';
+      trn(s.count, '★ {avg} ({n} rating)', '★ {avg} ({n} ratings)', {'avg': formatAverage(s.average)});
 
-  static const noRatings = '☆ No ratings yet · tap to rate';
+  static String get noRatings => tr('☆ No ratings yet · tap to rate');
 }
 
 /// "Rate the rider you contacted": asked once, back on the Riders tab a minute or more after a
@@ -59,7 +61,7 @@ class RiderRatingReminder {
     return age >= remindAfter && age < const Duration(days: 7);
   }
 
-  static String message(String? riderName) => 'Did ${riderName ?? ''} deliver for you? Rate them';
+  static String message(String? riderName) => trf('Did {name} deliver for you? Rate them', {'name': riderName ?? ''});
 }
 
 /// A rider editing their own profile. They can change their details, but never verify

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' hide Category;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/map_places_parser.dart';
 import 'backend.dart';
@@ -49,7 +50,7 @@ class MapPlacesDownloader {
         final body = utf8.decode(res.bodyBytes);
         // A busy server can answer 200 with an HTML/XML error page instead of JSON.
         if (res.statusCode == 200 && body.trimLeft().startsWith('{') && body.contains('"elements"')) return body;
-        last = HttpException(res.statusCode >= 400 ? 'Map service error ${res.statusCode}' : busyMessage);
+        last = HttpException(res.statusCode >= 400 ? trf('Map service error {code}', {'code': res.statusCode}) : tr(busyMessage));
       } catch (e) {
         last = e;
       }
@@ -83,13 +84,13 @@ class MapPlacesDownloader {
           'q': term,
         });
         final res = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 30));
-        if (res.statusCode != 200) throw HttpException(busyMessage);
+        if (res.statusCode != 200) throw HttpException(tr(busyMessage));
         bodies.add(utf8.decode(res.bodyBytes));
       } catch (e) {
         last = e;
       }
     }
-    if (bodies.isEmpty) throw last ?? HttpException('Map service unavailable');
+    if (bodies.isEmpty) throw last ?? HttpException(tr('Map service unavailable'));
     return MapPlacesParser.nominatimToOverpass(bodies);
   }
 
@@ -98,7 +99,7 @@ class MapPlacesDownloader {
     final uri = Uri.https('nominatim.openstreetmap.org', '/search',
         {'format': 'json', 'limit': '1', 'countrycodes': 'pk', 'q': '$cityName, Pakistan'});
     final res = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 30));
-    if (res.statusCode != 200) throw HttpException(busyMessage);
+    if (res.statusCode != 200) throw HttpException(tr(busyMessage));
     final list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
     if (list.isEmpty) return null;
     final first = list.first as Map;
@@ -108,14 +109,15 @@ class MapPlacesDownloader {
 
 class NothingFoundException implements Exception {
   @override
-  String toString() => 'No restaurants are mapped near this city yet.';
+  String toString() => tr('No restaurants are mapped near this city yet.');
 }
 
 class CityNotFoundException implements Exception {
   final String name;
   CityNotFoundException(this.name);
   @override
-  String toString() => 'Couldn\'t find "$name" on the map. Add its centre location and try again.';
+  String toString() =>
+      trf('Couldn\'t find "{name}" on the map. Add its centre location and try again.', {'name': name});
 }
 
 class MapImportResult {

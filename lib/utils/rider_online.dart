@@ -1,3 +1,4 @@
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 
 /// "Online today": a rider taps Go online, and stays online until midnight Pakistan time, so a
@@ -37,10 +38,16 @@ class RiderOnline {
 /// What the customer needs delivered: the choice shown before WhatsApp, and the phrase that goes
 /// into the message.
 class RiderDeliveryKind {
-  const RiderDeliveryKind(this.label, this.phrase);
+  const RiderDeliveryKind(this._label, this._phrase);
 
-  final String label;
-  final String phrase;
+  final String _label;
+  final String _phrase;
+
+  /// The choice, in the app's language.
+  String get label => tr(_label);
+
+  /// The phrase for the message, in the app's language.
+  String get phrase => tr(_phrase);
 
   static const food = RiderDeliveryKind('🍔 Food from a restaurant', 'food from a restaurant');
 
@@ -52,9 +59,9 @@ class RiderDeliveryKind {
   ];
 
   /// The WhatsApp message to a rider: what is to be delivered and where.
-  static String message(String what, String area) =>
-      'Assalam-o-Alaikum, I found your contact on City Food Cart. I need delivery of $what in $area. '
-      'Please let me know your availability and charges.';
+  static String message(String what, String area) => trf(
+      'Assalam-o-Alaikum, I found your contact on City Food Cart. I need delivery of {what} in {area}. '
+      'Please let me know your availability and charges.', {'what': what, 'area': area});
 }
 
 /// Riders registered within [newDays] days get a "New" badge.

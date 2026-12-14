@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/backend.dart';
 import '../utils/formatters.dart';
@@ -50,10 +51,10 @@ class DeliveryPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (r.deliveryAvailable == null) return Pill('Ask about delivery');
+    if (r.deliveryAvailable == null) return Pill(tr('Ask about delivery'));
     return r.isDeliveryConfirmed
-        ? Pill('Delivery available', background: AppColors.primaryContainer, color: AppColors.primaryDark)
-        : Pill('No delivery');
+        ? Pill(tr('Delivery available'), background: AppColors.primaryContainer, color: AppColors.primaryDark)
+        : Pill(tr('No delivery'));
   }
 }
 
@@ -120,9 +121,9 @@ class RestaurantCard extends StatelessWidget {
                     if (notBlank(r.address)) r.address!.trim(),
                     Formatters.locationLine(r),
                   ].where((s) => s.isNotEmpty).join('\n')),
-                  _line(t, Icons.schedule, hours ?? 'Timings not provided'),
+                  _line(t, Icons.schedule, hours ?? tr('Timings not provided')),
                   _line(t, Icons.call_outlined,
-                      notBlank(r.phoneNumber) ? r.phoneNumber!.trim() : 'Phone number not available'),
+                      notBlank(r.phoneNumber) ? r.phoneNumber!.trim() : tr('Phone number not available')),
                   const SizedBox(height: 8),
                   Wrap(spacing: 6, runSpacing: 6, children: [
                     OpenStatusPill(r),
@@ -137,7 +138,7 @@ class RestaurantCard extends StatelessWidget {
                       child: OutlinedButton.icon(
                         onPressed: onMenu,
                         icon: const Icon(Icons.menu_book_outlined, size: 18),
-                        label: const Text('View Menu'),
+                        label: Text(tr('View Menu')),
                       ),
                     ),
                   ],
@@ -178,7 +179,7 @@ class RestaurantCompactCard extends StatelessWidget {
     return SizedBox(
       width: width,
       child: Card(
-        margin: const EdgeInsets.fromLTRB(4, 4, 8, 8),
+        margin: const EdgeInsetsDirectional.fromSTEB(4, 4, 8, 8),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -221,12 +222,12 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 24, 12, 8),
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 24, 12, 8),
         child: Row(children: [
           Expanded(
               child: Text(title,
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary))),
-          if (onSeeAll != null) TextButton(onPressed: onSeeAll, child: const Text('See all')),
+          if (onSeeAll != null) TextButton(onPressed: onSeeAll, child: Text(tr('See all'))),
         ]),
       );
 }
@@ -260,11 +261,11 @@ class StateMessage extends StatelessWidget {
     final notConnected = error is NotConfiguredException;
     return StateMessage(
       icon: Icons.cloud_off,
-      title: notConnected ? 'Restaurant data isn’t connected yet' : 'Couldn’t load restaurants',
+      title: notConnected ? tr('Restaurant data isn’t connected yet') : tr('Couldn’t load restaurants'),
       body: notConnected
-          ? 'This build isn’t connected to Firebase, so this can’t be loaded.'
-          : 'Please check your internet connection and try again.',
-      action: 'Try again',
+          ? tr('This build isn’t connected to Firebase, so this can’t be loaded.')
+          : tr('Please check your internet connection and try again.'),
+      action: tr('Try again'),
       onAction: onRetry,
     );
   }
@@ -337,14 +338,14 @@ class MenuItemTile extends StatelessWidget {
               const SizedBox(width: 8),
               if (showAvailability)
                 item.isAvailable
-                    ? Pill('Available', background: AppColors.secondaryContainer, color: AppColors.secondary)
-                    : Pill('Not available'),
+                    ? Pill(tr('Available'), background: AppColors.secondaryContainer, color: AppColors.secondary)
+                    : Pill(tr('Not available')),
             ]),
           ]),
         ),
         if (onAsk != null)
           IconButton(
-            tooltip: 'Ask about ${item.itemName} on WhatsApp',
+            tooltip: trf('Ask about {item} on WhatsApp', {'item': item.itemName}),
             onPressed: onAsk,
             icon: Icon(Icons.chat_outlined, color: AppColors.secondary),
           ),
@@ -364,7 +365,7 @@ void showImage(BuildContext context, String url, String? title) {
         SafeArea(
           child: Row(children: [
             IconButton(
-                tooltip: 'Close',
+                tooltip: tr('Close'),
                 onPressed: () => Navigator.pop(ctx),
                 icon: const Icon(Icons.close, color: Colors.white)),
             Expanded(
@@ -383,7 +384,8 @@ void toast(BuildContext context, String text) {
     ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 2)));
 }
 
-String restaurantCount(int n) => n == 0 ? 'No restaurants yet' : n == 1 ? '1 restaurant' : '$n restaurants';
+String restaurantCount(int n) =>
+    n == 0 ? tr('No restaurants yet') : trn(n, '1 restaurant', '{n} restaurants');
 
 /// Single-choice picker dialog; returns the chosen index or null.
 Future<int?> pickOne(BuildContext context, String title, List<String> options, int selected) =>

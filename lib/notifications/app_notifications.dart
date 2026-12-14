@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 // Comes with flutter_local_notifications (zonedSchedule takes its TZDateTime).
 import 'package:timezone/timezone.dart' as tz;
 
+import '../l10n/app_language.dart';
 import '../repositories/last_order.dart';
 import '../ui/news_screen.dart';
 import '../ui/rider_profile_screen.dart';
@@ -142,7 +143,7 @@ class AppNotifications extends ChangeNotifier {
             requestSoundPermission: false,
             notificationCategories: [
               DarwinNotificationCategory(typeOrder, actions: [
-                DarwinNotificationAction.plain(_askAction, 'Ask for update',
+                DarwinNotificationAction.plain(_askAction, tr('Ask for update'),
                     options: {DarwinNotificationActionOption.foreground}),
               ]),
             ],
@@ -152,9 +153,9 @@ class AppNotifications extends ChangeNotifier {
       );
       final android = plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
       for (final (id, name) in [
-        (typeNews, 'News and deals'),
-        (typeRider, 'Rider profile'),
-        (typeOrder, 'Order reminders'),
+        (typeNews, tr('News and deals')),
+        (typeRider, tr('Rider profile')),
+        (typeOrder, tr('Order reminders')),
       ]) {
         await android?.createNotificationChannel(AndroidNotificationChannel(id, name));
       }
@@ -260,14 +261,14 @@ class AppNotifications extends ChangeNotifier {
   }
 
   static NotificationDetails _details(String type, {bool askAction = false}) {
-    const names = {typeNews: 'News and deals', typeRider: 'Rider profile', typeOrder: 'Order reminders'};
+    final names = {typeNews: tr('News and deals'), typeRider: tr('Rider profile'), typeOrder: tr('Order reminders')};
     return NotificationDetails(
       android: AndroidNotificationDetails(
         type,
         names[type] ?? type,
         styleInformation: const BigTextStyleInformation(''),
         actions: askAction
-            ? const [AndroidNotificationAction(_askAction, 'Ask for update', showsUserInterface: true)]
+            ? [AndroidNotificationAction(_askAction, tr('Ask for update'), showsUserInterface: true)]
             : null,
       ),
       iOS: DarwinNotificationDetails(categoryIdentifier: askAction ? typeOrder : null),
@@ -336,10 +337,12 @@ class AppNotifications extends ChangeNotifier {
     }
   }
 
-  static String orderTitle(String restaurantName) => 'Did $restaurantName confirm your order?';
+  static String orderTitle(String restaurantName) =>
+      trf('Did {restaurant} confirm your order?', {'restaurant': restaurantName});
 
   static String orderBody(String time, double total) =>
-      'Sent at $time · ${Formatters.pkr(total)}. If they haven’t replied, ask for an update on WhatsApp.';
+      trf('Sent at {time} · {total}. If they haven’t replied, ask for an update on WhatsApp.',
+          {'time': time, 'total': Formatters.pkr(total)});
 
   /// The phone showed the reminder by itself; put it in the in-app list once it is due
   /// (called on start, on return to the app, and by a timer while the app is open).

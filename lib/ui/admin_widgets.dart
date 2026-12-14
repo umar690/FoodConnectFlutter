@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -41,7 +42,7 @@ class AdminRowCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 8, 12),
           child: Row(children: [
             Container(
               width: 44,
@@ -69,12 +70,12 @@ class AdminRowCard extends StatelessWidget {
             if (switchOn != null)
               Column(mainAxisSize: MainAxisSize.min, children: [
                 Switch(value: switchOn!, onChanged: onToggle),
-                Text(switchOn! ? 'On' : 'Off',
+                Text(switchOn! ? tr('On') : tr('Off'),
                     style: TextStyle(
                         fontSize: 12, color: switchOn! ? AppColors.secondary : AppColors.textSecondary)),
               ]),
             if (onDelete != null)
-              IconButton(tooltip: 'Delete $title', icon: const Icon(Icons.delete_outline), onPressed: onDelete),
+              IconButton(tooltip: trf('Delete {name}', {'name': title}), icon: const Icon(Icons.delete_outline), onPressed: onDelete),
           ]),
         ),
       ),
@@ -127,11 +128,11 @@ Future<bool> confirmDelete(BuildContext context, String title, String body) asyn
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
           FilledButton(
             style: plainButtonStyle(Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(tr('Delete')),
           ),
         ],
       ),
@@ -140,12 +141,12 @@ Future<bool> confirmDelete(BuildContext context, String title, String body) asyn
 
 /// Runs one administrator write: a toast either way, then [then] (usually a reload).
 Future<void> runAdminChange(BuildContext context, Future<void> Function() change,
-    {String done = 'Done', VoidCallback? then}) async {
+    {String? done, VoidCallback? then}) async {
   try {
     await change();
-    if (context.mounted) toast(context, done);
+    if (context.mounted) toast(context, done ?? tr('Done'));
   } catch (e) {
-    if (context.mounted) toast(context, 'Couldn’t do that: $e');
+    if (context.mounted) toast(context, trf('Couldn’t do that: {error}', {'error': e}));
   }
   then?.call();
 }

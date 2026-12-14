@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/news_post.dart';
 import '../notifications/update_checks.dart';
 import '../repositories/backend.dart';
@@ -54,15 +55,15 @@ class _NewsScreenState extends State<NewsScreen> {
     Widget body;
     if (_error != null && posts == null) {
       body = _error is NotConfiguredException
-          ? const StateMessage(
+          ? StateMessage(
               icon: Icons.newspaper,
-              title: 'No news yet',
-              body: 'This build isn’t connected to Firebase, so news can’t be loaded.')
+              title: tr('No news yet'),
+              body: tr('This build isn’t connected to Firebase, so news can’t be loaded.'))
           : StateMessage(
               icon: Icons.cloud_off,
-              title: 'Couldn’t load news',
-              body: 'Please check your internet connection and try again.',
-              action: 'Try again',
+              title: tr('Couldn’t load news'),
+              body: tr('Please check your internet connection and try again.'),
+              action: tr('Try again'),
               onAction: () {
                 setState(() => _error = null);
                 _load();
@@ -75,16 +76,16 @@ class _NewsScreenState extends State<NewsScreen> {
         child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-            child: Text('Updates for ${city?.cityName ?? 'All Pakistan'}',
+            child: Text(trf('Updates for {city}', {'city': city?.cityName ?? tr('All Pakistan')}),
                 style: TextStyle(color: AppColors.textSecondary)),
           ),
           if (posts.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 48),
+            Padding(
+              padding: const EdgeInsets.only(top: 48),
               child: StateMessage(
                   icon: Icons.newspaper,
-                  title: 'No news yet',
-                  body: 'Announcements and deals for your city will appear here.'),
+                  title: tr('No news yet'),
+                  body: tr('Announcements and deals for your city will appear here.')),
             ),
           for (final p in posts)
             NewsCard(
@@ -97,7 +98,7 @@ class _NewsScreenState extends State<NewsScreen> {
         ]),
       );
     }
-    return Scaffold(appBar: GradientAppBar(title: const Text('News & deals')), body: body);
+    return Scaffold(appBar: GradientAppBar(title: Text(tr('News & deals'))), body: body);
   }
 }
 
@@ -149,7 +150,7 @@ class NewsCard extends StatelessWidget {
                     if (cut && !expanded)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: Text('Read more',
+                        child: Text(tr('Read more'),
                             style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
                       ),
                   ]);
@@ -161,7 +162,7 @@ class NewsCard extends StatelessWidget {
                   child: OutlinedButton.icon(
                     onPressed: () => RestaurantDetailsScreen.open(context, p.restaurantId!),
                     icon: const Icon(Icons.storefront_outlined, size: 18),
-                    label: Text('View ${p.restaurantName ?? ''}'),
+                    label: Text(trf('View {restaurant}', {'restaurant': p.restaurantName ?? ''})),
                   ),
                 ),
             ]),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/places_repository.dart';
@@ -34,7 +35,7 @@ class RiderRegistrationScreen extends StatefulWidget {
   static Future<void> open(BuildContext context) {
     final mine = MyRegistrations.instance.riderId;
     if (mine != null) {
-      toast(context, 'You already have a rider profile. Each rider registers once — edit it here.');
+      toast(context, tr('You already have a rider profile. Each rider registers once — edit it here.'));
       return RiderProfileScreen.open(context, mine);
     }
     return Navigator.push(context, MaterialPageRoute(builder: (_) => const RiderRegistrationScreen()));
@@ -91,7 +92,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       final r = _self ? await RegistrationRepository.instance.myRider(id) : await AdminRepository.instance.rider(id);
       if (!mounted) return;
       if (r == null) {
-        toast(context, 'This entry no longer exists.');
+        toast(context, tr('This entry no longer exists.'));
         Navigator.pop(context);
         return;
       }
@@ -119,7 +120,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      toast(context, 'Couldn’t load: $e');
+      toast(context, trf('Couldn’t load: {error}', {'error': e}));
       Navigator.pop(context);
     }
   }
@@ -132,12 +133,12 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Verify again?'),
-          content: const Text('You changed your name, phone or WhatsApp number. Customers won’t see your profile '
-              'until City Food Cart verifies the new details. Save anyway?'),
+          title: Text(tr('Verify again?')),
+          content: Text(tr('You changed your name, phone or WhatsApp number. Customers won’t see your profile '
+              'until City Food Cart verifies the new details. Save anyway?')),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save and verify again')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Save and verify again'))),
           ],
         ),
       );
@@ -150,8 +151,8 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       toast(
           context,
           reverify
-              ? 'Saved. Your profile is hidden until City Food Cart verifies your new details.'
-              : 'Your details are updated');
+              ? tr('Saved. Your profile is hidden until City Food Cart verifies your new details.')
+              : tr('Your details are updated'));
       Navigator.pop(context, true);
     } catch (err) {
       if (!mounted) return;
@@ -176,7 +177,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
     try {
       await AdminRepository.instance.saveRider(rider);
       if (!mounted) return;
-      toast(context, 'Saved');
+      toast(context, tr('Saved'));
       Navigator.pop(context, true);
     } catch (err) {
       if (!mounted) return;
@@ -211,7 +212,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
     );
     setState(() => _errors = errors);
     if (errors.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(fixFieldsMessage)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(fixFieldsMessage))));
       return;
     }
 
@@ -235,15 +236,15 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       if (!mounted) return;
       setState(() => _busy = false);
       await showSubmitted(context,
-          title: 'Registration submitted',
-          body: 'Thank you! Your profile will appear in the rider directory after City Food Cart '
-              'verifies it. You can hide or delete it any time from More → My Rider Profile.');
+          title: tr('Registration submitted'),
+          body: tr('Thank you! Your profile will appear in the rider directory after City Food Cart '
+              'verifies it. You can hide or delete it any time from More → My Rider Profile.'));
     } on AlreadyRegisteredException catch (e) {
       // One rider profile per person: this login already has one, so open it instead.
       await MyRegistrations.instance.setRiderId(e.riderId);
       if (!mounted) return;
       setState(() => _busy = false);
-      toast(context, 'You already have a rider profile. Each rider registers once — edit it here.');
+      toast(context, tr('You already have a rider profile. Each rider registers once — edit it here.'));
       Navigator.pushReplacement(
           context, MaterialPageRoute(builder: (_) => RiderProfileScreen(riderId: e.riderId)));
     } on PhotoUploadException {
@@ -259,7 +260,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _self ? 'Edit my details' : (_admin ? 'Edit rider' : 'Rider Registration');
+    final title = _self ? tr('Edit my details') : (_admin ? tr('Edit rider') : tr('Rider Registration'));
     if (_loading) {
       return Scaffold(appBar: GradientAppBar(title: Text(title)), body: const Center(child: CircularProgressIndicator()));
     }
@@ -278,17 +279,17 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
             decoration:
                 BoxDecoration(color: AppColors.secondaryContainer, borderRadius: BorderRadius.circular(14)),
             child: Text(_self
-                ? 'Update your areas, hours, vehicle and charges any time. Changing your name, phone or WhatsApp '
-                    'number needs City Food Cart to verify you again.'
+                ? tr('Update your areas, hours, vehicle and charges any time. Changing your name, phone or WhatsApp '
+                    'number needs City Food Cart to verify you again.')
                 : _admin
-                ? 'Edit the rider’s information. Their photo and their consent to show contact details stay as '
-                    'the rider set them.'
-                : 'Your profile is checked by City Food Cart before it is shown. Customers '
-                    'contact you directly; the app never assigns orders to you.'),
+                ? tr('Edit the rider’s information. Their photo and their consent to show contact details stay as '
+                    'the rider set them.')
+                : tr('Your profile is checked by City Food Cart before it is shown. Customers '
+                    'contact you directly; the app never assigns orders to you.')),
           ),
 
           if (!_admin) ...[
-          const FormSection('Profile photo (optional)'),
+          FormSection(tr('Profile photo (optional)')),
           Row(children: [
             CircleAvatar(
               radius: 40,
@@ -303,52 +304,52 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
                 if (p != null) setState(() => _photo = p);
               },
               icon: const Icon(Icons.add_a_photo_outlined),
-              label: Text(_photo == null ? 'Add photo' : 'Change photo'),
+              label: Text(_photo == null ? tr('Add photo') : tr('Change photo')),
             ),
           ]),
           ],
 
-          const FormSection('Your details'),
+          FormSection(tr('Your details')),
           FormTextField(
               controller: _name,
-              label: 'Full name',
+              label: tr('Full name'),
               keyboard: TextInputType.name,
               capitalization: TextCapitalization.words,
-              error: _err(RiderField.name, 'Enter your full name')),
+              error: _err(RiderField.name, tr('Enter your full name'))),
           FormTextField(
               controller: _phone,
-              label: 'Contact number',
+              label: tr('Contact number'),
               keyboard: TextInputType.phone,
-              error: _err(RiderField.phone, phoneError)),
+              error: _err(RiderField.phone, tr(phoneError))),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('WhatsApp is on the same number'),
+            title: Text(tr('WhatsApp is on the same number')),
             value: _whatsappSame,
             onChanged: (v) => setState(() => _whatsappSame = v ?? true),
           ),
           if (!_whatsappSame)
             FormTextField(
                 controller: _whatsapp,
-                label: 'WhatsApp number',
+                label: tr('WhatsApp number'),
                 keyboard: TextInputType.phone,
-                error: _err(RiderField.whatsapp, phoneError)),
+                error: _err(RiderField.whatsapp, tr(phoneError))),
 
-          const FormSection('Where and when you deliver'),
+          FormSection(tr('Where and when you deliver')),
           FormDropdown(
-              label: 'City',
+              label: tr('City'),
               items: [for (final c in _cities) c.cityName],
               value: _city?.cityName,
               onChanged: (v) => setState(() => _city = _cities.where((c) => c.cityName == v).firstOrNull),
-              error: _err(RiderField.city, 'Choose your city')),
+              error: _err(RiderField.city, tr('Choose your city'))),
           FormTextField(
               controller: _areas,
-              label: 'Delivery areas',
-              helper: 'Separate areas with commas, e.g. Model Town, Main Bazaar',
+              label: tr('Delivery areas'),
+              helper: tr('Separate areas with commas, e.g. Model Town, Main Bazaar'),
               maxLines: 3,
               capitalization: TextCapitalization.words,
-              error: _err(RiderField.areas, 'Enter 1 to 15 areas, separated by commas')),
-          const Text('Vehicle type', style: TextStyle(fontWeight: FontWeight.w600)),
+              error: _err(RiderField.areas, tr('Enter 1 to 15 areas, separated by commas'))),
+          Text(tr('Vehicle type'), style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Wrap(spacing: 8, children: [
             for (final v in const [
@@ -356,29 +357,29 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
               DeliveryRider.vehicleBicycle,
               DeliveryRider.vehicleOther,
             ])
-              ChoiceChip(label: Text(v), selected: _vehicle == v, onSelected: (_) => setState(() => _vehicle = v)),
+              ChoiceChip(label: Text(tr(v)), selected: _vehicle == v, onSelected: (_) => setState(() => _vehicle = v)),
           ]),
           if (_errors.contains(RiderField.vehicle))
             Padding(
-              padding: const EdgeInsets.only(top: 4, left: 12),
-              child: Text('Choose your vehicle type',
+              padding: const EdgeInsetsDirectional.only(top: 4, start: 12),
+              child: Text(tr('Choose your vehicle type'),
                   style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
             ),
           const SizedBox(height: 16),
           FormTextField(
               controller: _hours,
-              label: 'Working hours',
-              helper: 'e.g. 11:00 AM – 11:00 PM, every day',
-              error: _err(RiderField.hours, 'Enter your working hours')),
+              label: tr('Working hours'),
+              helper: tr('e.g. 11:00 AM – 11:00 PM, every day'),
+              error: _err(RiderField.hours, tr('Enter your working hours'))),
           FormTextField(
               controller: _charges,
-              label: 'Delivery charges (Rs., optional)',
+              label: tr('Delivery charges (Rs., optional)'),
               keyboard: TextInputType.number,
               inputFormatters: digitsOnly,
-              error: _err(RiderField.charges, 'Enter an amount from 0 to 5000, or leave empty')),
+              error: _err(RiderField.charges, tr('Enter an amount from 0 to 5000, or leave empty'))),
 
           if (!_admin) ...[
-          const FormSection('Consent'),
+          FormSection(tr('Consent')),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
@@ -387,12 +388,12 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
               _consent = v ?? false;
               if (_consent) _errors.remove(RiderField.consent);
             }),
-            title: const Text(
-                'I agree that my name, photo, phone and WhatsApp numbers, areas, hours and charges are shown '
-                'publicly in City Food Cart after verification. I can hide or delete my profile at any time.',
-                style: TextStyle(fontSize: 14)),
+            title: Text(
+                tr('I agree that my name, photo, phone and WhatsApp numbers, areas, hours and charges are shown '
+                    'publicly in City Food Cart after verification. I can hide or delete my profile at any time.'),
+                style: const TextStyle(fontSize: 14)),
           ),
-          if (_errors.contains(RiderField.consent)) const FieldError('Please agree to show your details publicly'),
+          if (_errors.contains(RiderField.consent)) FieldError(tr('Please agree to show your details publicly')),
           ],
 
           const SizedBox(height: 24),
@@ -403,9 +404,9 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
                 ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
                     const SizedBox(width: 12),
-                    Text(_admin ? 'Saving…' : 'Submitting…'),
+                    Text(_admin ? tr('Saving…') : tr('Submitting…')),
                   ])
-                : Text(_self ? 'Save changes' : (_admin ? 'Save rider' : 'Submit for verification')),
+                : Text(_self ? tr('Save changes') : (_admin ? tr('Save rider') : tr('Submit for verification'))),
           ),
         ]),
       ),

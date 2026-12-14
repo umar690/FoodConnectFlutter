@@ -9,6 +9,9 @@ final Map<String, String> urduTexts = {
   ...urPart2,
   ...urPart3,
   ...urPart4,
+  // Templates without words (same in both languages).
+  '{place} · {text}': '{place} · {text}',
+  '📰 {title}': '📰 {title}',
   // Settings → Language
   'Language': 'زبان',
   'Phone’s language': 'فون کی زبان',

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/validators.dart';
 import 'form_widgets.dart' show PickedPhoto, pickPhoto;
@@ -116,7 +117,7 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
         TextButton.icon(
           onPressed: _pickPhoto,
           icon: const Icon(Icons.add_photo_alternate_outlined),
-          label: Text(has ? 'Change photo' : 'Add photo'),
+          label: Text(has ? tr('Change photo') : tr('Add photo')),
         ),
         if (has)
           TextButton(
@@ -124,7 +125,7 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
               _photo = null;
               _imageUrl = null;
             }),
-            child: const Text('Remove'),
+            child: Text(tr('Remove')),
           ),
       ]),
     );
@@ -140,7 +141,7 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
         .take(6)
         .toList();
     return AlertDialog(
-      title: Text(widget.existing == null ? 'Add dish' : 'Edit dish'),
+      title: Text(widget.existing == null ? tr('Add dish') : tr('Edit dish')),
       // The dialog moves above the keyboard; the fields scroll inside it.
       content: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -149,20 +150,20 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
             controller: _name,
             autofocus: widget.existing == null,
             textCapitalization: TextCapitalization.words,
-            decoration: _decoration('Dish name', error: _errors.contains(ItemField.name) ? 'Enter the dish name' : null),
+            decoration: _decoration(tr('Dish name'), error: _errors.contains(ItemField.name) ? tr('Enter the dish name') : null),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _section,
             textCapitalization: TextCapitalization.words,
             onChanged: (_) => setState(() {}),
-            decoration: _decoration('Menu section',
-                helper: 'e.g. Burgers, Pizza, BBQ, Drinks',
-                error: _errors.contains(ItemField.section) ? 'Enter a menu section' : null),
+            decoration: _decoration(tr('Menu section'),
+                helper: tr('e.g. Burgers, Pizza, BBQ, Drinks'),
+                error: _errors.contains(ItemField.section) ? tr('Enter a menu section') : null),
           ),
           if (suggestions.isNotEmpty)
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Wrap(spacing: 6, children: [
                 for (final s in suggestions)
                   ActionChip(
@@ -176,8 +177,8 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
             controller: _price,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-            decoration: _decoration('Price (Rs.)',
-                error: _errors.contains(ItemField.price) ? 'Enter a price in rupees' : null),
+            decoration: _decoration(tr('Price (Rs.)'),
+                error: _errors.contains(ItemField.price) ? tr('Enter a price in rupees') : null),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -185,20 +186,20 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
             textCapitalization: TextCapitalization.sentences,
             minLines: 1,
             maxLines: 3,
-            decoration: _decoration('Description (optional)'),
+            decoration: _decoration(tr('Description (optional)')),
           ),
           if (widget.allowPhoto) _photoRow(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Available'),
+            title: Text(tr('Available')),
             value: _available,
             onChanged: (v) => setState(() => _available = v),
           ),
         ]),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _save, child: const Text('Save')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
+        FilledButton(onPressed: _save, child: Text(tr('Save'))),
       ],
     );
   }

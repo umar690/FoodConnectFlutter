@@ -1,3 +1,5 @@
+import '../l10n/app_language.dart';
+
 /// Opening hours stored as 24-hour "HH:mm" strings. A closing time earlier than the opening
 /// time means the restaurant closes after midnight.
 class OpeningHours {
@@ -62,13 +64,13 @@ class OpeningHours {
     if (open) {
       final left = minutesUntilClose(opening, closing, now);
       final soon = left >= 0 && left <= soonMinutes;
-      return (text: soon ? 'Closes in ${left < 1 ? 1 : left} min' : 'Open now', open: true, soon: soon);
+      return (text: soon ? trf('Closes in {min} min', {'min': left < 1 ? 1 : left}) : tr('Open now'), open: true, soon: soon);
     }
     final wait = minutesUntilOpen(opening, closing, now);
     return (
       text: wait >= 0 && wait <= soonMinutes
-          ? 'Opens in ${wait < 1 ? 1 : wait} min'
-          : 'Closed · opens ${to12Hour(opening)}',
+          ? trf('Opens in {min} min', {'min': wait < 1 ? 1 : wait})
+          : trf('Closed · opens {time}', {'time': to12Hour(opening)}),
       open: false,
       soon: false,
     );
@@ -90,7 +92,7 @@ class OpeningHours {
     final open = parseMinutes(opening);
     final close = parseMinutes(closing);
     if (open < 0 || close < 0) return null;
-    if (open == close) return 'Open 24 hours';
+    if (open == close) return tr('Open 24 hours');
     return '${to12Hour(opening)} – ${to12Hour(closing)}';
   }
 }

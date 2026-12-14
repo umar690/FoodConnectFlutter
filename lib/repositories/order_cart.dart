@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/formatters.dart';
 
@@ -83,7 +84,8 @@ class OrderCart {
   /// ```
   /// [pricesEstimated] is true for sample menus: the total is marked as an estimate.
   String message({bool pricesEstimated = false, String? note, String? customerName}) {
-    final sb = StringBuffer('Assalam-o-Alaikum, I found your restaurant on City Food Cart. I would like to order:\n\n');
+    final sb = StringBuffer(tr('Assalam-o-Alaikum, I found your restaurant on City Food Cart. I would like to order:'))
+      ..write('\n\n');
     var i = 1;
     for (final l in lines) {
       sb.write('${i++}. ${l.item.itemName} x ${l.quantity}');
@@ -92,13 +94,19 @@ class OrderCart {
     }
     final t = total;
     if (t > 0) {
-      sb.write('\nTotal: ${Formatters.pkr(t)}');
-      if (pricesEstimated) sb.write(" (estimated from the app's sample menu)");
+      sb.write('\n${trf('Total: {total}', {'total': Formatters.pkr(t)})}');
+      if (pricesEstimated) sb.write(' ${tr('(estimated from the app\'s sample menu)')}');
       sb.write('\n');
     }
-    if (note != null && note.trim().isNotEmpty) sb.write('Delivery address / note: ${note.trim()}\n');
-    if (customerName != null && customerName.trim().isNotEmpty) sb.write('Name: ${customerName.trim()}\n');
-    sb.write('\nPlease confirm availability, final price and delivery time.');
+    if (note != null && note.trim().isNotEmpty) {
+      sb.write('${trf('Delivery address / note: {note}', {'note': note.trim()})}\n');
+    }
+    if (customerName != null && customerName.trim().isNotEmpty) {
+      sb.write('${trf('Name: {name}', {'name': customerName.trim()})}\n');
+    }
+    sb
+      ..write('\n')
+      ..write(tr('Please confirm availability, final price and delivery time.'));
     return sb.toString();
   }
 }

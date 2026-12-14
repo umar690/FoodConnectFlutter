@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../repositories/app_data.dart';
 import '../repositories/places_repository.dart';
 import '../repositories/recent_searches.dart';
@@ -67,12 +68,12 @@ class _SearchTabState extends State<SearchTab> {
             children: [
               if (recent.isNotEmpty) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 8, 0),
                   child: Row(children: [
                     Expanded(
-                        child: Text('Recent searches',
+                        child: Text(tr('Recent searches'),
                             style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary))),
-                    TextButton(onPressed: _recent.clear, child: const Text('Clear')),
+                    TextButton(onPressed: _recent.clear, child: Text(tr('Clear'))),
                   ]),
                 ),
                 Padding(
@@ -87,7 +88,7 @@ class _SearchTabState extends State<SearchTab> {
                   ]),
                 ),
               ],
-              const _Message('Type a restaurant, dish, area or category.'),
+              _Message(tr('Type a restaurant, dish, area or category.')),
             ],
           ));
         },
@@ -126,7 +127,7 @@ class _SearchTabState extends State<SearchTab> {
     final byId = DishStats.index(restaurants);
     for (final item in DishStats.searchItems(restaurants, data.menuItems, query, _maxFood)) {
       final r = byId[item.restaurantId];
-      final price = '${Formatters.pkr(item.price)}${r?.menuIsSample == true ? ' (est.)' : ''}';
+      final price = '${Formatters.pkr(item.price)}${r?.menuIsSample == true ? ' ${tr('(est.)')}' : ''}';
       results.add(_Result(_Kind.food, item.itemName ?? '', r == null ? price : '${r.restaurantName} · $price',
           (ctx) => MenuScreen.open(ctx, item.restaurantId!, itemId: item.itemId)));
     }
@@ -134,10 +135,10 @@ class _SearchTabState extends State<SearchTab> {
   }
 
   static (IconData, String) _look(_Kind k) => switch (k) {
-        _Kind.category => (Icons.category_outlined, 'Category'),
-        _Kind.restaurant => (Icons.restaurant, 'Restaurant'),
-        _Kind.area => (Icons.place_outlined, 'Area'),
-        _Kind.food => (Icons.lunch_dining_outlined, 'Food'),
+        _Kind.category => (Icons.category_outlined, tr('Category')),
+        _Kind.restaurant => (Icons.restaurant, tr('Restaurant')),
+        _Kind.area => (Icons.place_outlined, tr('Area')),
+        _Kind.food => (Icons.lunch_dining_outlined, tr('Food')),
       };
 
   @override
@@ -153,11 +154,11 @@ class _SearchTabState extends State<SearchTab> {
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _remember(),
             decoration: InputDecoration(
-              hintText: 'Search restaurants or food…',
+              hintText: tr('Search restaurants or food…'),
               prefixIcon: const Icon(Icons.search),
               suffixIcon: widget.query.text.isEmpty
                   ? null
-                  : IconButton(tooltip: 'Clear', icon: const Icon(Icons.clear), onPressed: widget.query.clear),
+                  : IconButton(tooltip: tr('Clear'), icon: const Icon(Icons.clear), onPressed: widget.query.clear),
               filled: true,
               fillColor: AppColors.surfaceVariant,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
@@ -175,8 +176,9 @@ class _SearchTabState extends State<SearchTab> {
             if (results.isEmpty) {
               return _pullable(ListView(physics: const AlwaysScrollableScrollPhysics(), children: [
                 _Message(AppData.instance.loaded
-                    ? 'No results for “$query”.'
-                    : 'No results for “$query”.\n\nRestaurant, food and area results will appear here once restaurants are loaded.'),
+                    ? trf('No results for “{query}”.', {'query': query})
+                    : trf('No results for “{query}”.\n\nRestaurant, food and area results will appear here once restaurants are loaded.',
+                        {'query': query})),
               ]));
             }
             return _pullable(ListView.separated(

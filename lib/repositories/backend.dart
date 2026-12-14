@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../firebase_options.dart';
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import 'starter_data_parser.dart';
 
@@ -59,7 +60,7 @@ class Backend {
 /// Raised when Firebase isn't available for an action that needs it.
 class NotConfiguredException implements Exception {
   @override
-  String toString() => 'Firebase is not configured';
+  String toString() => tr('Firebase is not configured');
 }
 
 /// Restaurants and menus bundled with the app (assets/starter_data.json): real Hasilpur

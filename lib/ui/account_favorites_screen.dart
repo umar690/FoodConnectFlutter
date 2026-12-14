@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/user_profile.dart';
 import '../repositories/account_repository.dart';
 import 'account_widgets.dart';
@@ -43,22 +44,22 @@ class _AccountFavoritesScreenState extends State<AccountFavoritesScreen> {
       await AccountRepository.instance.setFavorite(f.type, f.itemId, f.name, f.subtitle, false);
       _reload();
     } catch (e) {
-      if (mounted) showAccountSnack(context, 'Couldn’t save: $e');
+      if (mounted) showAccountSnack(context, trf('Couldn’t save: {error}', {'error': e}));
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: GradientAppBar(title: const Text('My favourites')),
+        appBar: GradientAppBar(title: Text(tr('My favourites'))),
         body: FutureBuilder<List<Favorite>>(
           future: _favorites,
           builder: (context, snap) {
             if (snap.hasError) {
               return StateMessage(
                 icon: Icons.cloud_off,
-                title: 'Couldn’t load your favourites',
-                body: 'Please check your internet connection and try again.',
-                action: 'Try again',
+                title: tr('Couldn’t load your favourites'),
+                body: tr('Please check your internet connection and try again.'),
+                action: tr('Try again'),
                 onAction: _reload,
               );
             }
@@ -67,10 +68,10 @@ class _AccountFavoritesScreenState extends State<AccountFavoritesScreen> {
             }
             final list = snap.data!;
             if (list.isEmpty) {
-              return const StateMessage(
+              return StateMessage(
                 icon: Icons.favorite_border,
-                title: 'No favourites yet',
-                body: 'Tap the heart on a restaurant page or a rider to save it here.',
+                title: tr('No favourites yet'),
+                body: tr('Tap the heart on a restaurant page or a rider to save it here.'),
               );
             }
             return ListView.builder(
@@ -78,7 +79,7 @@ class _AccountFavoritesScreenState extends State<AccountFavoritesScreen> {
               itemCount: list.length,
               itemBuilder: (context, i) {
                 final f = list[i];
-                final kind = f.isRider ? 'Rider' : 'Restaurant';
+                final kind = f.isRider ? tr('Rider') : tr('Restaurant');
                 return Card(
                   margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
                   child: ListTile(
@@ -90,7 +91,7 @@ class _AccountFavoritesScreenState extends State<AccountFavoritesScreen> {
                     title: Text(f.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text(f.subtitle.isEmpty ? kind : '$kind · ${f.subtitle}'),
                     trailing: IconButton(
-                      tooltip: 'Remove from favourites',
+                      tooltip: tr('Remove from favourites'),
                       icon: const Icon(Icons.favorite, color: Color(0xFFE53950)),
                       onPressed: () => _remove(f),
                     ),

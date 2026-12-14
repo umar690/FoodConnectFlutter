@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/app_data.dart';
 import '../repositories/map_places.dart';
@@ -79,8 +80,8 @@ class _MapScreenState extends State<MapScreen> {
     return Scaffold(
       appBar: GradientAppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(city == null ? 'Restaurants Map' : '${city!.cityName} Map'),
-          Text('${restaurantCount(shown.length)} · ${pinned.length} pinned',
+          Text(city == null ? tr('Restaurants Map') : trf('{city} Map', {'city': city!.cityName})),
+          Text(trf('{restaurants} · {pinned} pinned', {'restaurants': restaurantCount(shown.length), 'pinned': pinned.length}),
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.normal)),
         ]),
         actions: [
@@ -92,7 +93,7 @@ class _MapScreenState extends State<MapScreen> {
                   lat: target?.latitude, lon: target?.longitude);
             },
             icon: const Icon(Icons.open_in_new, size: 18),
-            label: const Text('Google Maps'),
+            label: Text(tr('Google Maps')),
           ),
         ],
       ),
@@ -144,7 +145,7 @@ class _MapScreenState extends State<MapScreen> {
                 ]),
               // OpenStreetMap's licence requires this credit to stay visible.
               SimpleAttributionLayer.singleLink(
-                text: '© OpenStreetMap contributors',
+                text: tr('© OpenStreetMap contributors'),
                 alignment: Alignment.bottomLeft,
                 backgroundColor: const Color(0xCCFFFFFF),
                 onTap: () => launchUrl(Uri.parse('https://www.openstreetmap.org/copyright')),
@@ -161,7 +162,7 @@ class _MapScreenState extends State<MapScreen> {
                 Padding(
                   padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Text(
-                      'Exact locations haven’t been added for some restaurants. Tap one and use Location to find it on Google Maps.',
+                      tr('Exact locations haven’t been added for some restaurants. Tap one and use Location to find it on Google Maps.'),
                       style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
                 ),
               SizedBox(

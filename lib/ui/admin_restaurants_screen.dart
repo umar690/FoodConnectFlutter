@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/backend.dart';
@@ -28,7 +29,7 @@ class AdminRestaurantsScreen extends StatefulWidget {
 
 class _AdminRestaurantsScreenState extends State<AdminRestaurantsScreen> {
   static const _statuses = [Restaurant.statusPending, Restaurant.statusApproved, Restaurant.statusRejected];
-  static const _titles = ['Pending', 'Approved', 'Rejected'];
+  static List<String> get _titles => [tr('Pending'), tr('Approved'), tr('Rejected')];
 
   final _repo = AdminRepository.instance;
   List<Restaurant>? _all;
@@ -66,34 +67,34 @@ class _AdminRestaurantsScreenState extends State<AdminRestaurantsScreen> {
   void _actions(Restaurant r) {
     final status = AdminFilters.normalizedStatus(r);
     final id = r.restaurantId;
-    final name = r.restaurantName ?? 'Restaurant';
+    final name = r.restaurantName ?? tr('Restaurant');
     final whatsapp = (r.whatsappNumber ?? '').trim().isNotEmpty ? r.whatsappNumber : r.phoneNumber;
     showAdminActions(context, name, [
       if (status != Restaurant.statusApproved)
-        AdminAction('Approve (show in app)', Icons.check_circle_outline,
+        AdminAction(tr('Approve (show in app)'), Icons.check_circle_outline,
             () => _change(() => _repo.setApprovalStatus(id, Restaurant.statusApproved))),
       if (status == Restaurant.statusPending)
-        AdminAction('Reject', Icons.block, () => _change(() => _repo.setApprovalStatus(id, Restaurant.statusRejected))),
+        AdminAction(tr('Reject'), Icons.block, () => _change(() => _repo.setApprovalStatus(id, Restaurant.statusRejected))),
       if (status == Restaurant.statusApproved) ...[
-        AdminAction(r.isFeatured ? 'Remove from featured' : 'Feature on home screen',
+        AdminAction(r.isFeatured ? tr('Remove from featured') : tr('Feature on home screen'),
             r.isFeatured ? Icons.star_outline : Icons.star, () => _change(() => _repo.setFeatured(id, !r.isFeatured))),
-        AdminAction('View in app', Icons.visibility_outlined,
+        AdminAction(tr('View in app'), Icons.visibility_outlined,
             () => _open(RestaurantDetailsScreen.open(context, id))),
       ],
-      AdminAction('Edit details', Icons.edit_outlined,
+      AdminAction(tr('Edit details'), Icons.edit_outlined,
           () => _open(RestaurantRegistrationScreen.openAdmin(context, id))),
-      AdminAction('Edit menu', Icons.restaurant_menu, () => _open(MenuEditorScreen.open(context, id, name))),
+      AdminAction(tr('Edit menu'), Icons.restaurant_menu, () => _open(MenuEditorScreen.open(context, id, name))),
       if (PhoneUtils.toE164(r.phoneNumber) != null)
-        AdminAction('Call', Icons.call_outlined, () => Contact.dial(context, r.phoneNumber)),
+        AdminAction(tr('Call'), Icons.call_outlined, () => Contact.dial(context, r.phoneNumber)),
       if (PhoneUtils.toInternationalDigits(whatsapp) != null)
         AdminAction('WhatsApp', Icons.chat_outlined, () => Contact.whatsApp(context, whatsapp,
             'Assalam o Alaikum, this is City Food Cart about your registration.')),
       if (status == Restaurant.statusApproved)
-        AdminAction('Move back to pending (hide from app)', Icons.visibility_off_outlined,
+        AdminAction(tr('Move back to pending (hide from app)'), Icons.visibility_off_outlined,
             () => _change(() => _repo.setApprovalStatus(id, Restaurant.statusPending))),
-      AdminAction('Delete permanently', Icons.delete_outline, () async {
-        if (await confirmDelete(context, 'Delete restaurant?',
-            '$name and all of its dishes will be removed permanently. This can’t be undone.')) {
+      AdminAction(tr('Delete permanently'), Icons.delete_outline, () async {
+        if (await confirmDelete(context, tr('Delete restaurant?'),
+            trf('{name} and all of its dishes will be removed permanently. This can’t be undone.', {'name': name}))) {
           if (mounted) _change(() => _repo.deleteRestaurant(id));
         }
       }, destructive: true),
@@ -107,14 +108,14 @@ class _AdminRestaurantsScreenState extends State<AdminRestaurantsScreen> {
       child: ListView(padding: const EdgeInsets.only(top: 8, bottom: 96), children: [
         if (!_imported)
           Padding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Text('The built-in Hasilpur restaurants aren’t in Firestore yet. Open the dashboard once to '
-                'import them, then they appear here.', style: TextStyle(color: AppColors.textSecondary)),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 8),
+            child: Text(tr('The built-in Hasilpur restaurants aren’t in Firestore yet. Open the dashboard once to '
+                'import them, then they appear here.'), style: TextStyle(color: AppColors.textSecondary)),
           ),
         if (rows.isEmpty)
           Padding(
             padding: EdgeInsets.all(32),
-            child: Text('Nothing here.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
+            child: Text(tr('Nothing here.'), textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
           ),
         for (final r in rows)
           AdminRowCard(
@@ -122,13 +123,13 @@ class _AdminRestaurantsScreenState extends State<AdminRestaurantsScreen> {
             title: r.restaurantName ?? '',
             subtitle: [if ((r.category ?? '').isNotEmpty) r.category!, Formatters.locationLine(r)].join(' · '),
             detail: [
-              if ((r.ownerName ?? '').trim().isNotEmpty) 'Owner: ${r.ownerName}',
+              if ((r.ownerName ?? '').trim().isNotEmpty) trf('Owner: {name}', {'name': r.ownerName}),
               if ((r.phoneNumber ?? '').isNotEmpty) r.phoneNumber!,
             ].join(' · '),
             badge: [
-              if (r.isFeatured) 'Featured',
-              if (r.menuIsSample) 'Sample menu',
-              if (r.source == MapPlacesParser.sourceOsm) 'From map',
+              if (r.isFeatured) tr('Featured'),
+              if (r.menuIsSample) tr('Sample menu'),
+              if (r.source == MapPlacesParser.sourceOsm) tr('From map'),
             ].join(' · '),
             onTap: () => _actions(r),
           ),
@@ -144,7 +145,7 @@ class _AdminRestaurantsScreenState extends State<AdminRestaurantsScreen> {
       initialIndex: widget.initialTab.clamp(0, 2),
       child: Scaffold(
         appBar: GradientAppBar(
-          title: const Text('Restaurants & menus'),
+          title: Text(tr('Restaurants & menus')),
           bottom: TabBar(
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white70,
@@ -158,7 +159,7 @@ class _AdminRestaurantsScreenState extends State<AdminRestaurantsScreen> {
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _open(RestaurantRegistrationScreen.openAdmin(context)),
           icon: const Icon(Icons.add),
-          label: const Text('Add restaurant'),
+          label: Text(tr('Add restaurant')),
         ),
         body: _error != null
             ? StateMessage.error(_error!, () {

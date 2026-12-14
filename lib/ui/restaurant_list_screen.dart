@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/app_data.dart';
 import '../repositories/map_places.dart';
@@ -75,7 +76,7 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
 
   Future<void> _pickCategory() async {
     final names = [for (final c in CategoryRepository.instance.activeCategories) c.categoryName];
-    final i = await pickOne(context, 'Select category', ['All categories', ...names],
+    final i = await pickOne(context, tr('Select category'), [tr('All categories'), ...names],
         names.indexWhere((n) => n.toLowerCase() == filter.category?.toLowerCase()) + 1);
     if (i != null) setState(() => filter.category = i == 0 ? null : names[i - 1]);
   }
@@ -86,14 +87,14 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Select area'),
-          content: const Text('No areas listed yet for this selection.'),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+          title: Text(tr('Select area')),
+          content: Text(tr('No areas listed yet for this selection.')),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
         ),
       );
       return;
     }
-    final i = await pickOne(context, 'Select area', ['All areas', ...areas],
+    final i = await pickOne(context, tr('Select area'), [tr('All areas'), ...areas],
         areas.indexWhere((a) => a.toLowerCase() == filter.area?.toLowerCase()) + 1);
     if (i != null) setState(() => filter.area = i == 0 ? null : areas[i - 1]);
   }
@@ -101,20 +102,20 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
   @override
   Widget build(BuildContext context) {
     final city = CityRepository.instance.findById(filter.cityId);
-    final cityName = city?.cityName ?? 'All Cities';
+    final cityName = city?.cityName ?? tr('All Cities');
     final shown = _apply(data.restaurants);
     final count = restaurantCount(shown.length);
     return Scaffold(
       appBar: GradientAppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(filter.category ?? 'Restaurants in $cityName'),
+          Text(filter.category ?? trf('Restaurants in {city}', {'city': cityName})),
           if (data.loaded)
             Text(filter.category != null ? '$cityName · $count' : count,
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.normal)),
         ]),
         actions: [
           IconButton(
-            tooltip: 'Map',
+            tooltip: tr('Map'),
             icon: const Icon(Icons.map_outlined),
             onPressed: () => MapScreen.open(context, filter.cityId),
           ),
@@ -125,16 +126,16 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
           child: Row(children: [
-            _chip(filter.category == null ? 'Category' : 'Category: ${filter.category}', filter.category != null,
+            _chip(filter.category == null ? tr('Category') : trf('Category: {category}', {'category': filter.category}), filter.category != null,
                 _pickCategory),
-            _chip(filter.area == null ? 'Area' : 'Area: ${filter.area}', filter.area != null, _pickArea),
-            _chip('Delivery available', filter.deliveryOnly,
+            _chip(filter.area == null ? tr('Area') : trf('Area: {area}', {'area': filter.area}), filter.area != null, _pickArea),
+            _chip(tr('Delivery available'), filter.deliveryOnly,
                 () => setState(() => filter.deliveryOnly = !filter.deliveryOnly)),
-            _chip('Open now', _openNowOnly, () => setState(() => _openNowOnly = !_openNowOnly)),
+            _chip(tr('Open now'), _openNowOnly, () => setState(() => _openNowOnly = !_openNowOnly)),
             if (_hasExtraFilters)
               ActionChip(
                 avatar: const Icon(Icons.close, size: 16),
-                label: const Text('Clear filters'),
+                label: Text(tr('Clear filters')),
                 onPressed: _clearFilters,
               ),
           ]),
@@ -145,7 +146,7 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
   }
 
   Widget _chip(String label, bool selected, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsetsDirectional.only(end: 8),
         child: FilterChip(
           label: Text(label),
           selected: selected,
@@ -172,9 +173,9 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
     if (shown.isEmpty) {
       return _pullable(StateMessage(
         icon: Icons.restaurant,
-        title: 'No restaurants found',
-        body: 'No approved restaurants match these filters yet. Try clearing the filters.',
-        action: _hasExtraFilters ? 'Clear filters' : null,
+        title: tr('No restaurants found'),
+        body: tr('No approved restaurants match these filters yet. Try clearing the filters.'),
+        action: _hasExtraFilters ? tr('Clear filters') : null,
         onAction: _hasExtraFilters ? _clearFilters : null,
       ));
     }

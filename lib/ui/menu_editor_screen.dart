@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/data_repository.dart';
@@ -64,11 +65,11 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
     setState(() => _confirmed = confirmed);
     try {
       await _repo.setMenuIsSample(widget.restaurantId, !confirmed);
-      if (mounted) toast(context, 'Saved.');
+      if (mounted) toast(context, tr('Saved.'));
     } catch (e) {
       if (!mounted) return;
       setState(() => _confirmed = !confirmed);
-      toast(context, 'Couldn’t do that: $e');
+      toast(context, trf('Couldn’t do that: {error}', {'error': e}));
     }
   }
 
@@ -82,7 +83,7 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
     final photo = edit.photo;
     if (photo != null) {
       // Upload the new photo first (Firebase Storage); if that fails, offer to save without it.
-      toast(context, 'Uploading photo…');
+      toast(context, tr('Uploading photo…'));
       try {
         item.imageUrl = await OwnerRepository.instance.uploadRestaurantPhoto(photo.file, widget.restaurantId, 'dish');
       } catch (e) {
@@ -90,26 +91,26 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
       }
       if (!mounted) return;
     }
-    await runAdminChange(context, () => _repo.saveMenuItem(item), done: 'Saved', then: _load);
+    await runAdminChange(context, () => _repo.saveMenuItem(item), done: tr('Saved'), then: _load);
   }
 
   Future<bool> _saveWithoutPhoto(Object error) async =>
       await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Photo couldn’t be uploaded'),
-          content: Text('$error\n\nSave the dish without the new photo?'),
+          title: Text(tr('Photo couldn’t be uploaded')),
+          content: Text(trf('{error}\n\nSave the dish without the new photo?', {'error': error})),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save without photo')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Save without photo'))),
           ],
         ),
       ) ==
       true;
 
   Future<void> _delete(MenuItem item) async {
-    if (!await confirmDelete(context, 'Remove dish?', '“${item.itemName}” will be removed from the menu.')) return;
-    if (mounted) await runAdminChange(context, () => _repo.deleteMenuItem(item.itemId), done: 'Removed', then: _load);
+    if (!await confirmDelete(context, tr('Remove dish?'), trf('“{name}” will be removed from the menu.', {'name': item.itemName}))) return;
+    if (mounted) await runAdminChange(context, () => _repo.deleteMenuItem(item.itemId), done: tr('Removed'), then: _load);
   }
 
   @override
@@ -127,19 +128,19 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
       final groups = MenuRepository.groupByCategory(items);
       body = RefreshIndicator(
         onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 96), children: [
+        child: ListView(padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 96), children: [
           Text(widget.restaurantName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(widget.owner ? 'These prices are up to date' : 'Menu confirmed by the restaurant'),
-            subtitle: const Text('Off = sample menu: prices are shown as estimates and availability is hidden.'),
+            title: Text(widget.owner ? tr('These prices are up to date') : tr('Menu confirmed by the restaurant')),
+            subtitle: Text(tr('Off = sample menu: prices are shown as estimates and availability is hidden.')),
             value: _confirmed,
             onChanged: _setConfirmed,
           ),
           if (items.isEmpty)
             Padding(
               padding: EdgeInsets.all(32),
-              child: Text('No dishes yet. Tap “Add dish”.',
+              child: Text(tr('No dishes yet. Tap “Add dish”.'),
                   textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
             ),
           for (final entry in groups.entries) ...[
@@ -165,12 +166,12 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
                   title: Text(m.itemName ?? ''),
                   subtitle: Text([
                     Formatters.pkr(m.price),
-                    if (!m.isAvailable) 'Not available',
+                    if (!m.isAvailable) tr('Not available'),
                     if ((m.description ?? '').isNotEmpty) m.description!,
                   ].join(' · ')),
                   onTap: () => _edit(m),
                   trailing: IconButton(
-                    tooltip: 'Remove ${m.itemName}',
+                    tooltip: trf('Remove {name}', {'name': m.itemName}),
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () => _delete(m),
                   ),
@@ -181,11 +182,11 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
       );
     }
     return Scaffold(
-      appBar: GradientAppBar(title: const Text('Edit menu')),
+      appBar: GradientAppBar(title: Text(tr('Edit menu'))),
       floatingActionButton: items == null
           ? null
           : FloatingActionButton.extended(
-              onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Add dish')),
+              onPressed: () => _edit(), icon: const Icon(Icons.add), label: Text(tr('Add dish'))),
       body: body,
     );
   }

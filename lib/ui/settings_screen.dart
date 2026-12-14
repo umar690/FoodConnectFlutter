@@ -31,15 +31,15 @@ class SettingsScreen extends StatelessWidget {
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('City Food Cart'),
-          content: const SingleChildScrollView(
-            child: Text('City Food Cart is a restaurant directory and delivery contact platform.\n\n'
+          content: SingleChildScrollView(
+            child: Text(tr('City Food Cart is a restaurant directory and delivery contact platform.\n\n'
                 'Discover restaurants → view menus → add dishes to your cart → send the order to the '
                 'restaurant on WhatsApp, or call them.\n\n'
                 'The app itself does not take orders, payments or bookings: the restaurant confirms your '
                 'order, price and delivery. Prices and availability are provided by restaurants; please '
-                'confirm with the restaurant before ordering.'),
+                'confirm with the restaurant before ordering.')),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
         ),
       );
 
@@ -65,17 +65,17 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = ThemeSettings.instance;
     return Scaffold(
-      appBar: GradientAppBar(title: const Text('Settings')),
+      appBar: GradientAppBar(title: Text(tr('Settings'))),
       body: ListenableBuilder(
         listenable: Listenable.merge([settings, AppLanguage.instance, SelectedCity.instance, UserLocation.instance]),
         builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-          const FormSection('Appearance'),
+          FormSection(tr('Appearance')),
           SegmentedButton<ThemeMode>(
             showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.brightness_auto_outlined), label: Text('System')),
-              ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode_outlined), label: Text('Light')),
-              ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode_outlined), label: Text('Dark')),
+            segments: [
+              ButtonSegment(value: ThemeMode.system, icon: const Icon(Icons.brightness_auto_outlined), label: Text(tr('System'))),
+              ButtonSegment(value: ThemeMode.light, icon: const Icon(Icons.light_mode_outlined), label: Text(tr('Light'))),
+              ButtonSegment(value: ThemeMode.dark, icon: const Icon(Icons.dark_mode_outlined), label: Text(tr('Dark'))),
             ],
             selected: {settings.mode},
             onSelectionChanged: (s) => settings.setMode(s.first),
@@ -84,10 +84,10 @@ class SettingsScreen extends StatelessWidget {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
                 settings.mode == ThemeMode.system
-                    ? 'Follows your phone’s dark mode setting.'
+                    ? tr('Follows your phone’s dark mode setting.')
                     : settings.mode == ThemeMode.dark
-                        ? 'Dark colors, easier on the eyes at night.'
-                        : 'Light colors all the time.',
+                        ? tr('Dark colors, easier on the eyes at night.')
+                        : tr('Light colors all the time.'),
                 style: TextStyle(color: AppColors.textSecondary)),
           ),
           FormSection(tr('Language')),
@@ -97,53 +97,53 @@ class SettingsScreen extends StatelessWidget {
             subtitle: _languageName(AppLanguage.instance.code),
             onTap: () => _pickLanguage(context),
           ),
-          const FormSection('Color theme'),
+          FormSection(tr('Color theme')),
           for (final p in AppPalette.all)
             _PaletteTile(p, selected: p == settings.palette, onTap: () => settings.setPalette(p)),
-          const FormSection('Location'),
+          FormSection(tr('Location')),
           _SettingRow(
             icon: Icons.location_on_outlined,
-            title: 'Your city',
+            title: tr('Your city'),
             subtitle: UserLocation.instance.checking
-                ? 'Checking your location…'
-                : '${SelectedCity.instance.city?.cityName ?? 'All Cities'} · tap to check your location again',
+                ? tr('Checking your location…')
+                : trf('{city} · tap to check your location again', {'city': SelectedCity.instance.city?.cityName ?? tr('All Cities')}),
             onTap: UserLocation.instance.checking ? null : () => checkUserCity(context),
           ),
-          const FormSection('Notifications'),
+          FormSection(tr('Notifications')),
           const _NotificationSwitches(),
-          const FormSection('Carts'),
+          FormSection(tr('Carts')),
           ListenableBuilder(
             listenable: OrderCarts.instance,
             builder: (context, _) {
               final n = OrderCarts.instance.totalCount;
               return _SettingRow(
                 icon: Icons.remove_shopping_cart_outlined,
-                title: 'Clear all carts',
-                subtitle: n == 0 ? 'Your carts are empty' : (n == 1 ? '1 item in your carts' : '$n items in your carts'),
+                title: tr('Clear all carts'),
+                subtitle: n == 0 ? tr('Your carts are empty') : trn(n, '1 item in your carts', '{n} items in your carts'),
                 onTap: n == 0 ? null : () => _confirmClearCarts(context),
               );
             },
           ),
-          const FormSection('About'),
+          FormSection(tr('About')),
           _SettingRow(
             icon: Icons.info_outline,
-            title: 'About City Food Cart',
-            subtitle: 'How the app works',
+            title: tr('About City Food Cart'),
+            subtitle: tr('How the app works'),
             onTap: () => showAbout(context),
           ),
           _SettingRow(
             icon: Icons.privacy_tip_outlined,
-            title: 'Privacy policy',
-            subtitle: 'How the app handles your information',
+            title: tr('Privacy policy'),
+            subtitle: tr('How the app handles your information'),
             onTap: () => _launch(context, Uri.parse(privacyUrl), privacyUrl),
           ),
           _SettingRow(
             icon: Icons.mail_outline,
-            title: 'Contact us',
-            subtitle: '$supportEmail · questions or account deletion',
+            title: tr('Contact us'),
+            subtitle: trf('{email} · questions or account deletion', {'email': supportEmail}),
             onTap: () => _launch(context, supportMail, supportEmail),
           ),
-          const _SettingRow(icon: Icons.settings_outlined, title: 'App version', subtitle: version),
+          _SettingRow(icon: Icons.settings_outlined, title: tr('App version'), subtitle: version),
         ]),
       ),
     );
@@ -154,16 +154,16 @@ Future<void> _confirmClearCarts(BuildContext context) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      content: const Text('Remove every dish from all your carts?'),
+      content: Text(tr('Remove every dish from all your carts?')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-        TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Clear')),
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+        TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Clear'))),
       ],
     ),
   );
   if (ok != true || !context.mounted) return;
   OrderCarts.instance.clearAll();
-  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Carts cleared')));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Carts cleared'))));
 }
 
 /// News, rider approval and order reminder on or off (saved on this phone).
@@ -187,19 +187,19 @@ class _NotificationSwitchesState extends State<_NotificationSwitches> {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: _n,
         builder: (context, _) => Column(children: [
-          for (final (type, icon, title, what) in const [
-            (AppNotifications.typeNews, Icons.newspaper, 'News and deals', 'new posts for your city'),
-            (AppNotifications.typeRider, Icons.delivery_dining_outlined, 'Rider approval',
-                'when your rider profile is approved'),
-            (AppNotifications.typeOrder, Icons.receipt_long_outlined, 'Order reminder',
-                '30 minutes after sending an order'),
+          for (final (type, icon, title, what) in [
+            (AppNotifications.typeNews, Icons.newspaper, tr('News and deals'), tr('new posts for your city')),
+            (AppNotifications.typeRider, Icons.delivery_dining_outlined, tr('Rider approval'),
+                tr('when your rider profile is approved')),
+            (AppNotifications.typeOrder, Icons.receipt_long_outlined, tr('Order reminder'),
+                tr('30 minutes after sending an order')),
           ])
             Card(
               margin: const EdgeInsets.only(bottom: 10),
               child: SwitchListTile(
                 secondary: GradientIconCircle(icon),
                 title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text('${_n.isEnabled(type) ? 'On' : 'Off'} · $what'),
+                subtitle: Text(_n.isEnabled(type) ? trf('On · {what}', {'what': what}) : trf('Off · {what}', {'what': what})),
                 value: _n.isEnabled(type),
                 onChanged: (on) => _n.setEnabled(type, on),
               ),
@@ -269,7 +269,7 @@ class _PaletteTile extends StatelessWidget {
     Widget dot(List<Color> colors) => Container(
           width: 22,
           height: 22,
-          margin: const EdgeInsets.only(left: 6),
+          margin: const EdgeInsetsDirectional.only(start: 6),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: LinearGradient(colors: colors),
@@ -286,7 +286,7 @@ class _PaletteTile extends StatelessWidget {
       child: Semantics(
         selected: selected,
         button: true,
-        label: '${palette.name} color theme',
+        label: trf('{name} color theme', {'name': tr(palette.name)}),
         child: InkWell(
           onTap: onTap,
           child: Container(
@@ -294,11 +294,11 @@ class _PaletteTile extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                  begin: Alignment.topLeft, end: Alignment.bottomRight, colors: palette.header),
+                  begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: palette.header),
             ),
             child: Row(children: [
               Expanded(
-                child: Text(palette.name,
+                child: Text(tr(palette.name),
                     style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
               ),
               dot(palette.button),

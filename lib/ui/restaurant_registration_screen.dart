@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/places_repository.dart';
@@ -87,7 +88,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
       final r = await AdminRepository.instance.restaurant(id);
       if (!mounted) return;
       if (r == null) {
-        toast(context, 'This entry no longer exists.');
+        toast(context, tr('This entry no longer exists.'));
         Navigator.pop(context);
         return;
       }
@@ -98,7 +99,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
       });
     } catch (e) {
       if (!mounted) return;
-      toast(context, 'Couldn’t load: $e');
+      toast(context, trf('Couldn’t load: {error}', {'error': e}));
       Navigator.pop(context);
     }
   }
@@ -169,7 +170,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
     try {
       await AdminRepository.instance.saveRestaurant(r);
       if (!mounted) return;
-      toast(context, 'Saved');
+      toast(context, tr('Saved'));
       Navigator.pop(context, true);
     } catch (err) {
       if (!mounted) return;
@@ -190,7 +191,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
 
   Future<void> _pickTime(bool opening) async {
     final value = await pickTime(context,
-        title: opening ? 'Opens at' : 'Closes at',
+        title: opening ? tr('Opens at') : tr('Closes at'),
         current: opening ? _openingValue : _closingValue,
         defaultHour: opening ? 11 : 23);
     if (value == null) return;
@@ -255,7 +256,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
     );
     setState(() => _errors = errors);
     if (errors.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(fixFieldsMessage)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(fixFieldsMessage))));
       return;
     }
 
@@ -296,9 +297,9 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
       if (!mounted) return;
       setState(() => _busy = false);
       await showSubmitted(context,
-          title: 'Registration submitted',
-          body: 'Thank you! City Food Cart will review your restaurant. It appears in the app once '
-              'approved. You can check the status in More → My Restaurant Registration.');
+          title: tr('Registration submitted'),
+          body: tr('Thank you! City Food Cart will review your restaurant. It appears in the app once '
+              'approved. You can check the status in More → My Restaurant Registration.'));
     } on PhotoUploadException {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -314,10 +315,10 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
   Widget build(BuildContext context) {
     final sections = <String>{for (final m in _menu) m.category ?? 'Menu'};
     final title = !_admin
-        ? 'Register Your Restaurant'
+        ? tr('Register Your Restaurant')
         : widget.restaurantId == null
-            ? 'Add restaurant'
-            : 'Edit restaurant';
+            ? tr('Add restaurant')
+            : tr('Edit restaurant');
     if (_loading) {
       return Scaffold(appBar: GradientAppBar(title: Text(title)), body: const Center(child: CircularProgressIndicator()));
     }
@@ -334,18 +335,18 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(14)),
-            child: Text(_admin
+            child: Text(tr(_admin
                 ? 'Fill in only what you know for sure. Unknown hours, phone numbers or delivery can stay empty '
                     '— the app then asks customers to contact the restaurant.'
                 : 'City Food Cart checks every restaurant before it appears in the app. Customers will call '
-                    'or WhatsApp you directly to order — the app does not take orders or payments.'),
+                    'or WhatsApp you directly to order — the app does not take orders or payments.')),
           ),
 
           if (!_admin) ...[
-          const FormSection('Photos (optional)'),
+          FormSection(tr('Photos (optional)')),
           Row(children: [
             _photoBox(
-              label: 'Logo',
+              label: tr('Logo'),
               photo: _logo,
               round: true,
               onTap: () async {
@@ -356,7 +357,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
             const SizedBox(width: 12),
             Expanded(
               child: _photoBox(
-                label: 'Cover photo',
+                label: tr('Cover photo'),
                 photo: _cover,
                 onTap: () async {
                   final p = await pickPhoto(context, maxSide: 1280);
@@ -367,121 +368,121 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
           ]),
           ],
 
-          const FormSection('Restaurant details'),
+          FormSection(tr('Restaurant details')),
           FormTextField(
               controller: _name,
-              label: 'Restaurant name',
+              label: tr('Restaurant name'),
               capitalization: TextCapitalization.words,
-              error: _err(RestaurantField.name, 'Enter the restaurant name')),
+              error: _err(RestaurantField.name, tr('Enter the restaurant name'))),
           FormTextField(
               controller: _owner,
-              label: 'Owner name',
+              label: tr('Owner name'),
               keyboard: TextInputType.name,
               capitalization: TextCapitalization.words,
-              error: _err(RestaurantField.owner, 'Enter the owner’s name')),
+              error: _err(RestaurantField.owner, tr('Enter the owner’s name'))),
           FormDropdown(
-              label: 'Food category',
+              label: tr('Food category'),
               items: _categories,
               value: _category,
               onChanged: (v) => setState(() => _category = v),
-              error: _err(RestaurantField.category, 'Choose a category')),
+              error: _err(RestaurantField.category, tr('Choose a category'))),
           FormTextField(
               controller: _description,
-              label: 'Describe your restaurant',
+              label: tr('Describe your restaurant'),
               maxLines: 5,
               capitalization: TextCapitalization.sentences,
-              error: _err(RestaurantField.description, 'Write at least a short description (10+ characters)')),
+              error: _err(RestaurantField.description, tr('Write at least a short description (10+ characters)'))),
 
-          const FormSection('Contact'),
+          FormSection(tr('Contact')),
           FormTextField(
               controller: _phone,
-              label: 'Contact number',
+              label: tr('Contact number'),
               keyboard: TextInputType.phone,
-              error: _err(RestaurantField.phone, phoneError)),
+              error: _err(RestaurantField.phone, tr(phoneError))),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('WhatsApp is on the same number'),
+            title: Text(tr('WhatsApp is on the same number')),
             value: _whatsappSame,
             onChanged: (v) => setState(() => _whatsappSame = v ?? true),
           ),
           if (!_whatsappSame)
             FormTextField(
                 controller: _whatsapp,
-                label: 'WhatsApp number',
+                label: tr('WhatsApp number'),
                 keyboard: TextInputType.phone,
-                error: _err(RestaurantField.whatsapp, phoneError)),
+                error: _err(RestaurantField.whatsapp, tr(phoneError))),
 
-          const FormSection('Location'),
+          FormSection(tr('Location')),
           FormDropdown(
-              label: 'City',
+              label: tr('City'),
               items: [for (final c in _cities) c.cityName],
               value: _city?.cityName,
               onChanged: (v) => setState(() => _city = _cities.where((c) => c.cityName == v).firstOrNull),
-              error: _err(RestaurantField.city, 'Choose your city')),
+              error: _err(RestaurantField.city, tr('Choose your city'))),
           FormTextField(
               controller: _area,
-              label: 'Area',
-              helper: 'e.g. Model Town, Main Bazaar',
+              label: tr('Area'),
+              helper: tr('e.g. Model Town, Main Bazaar'),
               capitalization: TextCapitalization.words,
-              error: _err(RestaurantField.area, 'Enter the area')),
+              error: _err(RestaurantField.area, tr('Enter the area'))),
           FormTextField(
               controller: _address,
-              label: 'Complete address',
+              label: tr('Complete address'),
               keyboard: TextInputType.streetAddress,
               maxLines: 3,
               capitalization: TextCapitalization.words,
-              error: _err(RestaurantField.address, 'Enter the complete address')),
+              error: _err(RestaurantField.address, tr('Enter the complete address'))),
           FormTextField(
               controller: _location,
-              label: 'Google Maps location',
+              label: tr('Google Maps location'),
               keyboard: TextInputType.url,
-              helper: 'Paste a Google Maps link that shows the coordinates, or type them (e.g. 29.6890, 72.5525)',
+              helper: tr('Paste a Google Maps link that shows the coordinates, or type them (e.g. 29.6890, 72.5525)'),
               error: _err(RestaurantField.location,
-                  'Paste a Google Maps link with coordinates, type the coordinates, or use your current location')),
+                  tr('Paste a Google Maps link with coordinates, type the coordinates, or use your current location'))),
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: OutlinedButton.icon(
               onPressed: _locating ? null : _useMyLocation,
               icon: _locating
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.my_location),
-              label: Text(_locating ? 'Finding your location…' : 'Use my current location'),
+              label: Text(_locating ? tr('Finding your location…') : tr('Use my current location')),
             ),
           ),
 
-          const FormSection('Opening hours'),
+          FormSection(tr('Opening hours')),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: FormTextField(
                   controller: _opening,
-                  label: 'Opens at',
+                  label: tr('Opens at'),
                   readOnly: true,
                   onTap: () => _pickTime(true),
                   suffixIcon: const Icon(Icons.schedule),
-                  error: _err(RestaurantField.opening, 'Choose a time')),
+                  error: _err(RestaurantField.opening, tr('Choose a time'))),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: FormTextField(
                   controller: _closing,
-                  label: 'Closes at',
+                  label: tr('Closes at'),
                   readOnly: true,
                   onTap: () => _pickTime(false),
                   suffixIcon: const Icon(Icons.schedule),
-                  error: _err(RestaurantField.closing, 'Choose a time')),
+                  error: _err(RestaurantField.closing, tr('Choose a time'))),
             ),
           ]),
           if (_admin && (_openingValue != null || _closingValue != null))
             Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(onPressed: _clearHours, child: const Text('Hours not known — clear')),
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(onPressed: _clearHours, child: Text(tr('Hours not known — clear'))),
             ),
 
-          const FormSection('Delivery'),
+          FormSection(tr('Delivery')),
           Wrap(spacing: 8, children: [
             ChoiceChip(
-              label: const Text('We deliver'),
+              label: Text(tr('We deliver')),
               selected: _delivery == 'yes',
               onSelected: (_) => setState(() {
                 _delivery = 'yes';
@@ -489,7 +490,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
               }),
             ),
             ChoiceChip(
-              label: const Text('No delivery'),
+              label: Text(tr('No delivery')),
               selected: _delivery == 'no',
               onSelected: (_) => setState(() {
                 _delivery = 'no';
@@ -498,40 +499,40 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
             ),
             if (_admin)
               ChoiceChip(
-                label: const Text('Not known'),
+                label: Text(tr('Not known')),
                 selected: _delivery == null,
                 onSelected: (_) => setState(() => _delivery = null),
               ),
           ]),
-          if (_errors.contains(RestaurantField.delivery)) const FieldError('Choose whether you deliver'),
+          if (_errors.contains(RestaurantField.delivery)) FieldError(tr('Choose whether you deliver')),
           if (_delivery == 'yes')
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: FormTextField(
                   controller: _charges,
-                  label: 'Delivery charges (Rs., optional)',
+                  label: tr('Delivery charges (Rs., optional)'),
                   keyboard: TextInputType.number,
                   inputFormatters: digitsOnly,
-                  error: _err(RestaurantField.charges, 'Enter an amount from 0 to 5000, or leave empty')),
+                  error: _err(RestaurantField.charges, tr('Enter an amount from 0 to 5000, or leave empty'))),
             ),
 
           if (!_admin) ...[
-          const FormSection('Your menu (optional)',
-              subtitle: 'Add your dishes with prices. You can also send your menu later.'),
+          FormSection(tr('Your menu (optional)'),
+              subtitle: tr('Add your dishes with prices. You can also send your menu later.')),
           for (final section in sections) ...[
             if (sections.length > 1 || section != 'Menu')
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 2),
-                child: Text(section,
+                child: Text(section == 'Menu' ? tr('Menu') : section,
                     style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
               ),
             for (var i = 0; i < _menu.length; i++)
               if ((_menu[i].category ?? 'Menu') == section) _dishRow(i),
           ],
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
-                onPressed: () => _editDish(), icon: const Icon(Icons.add), label: const Text('Add dish')),
+                onPressed: () => _editDish(), icon: const Icon(Icons.add), label: Text(tr('Add dish'))),
           ),
           ],
 
@@ -543,9 +544,9 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
                 ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
                     const SizedBox(width: 12),
-                    Text(_admin ? 'Saving…' : 'Submitting…'),
+                    Text(_admin ? tr('Saving…') : tr('Submitting…')),
                   ])
-                : Text(_admin ? 'Save restaurant' : 'Submit for approval'),
+                : Text(_admin ? tr('Save restaurant') : tr('Submit for approval')),
           ),
         ]),
       ),
@@ -560,12 +561,12 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
         title: Text(m.itemName ?? ''),
         subtitle: Text([
           Formatters.pkr(m.price),
-          if (!m.isAvailable) 'Not available',
+          if (!m.isAvailable) tr('Not available'),
           if ((m.description ?? '').isNotEmpty) m.description!,
         ].join(' · ')),
         onTap: () => _editDish(i),
         trailing: IconButton(
-          tooltip: 'Remove ${m.itemName}',
+          tooltip: trf('Remove {name}', {'name': m.itemName}),
           icon: const Icon(Icons.delete_outline),
           onPressed: () => setState(() => _menu.removeAt(i)),
         ),

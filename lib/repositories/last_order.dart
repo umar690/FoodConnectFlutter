@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/app_language.dart';
 import '../utils/formatters.dart';
 import 'order_cart.dart';
 
@@ -150,17 +151,17 @@ class LastOrder extends ChangeNotifier {
   /// "sent just now", "sent 5 min ago", or "sent at [time]" after an hour.
   static String whenText(DateTime sentAt, DateTime now, String time) {
     final minutes = minutesAgo(sentAt, now);
-    if (minutes < 1) return 'sent just now';
-    if (minutes < 60) return 'sent $minutes min ago';
-    return 'sent at $time';
+    if (minutes < 1) return tr('sent just now');
+    if (minutes < 60) return trf('sent {n} min ago', {'n': minutes});
+    return trf('sent at {time}', {'time': time});
   }
 
   /// "3 items · Rs. 2,360 · sent 5 min ago".
   static String metaText(LastOrderRecord r, DateTime now, String time) =>
-      '${r.itemCount} item${r.itemCount == 1 ? '' : 's'} · ${Formatters.pkr(r.total)} · ${whenText(r.sentAt, now, time)}';
+      '${trn(r.itemCount, '1 item', '{n} items')} · ${Formatters.pkr(r.total)} · ${whenText(r.sentAt, now, time)}';
 
   /// The "Ask for update" WhatsApp message.
-  static String askMessage(String time) =>
-      'Assalam-o-Alaikum, I sent an order on City Food Cart at $time. '
-      'Could you please confirm it and tell me the delivery time?';
+  static String askMessage(String time) => trf(
+      'Assalam-o-Alaikum, I sent an order on City Food Cart at {time}. '
+      'Could you please confirm it and tell me the delivery time?', {'time': time});
 }

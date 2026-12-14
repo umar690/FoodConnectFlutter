@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/map_places_parser.dart';
 import 'backend.dart';
@@ -9,7 +10,7 @@ import 'places_repository.dart';
 /// Raised when the account signs in fine but isn't listed in /Admins.
 class NotAdminException implements Exception {
   @override
-  String toString() => 'This account isn’t an administrator.';
+  String toString() => tr('This account isn’t an administrator.');
 }
 
 /// The city still has restaurants registered by their owners, so it isn't deleted.
@@ -19,7 +20,7 @@ class CityInUseException implements Exception {
   CityInUseException(this.registeredRestaurants);
 
   @override
-  String toString() => '$registeredRestaurants registered restaurant(s) are in this city';
+  String toString() => trf('{n} registered restaurant(s) are in this city', {'n': registeredRestaurants});
 }
 
 /// What [AdminRepository.importStarterData] wrote.

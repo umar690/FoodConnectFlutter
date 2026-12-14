@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/admin_repository.dart';
 import '../utils/contact.dart';
@@ -23,7 +24,7 @@ class AdminRidersScreen extends StatefulWidget {
 
 class _AdminRidersScreenState extends State<AdminRidersScreen> {
   static const _tabs = RiderTab.values;
-  static const _titles = ['Pending', 'Verified', 'Deactivated'];
+  static List<String> get _titles => [tr('Pending'), tr('Verified'), tr('Deactivated')];
 
   final _repo = AdminRepository.instance;
   List<DeliveryRider>? _all;
@@ -53,31 +54,31 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
   void _actions(DeliveryRider r) {
     final tab = AdminFilters.tabOf(r);
     final id = r.riderId;
-    final name = r.riderName ?? 'Rider';
+    final name = r.riderName ?? tr('Rider');
     final whatsapp = (r.whatsappNumber ?? '').trim().isNotEmpty ? r.whatsappNumber : r.phoneNumber;
     showAdminActions(context, name, [
       switch (tab) {
-        RiderTab.pending => AdminAction('Verify (show publicly if rider consents)', Icons.verified_outlined,
+        RiderTab.pending => AdminAction(tr('Verify (show publicly if rider consents)'), Icons.verified_outlined,
             () => _change(() => _repo.setRiderVerified(id, true))),
         RiderTab.verified =>
-          AdminAction('Remove verification', Icons.remove_moderator_outlined, () => _change(() => _repo.setRiderVerified(id, false))),
+          AdminAction(tr('Remove verification'), Icons.remove_moderator_outlined, () => _change(() => _repo.setRiderVerified(id, false))),
         RiderTab.deactivated =>
-          AdminAction('Reactivate', Icons.restart_alt, () => _change(() => _repo.setRiderDeactivated(id, false))),
+          AdminAction(tr('Reactivate'), Icons.restart_alt, () => _change(() => _repo.setRiderDeactivated(id, false))),
       },
-      AdminAction('Edit details', Icons.edit_outlined, () async {
+      AdminAction(tr('Edit details'), Icons.edit_outlined, () async {
         await RiderRegistrationScreen.openAdminEdit(context, id);
         if (mounted) _load();
       }),
       if (PhoneUtils.toE164(r.phoneNumber) != null)
-        AdminAction('Call', Icons.call_outlined, () => Contact.dial(context, r.phoneNumber)),
+        AdminAction(tr('Call'), Icons.call_outlined, () => Contact.dial(context, r.phoneNumber)),
       if (PhoneUtils.toInternationalDigits(whatsapp) != null)
         AdminAction('WhatsApp', Icons.chat_outlined, () => Contact.whatsApp(context, whatsapp,
             'Assalam o Alaikum, this is City Food Cart about your registration.')),
       if (tab != RiderTab.deactivated)
-        AdminAction('Deactivate', Icons.block, () => _change(() => _repo.setRiderDeactivated(id, true))),
-      AdminAction('Delete permanently', Icons.delete_outline, () async {
+        AdminAction(tr('Deactivate'), Icons.block, () => _change(() => _repo.setRiderDeactivated(id, true))),
+      AdminAction(tr('Delete permanently'), Icons.delete_outline, () async {
         if (await confirmDelete(
-            context, 'Delete rider profile?', '$name’s profile will be removed permanently. This can’t be undone.')) {
+            context, tr('Delete rider profile?'), trf('{name}’s profile will be removed permanently. This can’t be undone.', {'name': name}))) {
           if (mounted) _change(() => _repo.deleteRider(id));
         }
       }, destructive: true),
@@ -92,7 +93,7 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
         if (rows.isEmpty)
           Padding(
             padding: EdgeInsets.all(32),
-            child: Text('Nothing here.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
+            child: Text(tr('Nothing here.'), textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
           ),
         for (final r in rows)
           AdminRowCard(
@@ -102,7 +103,7 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
                 .where((s) => s.isNotEmpty)
                 .join(' · '),
             detail: r.serviceAreas.join(', '),
-            badge: tab == RiderTab.verified ? (AdminFilters.isPublic(r) ? 'Public' : 'Hidden by rider') : null,
+            badge: tab == RiderTab.verified ? (AdminFilters.isPublic(r) ? tr('Public') : tr('Hidden by rider')) : null,
             onTap: () => _actions(r),
           ),
       ]),
@@ -117,7 +118,7 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
       initialIndex: widget.initialTab.clamp(0, 2),
       child: Scaffold(
         appBar: GradientAppBar(
-          title: const Text('Delivery riders'),
+          title: Text(tr('Delivery riders')),
           bottom: TabBar(
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white70,

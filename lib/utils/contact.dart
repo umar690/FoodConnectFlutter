@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import 'phone_utils.dart';
 
@@ -10,16 +11,17 @@ import 'phone_utils.dart';
 class Contact {
   Contact._();
 
-  static const restaurantMessage = 'Assalam-o-Alaikum, I found your restaurant on City Food Cart. '
-      'I would like to inquire about your menu. Please share availability and delivery details.';
+  static String get restaurantMessage => tr('Assalam-o-Alaikum, I found your restaurant on City Food Cart. '
+      'I would like to inquire about your menu. Please share availability and delivery details.');
 
-  static String itemMessage(String? itemName) =>
-      'Assalam-o-Alaikum, I found your restaurant on City Food Cart. I would like to inquire about '
-      '${itemName ?? 'your menu'}. Please share availability and delivery details.';
+  static String itemMessage(String? itemName) => itemName == null
+      ? restaurantMessage
+      : trf('Assalam-o-Alaikum, I found your restaurant on City Food Cart. I would like to inquire about '
+          '{item}. Please share availability and delivery details.', {'item': itemName});
 
-  static String riderMessage(String area) =>
-      'Assalam-o-Alaikum, I found your contact on City Food Cart. I need food delivery service in $area. '
-      'Please let me know your availability and charges.';
+  static String riderMessage(String area) => trf(
+      'Assalam-o-Alaikum, I found your contact on City Food Cart. I need food delivery service in {area}. '
+      'Please let me know your availability and charges.', {'area': area});
 
   static void _toast(BuildContext context, String text) {
     ScaffoldMessenger.maybeOf(context)
@@ -38,18 +40,18 @@ class Contact {
   /// Opens the dialer with the number filled in.
   static Future<void> dial(BuildContext context, String? phone) async {
     final e164 = PhoneUtils.toE164(phone);
-    if (e164 == null) return _toast(context, 'This phone number is not valid.');
+    if (e164 == null) return _toast(context, tr('This phone number is not valid.'));
     if (!await _open(Uri(scheme: 'tel', path: e164)) && context.mounted) {
-      _toast(context, 'No phone app found on this device.');
+      _toast(context, tr('No phone app found on this device.'));
     }
   }
 
   /// Opens a WhatsApp chat with a pre-filled message (the WhatsApp app, or WhatsApp Web).
   static Future<void> whatsApp(BuildContext context, String? phone, String message) async {
     final digits = PhoneUtils.toInternationalDigits(phone);
-    if (digits == null) return _toast(context, 'This phone number is not valid.');
+    if (digits == null) return _toast(context, tr('This phone number is not valid.'));
     final uri = Uri.https('wa.me', '/$digits', {'text': message});
-    if (!await _open(uri) && context.mounted) _toast(context, 'WhatsApp is not available on this device.');
+    if (!await _open(uri) && context.mounted) _toast(context, tr('WhatsApp is not available on this device.'));
   }
 
   static bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -89,6 +91,6 @@ class Contact {
 
   static Future<void> _openMapsSearch(BuildContext context, String query) async {
     final uri = Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': query});
-    if (!await _open(uri) && context.mounted) _toast(context, 'No maps app or browser found on this device.');
+    if (!await _open(uri) && context.mounted) _toast(context, tr('No maps app or browser found on this device.'));
   }
 }

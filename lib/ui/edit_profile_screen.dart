@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/user_profile.dart';
 import '../repositories/account_repository.dart';
 import '../repositories/places_repository.dart';
@@ -71,7 +72,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     } catch (e) {
       if (!mounted) return;
       // Without the saved profile a save could overwrite it, so stop here.
-      showAccountSnack(context, 'Couldn’t save: $e');
+      showAccountSnack(context, trf('Couldn’t save: {error}', {'error': e}));
       Navigator.pop(context);
     }
   }
@@ -93,10 +94,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         // Too big even shrunk: ask once more at a smaller size.
         if (side == EditProfileScreen.photoSides.last) throw StateError('Photo too large');
         if (!mounted) return;
-        showAccountSnack(context, 'That picture is too big. Please choose it again.');
+        showAccountSnack(context, tr('That picture is too big. Please choose it again.'));
       }
     } catch (_) {
-      if (mounted) showAccountSnack(context, 'Couldn’t use that picture. Try another one.');
+      if (mounted) showAccountSnack(context, tr('Couldn’t use that picture. Try another one.'));
     }
     if (!mounted) return;
     setState(() {
@@ -121,7 +122,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() {
       if (on && !_picked.contains(name)) {
         if (_picked.length >= UserProfile.maxInterests) {
-          showAccountSnack(context, 'Interests are full (${UserProfile.maxInterests} max)');
+          showAccountSnack(context, trf('Interests are full ({max} max)', {'max': UserProfile.maxInterests}));
           return;
         }
         _picked.add(name);
@@ -143,12 +144,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       await _repo.saveProfile(p);
       if (!mounted) return;
-      showAccountSnack(context, 'Profile saved');
+      showAccountSnack(context, tr('Profile saved'));
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      showAccountSnack(context, 'Couldn’t save: $e');
+      showAccountSnack(context, trf('Couldn’t save: {error}', {'error': e}));
     }
   }
 
@@ -157,7 +158,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final loaded = _profile != null;
     return Scaffold(
       appBar: GradientAppBar(
-        title: const Text('Edit profile'),
+        title: Text(tr('Edit profile')),
         bottom: _busy
             ? const PreferredSize(preferredSize: Size.fromHeight(3), child: LinearProgressIndicator(minHeight: 3))
             : null,
@@ -179,12 +180,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   TextButton.icon(
                     onPressed: _busy ? null : _pickPhoto,
                     icon: const Icon(Icons.photo_camera_outlined),
-                    label: const Text('Change photo'),
+                    label: Text(tr('Change photo')),
                   ),
                   if (_photo.isNotEmpty)
                     TextButton(
                       onPressed: _busy ? null : () => setState(() => _photo = ''),
-                      child: const Text('Remove'),
+                      child: Text(tr('Remove')),
                     ),
                 ]),
                 const SizedBox(height: 12),
@@ -193,7 +194,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   maxLength: UserProfile.maxName,
                   textCapitalization: TextCapitalization.words,
                   onChanged: (_) => setState(() {}), // initials follow the name
-                  decoration: const InputDecoration(labelText: 'Your name', counterText: ''),
+                  decoration: InputDecoration(labelText: tr('Your name'), counterText: ''),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -202,12 +203,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   minLines: 2,
                   maxLines: 4,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(labelText: 'Bio', hintText: 'Biryani lover from Bahawalpur 🍛'),
+                  decoration: InputDecoration(labelText: tr('Bio'), hintText: tr('Biryani lover from Bahawalpur 🍛')),
                 ),
                 const SizedBox(height: 16),
-                Text('Food interests',
+                Text(tr('Food interests'),
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-                Text('Pick what you love: ${_picked.length} of ${UserProfile.maxInterests}',
+                Text(trf('Pick what you love: {count} of {max}', {'count': _picked.length, 'max': UserProfile.maxInterests}),
                     style: TextStyle(color: AppColors.textSecondary)),
                 const SizedBox(height: 10),
                 Wrap(spacing: 8, runSpacing: 8, children: [
@@ -222,7 +223,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 FilledButton(
                   style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(48)),
                   onPressed: _busy ? null : _save,
-                  child: const Text('Save profile'),
+                  child: Text(tr('Save profile')),
                 ),
               ]),
             ),

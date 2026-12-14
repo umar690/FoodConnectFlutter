@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../models/user_profile.dart';
 import '../repositories/backend.dart';
@@ -142,15 +143,15 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(RiderRatingReminder.message(rider.riderName)),
+        content: Text(trf('Did {name} deliver for you? Rate them', {'name': rider.riderName ?? ''})),
         duration: const Duration(seconds: 8),
-        action: SnackBarAction(label: 'Rate this rider', onPressed: () => _rate(rider)),
+        action: SnackBarAction(label: tr('Rate this rider'), onPressed: () => _rate(rider)),
       ));
   }
 
   @override
   Widget build(BuildContext context) {
-    final label = SelectedCity.instance.city?.cityName ?? 'All Cities';
+    final label = SelectedCity.instance.city?.cityName ?? tr('All Cities');
     final now = DateTime.now();
     final onlineCount = RiderOnline.onlineOnly(_all, now).length;
     final shown = _onlineOnly ? RiderOnline.onlineOnly(_all, now) : RiderOnline.onlineFirst(_all, now);
@@ -160,8 +161,8 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
       list = const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
     } else if (_error != null) {
       list = EmptyCard(_error is NotConfiguredException
-          ? 'The rider directory needs the Firebase connection. Riders appear here once they register and are verified.'
-          : 'Please check your internet connection and try again.');
+          ? tr('The rider directory needs the Firebase connection. Riders appear here once they register and are verified.')
+          : tr('Please check your internet connection and try again.'));
     } else {
       list = Column(children: [
         if (_all.isNotEmpty)
@@ -169,12 +170,12 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
             child: Wrap(spacing: 8, children: [
               ChoiceChip(
-                label: const Text('All riders'),
+                label: Text(tr('All riders')),
                 selected: !_onlineOnly,
                 onSelected: (_) => setState(() => _onlineOnly = false),
               ),
               ChoiceChip(
-                label: Text('🟢 Online today ($onlineCount)'),
+                label: Text(trf('🟢 Online today ({n})', {'n': onlineCount})),
                 selected: _onlineOnly,
                 onSelected: (_) => setState(() => _onlineOnly = true),
               ),
@@ -182,8 +183,9 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
           ),
         if (shown.isEmpty)
           EmptyCard(_onlineOnly && _all.isNotEmpty
-              ? 'No riders in $label have gone online today yet. Tap All riders to call someone anyway.'
-              : 'No verified riders listed in $label yet.'),
+              ? trf('No riders in {city} have gone online today yet. Tap All riders to call someone anyway.',
+                  {'city': label})
+              : trf('No verified riders listed in {city} yet.', {'city': label})),
         for (final r in shown) RiderCard(r, rating: _ratings[r.riderId], onRate: () => _rate(r)),
       ]);
     }
@@ -202,15 +204,15 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Find Food Delivery Riders',
+                  Text(tr('Find Food Delivery Riders'),
                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.secondary)),
                   const SizedBox(height: 6),
-                  const Text('Riders deliver food and also things from stores, pharmacies or parcels in your city. '
+                  Text(tr('Riders deliver food and also things from stores, pharmacies or parcels in your city. '
                       'They have verified their profile and agreed to show their contact details. '
                       'City Food Cart does not assign riders or take bookings — you contact the rider and agree on '
-                      'delivery directly.'),
+                      'delivery directly.')),
                   const SizedBox(height: 6),
-                  Text('What can riders do? ›',
+                  Text(tr('What can riders do? ›'),
                       style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary)),
                   const SizedBox(height: 4),
                   // Tap to check the phone's location again (the city isn't picked by hand).
@@ -225,7 +227,7 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
                           Icon(Icons.place, color: AppColors.secondary),
                           const SizedBox(width: 4),
                           Expanded(
-                              child: Text(UserLocation.instance.checking ? 'Finding your location…' : label,
+                              child: Text(UserLocation.instance.checking ? tr('Finding your location…') : label,
                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
                           UserLocation.instance.checking
                               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
@@ -245,7 +247,7 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
           child: OutlinedButton.icon(
             onPressed: () => _openThenRefresh(RiderRegistrationScreen.open(context)),
             icon: const Icon(Icons.two_wheeler),
-            label: const Text('Register as a Delivery Rider'),
+            label: Text(tr('Register as a Delivery Rider')),
           ),
         ),
         // Riders who registered on this phone can manage their profile from here too.
@@ -259,7 +261,7 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
               child: TextButton.icon(
                 onPressed: () => _openThenRefresh(RiderProfileScreen.open(context, riderId)),
                 icon: const Icon(Icons.manage_accounts_outlined),
-                label: const Text('Manage my rider profile'),
+                label: Text(tr('Manage my rider profile')),
               ),
             );
           },
@@ -281,10 +283,14 @@ class RiderCard extends StatelessWidget {
   final VoidCallback? onRate;
 
   static String vehicleLabel(String? type) => switch (type) {
-        DeliveryRider.vehicleMotorcycle => '🏍 Motorcycle',
-        DeliveryRider.vehicleBicycle => '🚲 Bicycle',
-        _ => 'Other',
+        DeliveryRider.vehicleMotorcycle => tr('🏍 Motorcycle'),
+        DeliveryRider.vehicleBicycle => tr('🚲 Bicycle'),
+        _ => tr('Other'),
       };
+
+  /// "★ 4.6 (12 ratings)" in the app's language.
+  static String ratingLine(RatingSummary s) => trn(s.count, '★ {avg} (1 rating)', '★ {avg} ({n} ratings)',
+      {'avg': RiderRatings.formatAverage(s.average)});
 
   static String initials(String? name) {
     final parts = (name ?? '').trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
@@ -305,10 +311,10 @@ class RiderCard extends StatelessWidget {
     final picked = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('Where do you need delivery?'),
+        title: Text(tr('Where do you need delivery?')),
         children: [
           for (final a in areas) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, a), child: Text(a)),
-          SimpleDialogOption(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Another area…')),
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx, ''), child: Text(tr('Another area…'))),
         ],
       ),
     );
@@ -329,16 +335,16 @@ class RiderCard extends StatelessWidget {
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Your area'),
+        title: Text(tr('Your area')),
         content: TextField(
           controller: input,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'e.g. Model Town'),
+          decoration: InputDecoration(hintText: tr('e.g. Model Town')),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, input.text.trim()), child: const Text('Continue')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, input.text.trim()), child: Text(tr('Continue'))),
         ],
       ),
     );
@@ -350,8 +356,8 @@ class RiderCard extends StatelessWidget {
     final online = RiderOnline.riderIsOnline(r, now);
     final areas = r.serviceAreas.isEmpty ? (r.cityName ?? '') : r.serviceAreas.join(', ');
     final charges = r.deliveryCharges == null
-        ? 'Ask about delivery charges'
-        : 'Delivery charges: ${Formatters.pkr(r.deliveryCharges!)}';
+        ? tr('Ask about delivery charges')
+        : trf('Delivery charges: {amount}', {'amount': Formatters.pkr(r.deliveryCharges!)});
     final rating = this.rating;
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
@@ -382,10 +388,10 @@ class RiderCard extends StatelessWidget {
                 Wrap(spacing: 6, runSpacing: 4, children: [
                   online
                       ? const RiderOnlinePill()
-                      : Pill('Available for deliveries',
+                      : Pill(tr('Available for deliveries'),
                           background: AppColors.secondaryContainer, color: AppColors.secondary),
                   if (RiderNew.isNew(r.createdAt, now))
-                    Pill('New', background: AppColors.primaryContainer, color: AppColors.primaryDark),
+                    Pill(tr('New'), background: AppColors.primaryContainer, color: AppColors.primaryDark),
                 ]),
               ]),
             ),
@@ -397,7 +403,7 @@ class RiderCard extends StatelessWidget {
             ),
             Builder(
               builder: (context) => IconButton(
-                tooltip: 'Share',
+                tooltip: tr('Share'),
                 visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.share_outlined, color: AppColors.textSecondary, size: 20),
                 onPressed: () => ShareText.shareRider(context, r),
@@ -410,14 +416,14 @@ class RiderCard extends StatelessWidget {
             onTap: onRate,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text(rating == null ? RiderRatings.noRatings : RiderRatings.line(rating),
+              child: Text(rating == null ? tr('☆ No ratings yet · tap to rate') : ratingLine(rating),
                   style: TextStyle(
                       color: rating == null ? AppColors.textSecondary : AppColors.primaryDark,
                       fontWeight: FontWeight.w600)),
             ),
           ),
           const SizedBox(height: 4),
-          Text('Areas: $areas'),
+          Text(trf('Areas: {areas}', {'areas': areas})),
           if (notBlank(r.workingHours)) Text(r.workingHours!, style: TextStyle(color: AppColors.textSecondary)),
           Text(charges, style: TextStyle(color: AppColors.textSecondary)),
           if (notBlank(r.phoneNumber)) Text(r.phoneNumber!, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -428,7 +434,7 @@ class RiderCard extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: () => _call(context),
                   icon: const Icon(Icons.call),
-                  label: const Text('Call Rider'),
+                  label: Text(tr('Call Rider')),
                 ),
               ),
             if (notBlank(r.phoneNumber) && notBlank(r.whatsappNumber)) const SizedBox(width: 8),
@@ -447,7 +453,7 @@ class RiderCard extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: onRate,
                 icon: const Icon(Icons.star_outline_rounded),
-                label: const Text('Rate this rider'),
+                label: Text(tr('Rate this rider')),
               ),
             ),
         ]),

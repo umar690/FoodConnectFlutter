@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/news_post.dart';
 import '../notifications/app_notifications.dart';
 import 'settings_screen.dart';
@@ -69,12 +70,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsB
     final items = _items;
     return Scaffold(
       appBar: GradientAppBar(
-        title: const Text('Notifications'),
+        title: Text(tr('Notifications')),
         actions: [
           if (items != null && items.isNotEmpty)
-            IconButton(tooltip: 'Clear all', onPressed: _clear, icon: const Icon(Icons.delete_sweep_outlined)),
+            IconButton(tooltip: tr('Clear all'), onPressed: _clear, icon: const Icon(Icons.delete_sweep_outlined)),
           IconButton(
-            tooltip: 'Notification settings',
+            tooltip: tr('Notification settings'),
             onPressed: () => SettingsScreen.open(context),
             icon: const Icon(Icons.settings_outlined),
           ),
@@ -85,7 +86,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsB
           : ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-                child: Text('News, rider approval and order reminders',
+                child: Text(tr('News, rider approval and order reminders'),
                     style: TextStyle(color: AppColors.textSecondary)),
               ),
               if (!_allowed)
@@ -93,17 +94,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsB
                   margin: const EdgeInsets.only(bottom: 10),
                   child: ListTile(
                     leading: const Icon(Icons.notifications_off_outlined),
-                    title: const Text('Notifications are turned off for this app on your phone.'),
-                    trailing: TextButton(onPressed: _n.openPhoneSettings, child: const Text('Allow')),
+                    title: Text(tr('Notifications are turned off for this app on your phone.')),
+                    trailing: TextButton(onPressed: _n.openPhoneSettings, child: Text(tr('Allow'))),
                   ),
                 ),
               if (items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 48),
+                Padding(
+                  padding: const EdgeInsets.only(top: 48),
                   child: StateMessage(
                     icon: Icons.notifications_none,
-                    title: 'No notifications yet',
-                    body: 'New deals for your city, your rider approval and order reminders will show here.',
+                    title: tr('No notifications yet'),
+                    body: tr('New deals for your city, your rider approval and order reminders will show here.'),
                   ),
                 ),
               for (final i in items) _row(context, i),
@@ -130,7 +131,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsB
         trailing: i.read
             ? null
             : Semantics(
-                label: 'Unread',
+                label: tr('Unread'),
                 child: Container(
                   width: 10,
                   height: 10,

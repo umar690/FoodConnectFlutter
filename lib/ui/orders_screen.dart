@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/user_profile.dart';
 import '../repositories/account_repository.dart';
 import '../utils/formatters.dart';
@@ -19,12 +20,12 @@ class OrdersScreen extends StatefulWidget {
 
   /// "Just now", "5 min ago", "3 hours ago", "2 days ago" or the date.
   static String when(DateTime? sentAt, DateTime now) {
-    if (sentAt == null) return 'Just now';
+    if (sentAt == null) return tr('Just now');
     final d = now.difference(sentAt);
-    if (d.inMinutes < 1) return 'Just now';
-    if (d.inMinutes < 60) return '${d.inMinutes} min ago';
-    if (d.inHours < 24) return '${d.inHours} hour${d.inHours == 1 ? '' : 's'} ago';
-    if (d.inDays < 7) return '${d.inDays} day${d.inDays == 1 ? '' : 's'} ago';
+    if (d.inMinutes < 1) return tr('Just now');
+    if (d.inMinutes < 60) return trf('{n} min ago', {'n': d.inMinutes});
+    if (d.inHours < 24) return trn(d.inHours, '1 hour ago', '{n} hours ago');
+    if (d.inDays < 7) return trn(d.inDays, '1 day ago', '{n} days ago');
     return '${sentAt.day}/${sentAt.month}/${sentAt.year}';
   }
 
@@ -48,21 +49,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
     for (final line in o.lines) {
       body.writeln('• $line');
     }
-    if (o.total > 0) body.write('\nTotal: ${Formatters.pkr(o.total)}');
+    if (o.total > 0) body.write('\n${trf('Total: {amount}', {'amount': Formatters.pkr(o.total)})}');
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(o.restaurantName),
         content: SingleChildScrollView(child: Text(body.toString().trim())),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close'))),
           if (o.restaurantId != null)
             FilledButton(
               onPressed: () {
                 Navigator.pop(ctx);
                 MenuScreen.open(context, o.restaurantId!);
               },
-              child: const Text('Order again'),
+              child: Text(tr('Order again')),
             ),
         ],
       ),
@@ -74,22 +75,22 @@ class _OrdersScreenState extends State<OrdersScreen> {
       await AccountRepository.instance.deleteOrder(o.orderId);
       _reload();
     } catch (e) {
-      if (mounted) showAccountSnack(context, 'Couldn’t save: $e');
+      if (mounted) showAccountSnack(context, trf('Couldn’t save: {error}', {'error': e}));
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: GradientAppBar(title: const Text('My orders')),
+        appBar: GradientAppBar(title: Text(tr('My orders'))),
         body: FutureBuilder<List<PastOrder>>(
           future: _orders,
           builder: (context, snap) {
             if (snap.hasError) {
               return StateMessage(
                 icon: Icons.cloud_off,
-                title: 'Couldn’t load your orders',
-                body: 'Please check your internet connection and try again.',
-                action: 'Try again',
+                title: tr('Couldn’t load your orders'),
+                body: tr('Please check your internet connection and try again.'),
+                action: tr('Try again'),
                 onAction: _reload,
               );
             }
@@ -98,10 +99,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
             }
             final orders = snap.data!;
             if (orders.isEmpty) {
-              return const StateMessage(
+              return StateMessage(
                 icon: Icons.receipt_long_outlined,
-                title: 'No orders yet',
-                body: 'Orders you send to a restaurant on WhatsApp while logged in will appear here.',
+                title: tr('No orders yet'),
+                body: tr('Orders you send to a restaurant on WhatsApp while logged in will appear here.'),
               );
             }
             final now = DateTime.now();
@@ -132,7 +133,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       ),
                       isThreeLine: true,
                       trailing: IconButton(
-                        tooltip: 'Delete',
+                        tooltip: tr('Delete'),
                         icon: const Icon(Icons.delete_outline),
                         onPressed: () => _delete(o),
                       ),

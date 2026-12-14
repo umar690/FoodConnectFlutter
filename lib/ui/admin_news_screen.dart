@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../models/news_post.dart';
 import '../repositories/news_repository.dart';
@@ -52,16 +53,16 @@ class _AdminNewsScreenState extends State<AdminNewsScreen> {
     );
     if (result == null || !mounted) return;
     final (post, photo) = result;
-    if (photo != null) toast(context, 'Uploading photo…');
-    await runAdminChange(context, () => _repo.save(post, newPhoto: photo?.file), done: 'Post saved', then: _load);
+    if (photo != null) toast(context, tr('Uploading photo…'));
+    await runAdminChange(context, () => _repo.save(post, newPhoto: photo?.file), done: tr('Post saved'), then: _load);
   }
 
   void _toggle(NewsPost p, bool on) => runAdminChange(context, () => _repo.setPublished(p.newsId, on),
-      done: on ? 'Post shown' : 'Post hidden', then: _load);
+      done: on ? tr('Post shown') : tr('Post hidden'), then: _load);
 
   Future<void> _delete(NewsPost p) async {
-    if (!await confirmDelete(context, 'Delete post?', '“${p.title}” will be removed from News permanently.')) return;
-    if (mounted) await runAdminChange(context, () => _repo.delete(p.newsId), done: 'Post deleted', then: _load);
+    if (!await confirmDelete(context, tr('Delete post?'), trf('“{title}” will be removed from News permanently.', {'title': p.title}))) return;
+    if (mounted) await runAdminChange(context, () => _repo.delete(p.newsId), done: tr('Post deleted'), then: _load);
   }
 
   Widget _list(bool published) {
@@ -78,16 +79,16 @@ class _AdminNewsScreenState extends State<AdminNewsScreen> {
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.only(top: 8, bottom: 96), children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
           child: Text(
-              'Posts appear in everyone’s News (or only in the chosen city). Use the switch to hide a post '
-              'without deleting it.',
+              tr('Posts appear in everyone’s News (or only in the chosen city). Use the switch to hide a post '
+              'without deleting it.'),
               style: TextStyle(color: AppColors.textSecondary)),
         ),
         if (posts.isEmpty)
           Padding(
             padding: const EdgeInsets.all(32),
-            child: Text(published ? 'No published posts.' : 'No hidden posts.',
+            child: Text(published ? tr('No published posts.') : tr('No hidden posts.'),
                 textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
           ),
         for (final p in posts)
@@ -114,19 +115,19 @@ class _AdminNewsScreenState extends State<AdminNewsScreen> {
       initialIndex: widget.initialTab.clamp(0, 1),
       child: Scaffold(
         appBar: GradientAppBar(
-          title: const Text('News posts'),
+          title: Text(tr('News posts')),
           bottom: TabBar(
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white70,
             indicatorColor: Colors.white,
             tabs: [
-              const Tab(text: 'Published'),
-              Tab(text: waiting > 0 ? 'Hidden ($waiting 🏷️)' : 'Hidden'),
+              Tab(text: tr('Published')),
+              Tab(text: waiting > 0 ? trf('Hidden ({n} 🏷️)', {'n': waiting}) : tr('Hidden')),
             ],
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _edit(), icon: const Icon(Icons.edit_outlined), label: const Text('Write a post')),
+            onPressed: () => _edit(), icon: const Icon(Icons.edit_outlined), label: Text(tr('Write a post'))),
         body: TabBarView(children: [_list(true), _list(false)]),
       ),
     );
@@ -137,8 +138,8 @@ class _AdminNewsScreenState extends State<AdminNewsScreen> {
 String adminNewsSubtitle(NewsPost p, [DateTime? now]) {
   var s = NewsFeed.meta(p, now);
   if (p.fromOwner) {
-    s += ' · 🏷️ From ${p.restaurantName ?? ''}';
-    if (!p.isPublished) s += ' · waiting for approval';
+    s += ' · ${trf('🏷️ From {restaurant}', {'restaurant': p.restaurantName ?? ''})}';
+    if (!p.isPublished) s += ' · ${tr('waiting for approval')}';
   }
   return s;
 }
@@ -199,18 +200,18 @@ class _NewsPostDialogState extends State<_NewsPostDialog> {
   @override
   Widget build(BuildContext context) {
     final t = _title.text.trim(), b = _body.text.trim();
-    final labels = <String?, String>{null: _allCities, for (final c in _cities) c.cityId: c.cityName};
+    final labels = <String?, String>{null: tr(_allCities), for (final c in _cities) c.cityId: c.cityName};
     if (_cityId != null && !labels.containsKey(_cityId)) labels[_cityId] = widget.existing?.cityName ?? _cityId!;
     final hasPhoto = _photo != null || _imageUrl != null;
     return AlertDialog(
-      title: Text(widget.existing == null ? 'Write a post' : 'Edit post'),
+      title: Text(widget.existing == null ? tr('Write a post') : tr('Edit post')),
       content: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (widget.existing?.fromOwner == true)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Text('🏷️ Deal from ${widget.existing!.restaurantName ?? ''}',
+              child: Text(trf('🏷️ Deal from {restaurant}', {'restaurant': widget.existing!.restaurantName ?? ''}),
                   style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
             ),
           TextField(
@@ -218,9 +219,9 @@ class _NewsPostDialogState extends State<_NewsPostDialog> {
             maxLength: NewsPost.maxTitle,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
-                labelText: 'Title',
+                labelText: tr('Title'),
                 border: const OutlineInputBorder(),
-                errorText: _submitted && t.length < NewsPost.minTitle ? 'Please write a title' : null),
+                errorText: _submitted && t.length < NewsPost.minTitle ? tr('Please write a title') : null),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -230,15 +231,15 @@ class _NewsPostDialogState extends State<_NewsPostDialog> {
             maxLines: 8,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
-                labelText: 'Text',
+                labelText: tr('Text'),
                 border: const OutlineInputBorder(),
-                errorText: _submitted && b.isEmpty ? 'Please write the text' : null),
+                errorText: _submitted && b.isEmpty ? tr('Please write the text') : null),
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<String?>(
             initialValue: _cityId,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Show in', border: OutlineInputBorder()),
+            decoration: InputDecoration(labelText: tr('Show in'), border: const OutlineInputBorder()),
             items: [for (final e in labels.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
             onChanged: (v) => setState(() => _cityId = v),
           ),
@@ -256,27 +257,27 @@ class _NewsPostDialogState extends State<_NewsPostDialog> {
             ),
           Row(children: [
             TextButton.icon(
-                onPressed: _pick, icon: const Icon(Icons.add_photo_alternate_outlined), label: const Text('Add photo')),
+                onPressed: _pick, icon: const Icon(Icons.add_photo_alternate_outlined), label: Text(tr('Add photo'))),
             if (hasPhoto)
               TextButton(
                 onPressed: () => setState(() {
                   _photo = null;
                   _imageUrl = null;
                 }),
-                child: const Text('Remove'),
+                child: Text(tr('Remove')),
               ),
           ]),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Show in News'),
+            title: Text(tr('Show in News')),
             value: _published,
             onChanged: (v) => setState(() => _published = v),
           ),
         ]),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _save, child: const Text('Save')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
+        FilledButton(onPressed: _save, child: Text(tr('Save'))),
       ],
     );
   }

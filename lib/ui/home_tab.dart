@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../notifications/app_notifications.dart';
 import '../repositories/app_data.dart';
@@ -42,7 +43,7 @@ class HomeTab extends StatelessWidget {
       builder: (context, _) {
         final city = SelectedCity.instance.city;
         final cityId = city?.cityId;
-        final label = city?.cityName ?? 'All Cities';
+        final label = city?.cityName ?? tr('All Cities');
         final inCity = data.inCity(cityId);
         final featured = RestaurantRepository.featured(data.restaurants, cityId);
         final newest = RestaurantRepository.newest(data.restaurants, cityId, _newLimit);
@@ -50,10 +51,10 @@ class HomeTab extends StatelessWidget {
         String? problem;
         if (!data.loaded && data.error != null) {
           problem = data.error is NotConfiguredException
-              ? 'Restaurant data isn’t connected yet'
-              : 'Couldn’t load restaurants';
+              ? tr('Restaurant data isn’t connected yet')
+              : tr('Couldn’t load restaurants');
         }
-        String emptyOr(String message) => data.loading ? 'Loading restaurants…' : problem ?? message;
+        String emptyOr(String message) => data.loading ? tr('Loading restaurants…') : problem ?? message;
 
         return RefreshIndicator(
           onRefresh: data.reload,
@@ -61,7 +62,7 @@ class HomeTab extends StatelessWidget {
             _header(context, label, cityId),
             // Your last WhatsApp order (shown for a day after sending).
             const _LastOrderCard(),
-            SectionHeader('Restaurant Categories'),
+            SectionHeader(tr('Restaurant Categories')),
             SizedBox(
               height: 104,
               child: ListView(
@@ -77,19 +78,19 @@ class HomeTab extends StatelessWidget {
                 ],
               ),
             ),
-            SectionHeader('Featured Restaurants',
+            SectionHeader(tr('Featured Restaurants'),
                 onSeeAll: () => RestaurantListScreen.open(context, cityId: cityId)),
             if (featured.isEmpty)
-              EmptyCard(emptyOr('No featured restaurants in $label yet.'))
+              EmptyCard(emptyOr(trf('No featured restaurants in {city} yet.', {'city': label})))
             else
               _restaurantStrip(context, featured),
-            const SectionHeader('Popular Food Items'),
+            SectionHeader(tr('Popular Food Items')),
             if (dishes.isEmpty)
-              EmptyCard(emptyOr('Food menus from restaurants in $label will appear here.'))
+              EmptyCard(emptyOr(trf('Food menus from restaurants in {city} will appear here.', {'city': label})))
             else ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text('Dishes offered by the most restaurants in $label',
+                child: Text(trf('Dishes offered by the most restaurants in {city}', {'city': label}),
                     style: TextStyle(color: AppColors.textSecondary)),
               ),
               SizedBox(
@@ -105,24 +106,24 @@ class HomeTab extends StatelessWidget {
             ],
             _banner(
               icon: Icons.delivery_dining,
-              title: 'Find Food Delivery Riders',
-              body: 'Contact verified local riders directly and arrange delivery yourself.',
-              action: 'Find Riders',
+              title: tr('Find Food Delivery Riders'),
+              body: tr('Contact verified local riders directly and arrange delivery yourself.'),
+              action: tr('Find Riders'),
               background: AppGradients.softGreen,
               color: AppColors.secondary,
               onTap: () => Shell.goTo(context, ShellTab.riders),
             ),
-            SectionHeader('Newly Registered Restaurants',
+            SectionHeader(tr('Newly Registered Restaurants'),
                 onSeeAll: () => RestaurantListScreen.open(context, cityId: cityId)),
             if (newest.isEmpty)
-              EmptyCard(emptyOr('No restaurants registered in $label yet.'))
+              EmptyCard(emptyOr(trf('No restaurants registered in {city} yet.', {'city': label})))
             else
               _restaurantStrip(context, newest),
             _banner(
               icon: Icons.storefront,
-              title: 'Own a restaurant?',
-              body: 'List your restaurant and menu on City Food Cart for free.',
-              action: 'Register Restaurant',
+              title: tr('Own a restaurant?'),
+              body: tr('List your restaurant and menu on City Food Cart for free.'),
+              action: tr('Register Restaurant'),
               background: AppGradients.soft,
               color: AppColors.primaryDark,
               onTap: () => RestaurantRegistrationScreen.open(context),
@@ -132,7 +133,9 @@ class HomeTab extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: () => RestaurantListScreen.open(context, cityId: cityId),
                 icon: const Icon(Icons.restaurant),
-                label: Text('Browse ${restaurantCount(inCity.length).replaceFirst('No restaurants yet', 'restaurants')}'),
+                label: Text(inCity.isEmpty
+                    ? tr('Browse restaurants')
+                    : trn(inCity.length, 'Browse 1 restaurant', 'Browse {n} restaurants')),
               ),
             ),
           ]),
@@ -148,13 +151,13 @@ class HomeTab extends StatelessWidget {
         ),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(UserLocation.instance.checking ? 'Finding your location…' : 'Showing restaurants in',
+          Text(UserLocation.instance.checking ? tr('Finding your location…') : tr('Showing restaurants in'),
               style: const TextStyle(color: Colors.white70)),
           Row(children: [
             Expanded(
               child: Semantics(
                 button: true,
-                hint: 'Check my location again',
+                hint: tr('Check my location again'),
                 child: InkWell(
                   onTap: UserLocation.instance.checking ? null : () => checkUserCity(context),
                   child: Row(children: [
@@ -180,7 +183,7 @@ class HomeTab extends StatelessWidget {
               builder: (context, _) {
                 final unread = AppNotifications.instance.unreadCount;
                 return IconButton(
-                  tooltip: unread > 0 ? 'Notifications, $unread unread' : 'Notifications',
+                  tooltip: unread > 0 ? trf('Notifications, {n} unread', {'n': unread}) : tr('Notifications'),
                   style: IconButton.styleFrom(backgroundColor: Colors.white24),
                   onPressed: () => NotificationsScreen.open(context),
                   icon: Badge(
@@ -195,7 +198,7 @@ class HomeTab extends StatelessWidget {
             const SizedBox(width: 8),
             // News & deals (moved off the bottom bar, as on Android).
             IconButton(
-              tooltip: 'News & deals',
+              tooltip: tr('News & deals'),
               style: IconButton.styleFrom(backgroundColor: Colors.white24),
               onPressed: () => NewsScreen.open(context),
               icon: const Icon(Icons.newspaper, color: Colors.white),
@@ -205,7 +208,7 @@ class HomeTab extends StatelessWidget {
               style: plainButtonStyle(Colors.white, foreground: AppColors.palette.deep),
               onPressed: () => MapScreen.open(context, cityId),
               icon: const Icon(Icons.map_outlined, size: 18),
-              label: const Text('Map'),
+              label: Text(tr('Map')),
             ),
           ]),
           const SizedBox(height: 12),
@@ -221,7 +224,7 @@ class HomeTab extends StatelessWidget {
                   Icon(Icons.search, color: AppColors.textSecondary),
                   SizedBox(width: 10),
                   Expanded(
-                      child: Text('Search restaurants or food…',
+                      child: Text(tr('Search restaurants or food…'),
                           style: TextStyle(color: AppColors.textSecondary))),
                 ]),
               ),
@@ -320,7 +323,7 @@ class _DishCard extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
         width: 170,
         child: Card(
-          margin: const EdgeInsets.fromLTRB(4, 4, 8, 8),
+          margin: const EdgeInsetsDirectional.fromSTEB(4, 4, 8, 8),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
             onTap: onTap,
@@ -333,7 +336,7 @@ class _DishCard extends StatelessWidget {
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
                 Text(restaurantCount(dish.restaurantCount),
                     style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                Text('${DishStats.priceRange(dish)}${dish.estimated ? ' (est.)' : ''}',
+                Text('${DishStats.priceRange(dish)}${dish.estimated ? ' ${tr('(est.)')}' : ''}',
                     style: TextStyle(fontSize: 12.5, color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
               ]),
             ),
@@ -392,15 +395,15 @@ class _LastOrderCardState extends State<_LastOrderCard> {
               side: BorderSide(color: AppColors.primary, width: 1.5),
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 8, 6),
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 8, 6),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
                   Expanded(
-                    child: Text('YOUR ORDER',
+                    child: Text(tr('YOUR ORDER'),
                         style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary)),
                   ),
                   IconButton(
-                    tooltip: 'Hide this order',
+                    tooltip: tr('Hide this order'),
                     onPressed: () {
                       LastOrder.instance.dismiss();
                       // Hidden: no "did they confirm?" reminder for it either (as on Android).
@@ -410,7 +413,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                   ),
                 ]),
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsetsDirectional.only(end: 8),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Row(children: [
                       Container(
@@ -442,15 +445,15 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                     const SizedBox(height: 12),
                     // Progress: sent → restaurant confirms on WhatsApp
                     Row(children: [
-                      step('✓ Sent on WhatsApp', AppColors.secondaryContainer, AppColors.secondary),
+                      step(tr('✓ Sent on WhatsApp'), AppColors.secondaryContainer, AppColors.secondary),
                       Expanded(
                         child: Container(
                             height: 2, margin: const EdgeInsets.symmetric(horizontal: 6), color: AppColors.outline),
                       ),
-                      step('Restaurant confirms', AppColors.primaryContainer, AppColors.primaryDark),
+                      step(tr('Restaurant confirms'), AppColors.primaryContainer, AppColors.primaryDark),
                     ]),
                     const SizedBox(height: 8),
-                    Text('The restaurant replies on WhatsApp to confirm your order and delivery time.',
+                    Text(tr('The restaurant replies on WhatsApp to confirm your order and delivery time.'),
                         style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
                     if (hasWhatsApp || hasPhone) ...[
                       const SizedBox(height: 12),
@@ -461,7 +464,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                               style: gradientButtonStyle(AppGradients.rider),
                               onPressed: () => Contact.whatsApp(context, o.whatsapp, LastOrder.askMessage(time)),
                               icon: const Icon(Icons.chat),
-                              label: const Text('Ask for update'),
+                              label: Text(tr('Ask for update')),
                             ),
                           ),
                         if (hasWhatsApp && hasPhone) const SizedBox(width: 10),
@@ -470,7 +473,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                             child: FilledButton.icon(
                               onPressed: () => Contact.dial(context, o.phone),
                               icon: const Icon(Icons.call),
-                              label: const Text('Call'),
+                              label: Text(tr('Call')),
                             ),
                           ),
                       ]),
@@ -479,7 +482,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                       child: TextButton.icon(
                         onPressed: () => MenuScreen.open(context, o.restaurantId),
                         icon: const Icon(Icons.receipt_long_outlined),
-                        label: const Text('Order again'),
+                        label: Text(tr('Order again')),
                       ),
                     ),
                   ]),

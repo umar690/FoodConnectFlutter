@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' hide Category;
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/rider_ratings.dart';
 import 'backend.dart';
@@ -15,7 +16,7 @@ class PhotoUploadException implements Exception {
   final Object cause;
 
   @override
-  String toString() => 'Photo upload failed: $cause';
+  String toString() => trf('Photo upload failed: {error}', {'error': cause});
 }
 
 /// From [RegistrationRepository.registerRider] when this login already has a rider profile.
@@ -24,7 +25,7 @@ class AlreadyRegisteredException implements Exception {
   final String riderId;
 
   @override
-  String toString() => 'Already registered as a rider';
+  String toString() => tr('Already registered as a rider');
 }
 
 /// The restaurant and rider registrations submitted from this device, so their owners can

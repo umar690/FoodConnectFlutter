@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/app_data.dart';
 import '../repositories/places_repository.dart';
@@ -52,7 +53,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _stats = s;
         _statsError = null;
         if (s.starterImported) {
-          _importMessage ??= 'Already imported. Firestore is now the only source of restaurants and menus.';
+          _importMessage ??= tr('Already imported. Firestore is now the only source of restaurants and menus.');
         }
       });
       if (!s.starterImported && !_autoImportTried) {
@@ -74,17 +75,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       setState(() {
         _importing = false;
         _importMessage = automatic
-            ? 'First admin visit: copied the built-in data to Firestore — ${r.restaurants} restaurants, '
-                '${r.menuItems} dishes.'
-            : 'Imported ${r.restaurants} restaurants, ${r.menuItems} dishes, ${r.cities} cities and '
-                '${r.categories} categories.';
+            ? trf('First admin visit: copied the built-in data to Firestore — {restaurants} restaurants, '
+                '{dishes} dishes.', {'restaurants': r.restaurants, 'dishes': r.menuItems})
+            : trf('Imported {restaurants} restaurants, {dishes} dishes, {cities} cities and '
+                '{categories} categories.', {
+                'restaurants': r.restaurants,
+                'dishes': r.menuItems,
+                'cities': r.cities,
+                'categories': r.categories,
+              });
       });
       _loadStats();
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _importing = false;
-        _importMessage = 'Import failed: $e';
+        _importMessage = trf('Import failed: {error}', {'error': e});
       });
     }
   }
@@ -93,12 +99,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Starter data'),
-        content: const Text('Import starter data now? Existing starter restaurants and dishes will be '
-            'overwritten with the bundled versions.'),
+        title: Text(tr('Starter data')),
+        content: Text(tr('Import starter data now? Existing starter restaurants and dishes will be '
+            'overwritten with the bundled versions.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Import')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Import'))),
         ],
       ),
     );
@@ -152,23 +158,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         );
 
     return Scaffold(
-      appBar: GradientAppBar(title: const Text('Administrator')),
+      appBar: GradientAppBar(title: Text(tr('Administrator'))),
       body: RefreshIndicator(
         onRefresh: _loadStats,
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          Text('Signed in as ${_repo.currentEmailUser?.email ?? ''}',
+          Text(trf('Signed in as {email}', {'email': _repo.currentEmailUser?.email ?? ''}),
               style: TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 16),
-          const Text('Overview', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(tr('Overview'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           if (_statsError != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text('Couldn’t load statistics: $_statsError',
+              child: Text(trf('Couldn’t load statistics: {error}', {'error': _statsError}),
                   style: TextStyle(color: Theme.of(context).colorScheme.error)),
             )
           else if (s == null)
-            const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Loading statistics…')),
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(tr('Loading statistics…'))),
           GridView.count(
             crossAxisCount: 3,
             shrinkWrap: true,
@@ -177,47 +183,47 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             crossAxisSpacing: 8,
             childAspectRatio: 1.15,
             children: [
-              tile('Restaurants waiting', s?.restaurantsPending,
+              tile(tr('Restaurants waiting'), s?.restaurantsPending,
                   () => _go(const AdminRestaurantsScreen(initialTab: 0)),
                   highlight: (s?.restaurantsPending ?? 0) > 0),
-              tile('Restaurants live', s?.restaurantsApproved, () => _go(const AdminRestaurantsScreen(initialTab: 1))),
-              tile('Rejected', s?.restaurantsRejected, () => _go(const AdminRestaurantsScreen(initialTab: 2))),
-              tile('Riders waiting', s?.ridersPending, () => _go(const AdminRidersScreen(initialTab: 0)),
+              tile(tr('Restaurants live'), s?.restaurantsApproved, () => _go(const AdminRestaurantsScreen(initialTab: 1))),
+              tile(tr('Rejected'), s?.restaurantsRejected, () => _go(const AdminRestaurantsScreen(initialTab: 2))),
+              tile(tr('Riders waiting'), s?.ridersPending, () => _go(const AdminRidersScreen(initialTab: 0)),
                   highlight: (s?.ridersPending ?? 0) > 0),
-              tile('Riders verified', s?.ridersVerified, () => _go(const AdminRidersScreen(initialTab: 1))),
-              tile('Riders deactivated', s?.ridersDeactivated, () => _go(const AdminRidersScreen(initialTab: 2))),
-              tile('Dishes', s?.menuItems, () => _go(const AdminRestaurantsScreen(initialTab: 1))),
-              tile('Cities', s?.cities, () => _go(const AdminPlacesScreen(categories: false))),
-              tile('Categories', s?.categories, () => _go(const AdminPlacesScreen(categories: true))),
+              tile(tr('Riders verified'), s?.ridersVerified, () => _go(const AdminRidersScreen(initialTab: 1))),
+              tile(tr('Riders deactivated'), s?.ridersDeactivated, () => _go(const AdminRidersScreen(initialTab: 2))),
+              tile(tr('Dishes'), s?.menuItems, () => _go(const AdminRestaurantsScreen(initialTab: 1))),
+              tile(tr('Cities'), s?.cities, () => _go(const AdminPlacesScreen(categories: false))),
+              tile(tr('Categories'), s?.categories, () => _go(const AdminPlacesScreen(categories: true))),
             ],
           ),
           const SizedBox(height: 20),
-          const Text('Manage', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(tr('Manage'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          manage(Icons.add_business_outlined, 'Add restaurant', () async {
+          manage(Icons.add_business_outlined, tr('Add restaurant'), () async {
             await RestaurantRegistrationScreen.openAdmin(context);
             if (mounted) _loadStats();
           }),
-          manage(Icons.storefront_outlined, 'Restaurants & menus', () => _go(const AdminRestaurantsScreen(initialTab: 0))),
-          manage(Icons.two_wheeler, 'Delivery riders', () => _go(const AdminRidersScreen(initialTab: 0))),
-          manage(Icons.location_city_outlined, 'Cities', () => _go(const AdminPlacesScreen(categories: false))),
-          manage(Icons.category_outlined, 'Categories', () => _go(const AdminPlacesScreen(categories: true))),
-          manage(Icons.newspaper, 'News posts', () => _go(const AdminNewsScreen())),
+          manage(Icons.storefront_outlined, tr('Restaurants & menus'), () => _go(const AdminRestaurantsScreen(initialTab: 0))),
+          manage(Icons.two_wheeler, tr('Delivery riders'), () => _go(const AdminRidersScreen(initialTab: 0))),
+          manage(Icons.location_city_outlined, tr('Cities'), () => _go(const AdminPlacesScreen(categories: false))),
+          manage(Icons.category_outlined, tr('Categories'), () => _go(const AdminPlacesScreen(categories: true))),
+          manage(Icons.newspaper, tr('News posts'), () => _go(const AdminNewsScreen())),
           const SizedBox(height: 20),
           Card(
             margin: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Starter data', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                Text(tr('Starter data'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
-                const Text('Copy the bundled cities, categories, the Hasilpur restaurants and their sample menus '
+                Text(tr('Copy the bundled cities, categories, the Hasilpur restaurants and their sample menus '
                     'into Firestore. Running it again updates the same entries (no duplicates) — but it also '
-                    'resets any edits made to those restaurants and dishes.'),
+                    'resets any edits made to those restaurants and dishes.')),
                 const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: _importing ? null : _confirmImport,
-                  child: Text(_importing ? 'Importing…' : 'Import starter data'),
+                  child: Text(_importing ? tr('Importing…') : tr('Import starter data')),
                 ),
                 if (_importMessage != null)
                   Padding(padding: const EdgeInsets.only(top: 8), child: Text(_importMessage!)),
@@ -225,7 +231,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          OutlinedButton.icon(onPressed: _signOut, icon: const Icon(Icons.logout), label: const Text('Sign out')),
+          OutlinedButton.icon(onPressed: _signOut, icon: const Icon(Icons.logout), label: Text(tr('Sign out'))),
         ]),
       ),
     );

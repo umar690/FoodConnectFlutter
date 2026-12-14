@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/registration_repository.dart';
 import '../repositories/rider_ratings_repository.dart';
 import '../utils/rider_online.dart';
-import '../utils/rider_ratings.dart';
 import '../utils/share_text.dart';
 import 'rider_dialogs.dart';
 import 'rider_registration_screen.dart';
@@ -79,11 +79,11 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
           ..publicContactConsent = newPublic;
         _saving = false;
       });
-      toast(context, 'Saved.');
+      toast(context, tr('Saved.'));
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      toast(context, 'Couldn’t save: $e');
+      toast(context, trf('Couldn’t save: {error}', {'error': e}));
     }
   }
 
@@ -93,7 +93,9 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
       final s = (await RiderRatingsRepository.instance.summaries([riderId]))[riderId];
       if (!mounted) return;
       setState(() => _ratingText =
-          s == null ? 'No customer ratings yet.' : 'Your rating from customers: ${RiderRatings.line(s)}');
+          s == null
+          ? tr('No customer ratings yet.')
+          : trf('Your rating from customers: {rating}', {'rating': RiderCard.ratingLine(s)}));
     } catch (_) {
       // Leave it hidden.
     }
@@ -111,11 +113,11 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
         if (online) r.isAvailable = true;
         _saving = false;
       });
-      toast(context, online ? 'You’re online until midnight' : 'You’re offline now');
+      toast(context, online ? tr('You’re online until midnight') : tr('You’re offline now'));
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      toast(context, 'Couldn’t save: $e');
+      toast(context, trf('Couldn’t save: {error}', {'error': e}));
     }
   }
 
@@ -129,15 +131,15 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
     final verified = r.isVerified;
     final online = verified && RiderOnline.riderIsOnline(r, DateTime.now());
     final title = !verified
-        ? 'Waiting for approval'
+        ? tr('Waiting for approval')
         : online
-            ? 'You’re online today'
-            : 'You’re offline';
+            ? tr('You’re online today')
+            : tr('You’re offline');
     final body = !verified
-        ? 'You can go online once the administrator verifies your profile.'
+        ? tr('You can go online once the administrator verifies your profile.')
         : online
-            ? 'Customers see a green Online badge on your card and you’re listed first. It switches off by itself at midnight.'
-            : 'Tap Go online when you’re ready to take deliveries today, so customers know they can call you.';
+            ? tr('Customers see a green Online badge on your card and you’re listed first. It switches off by itself at midnight.')
+            : tr('Tap Go online when you’re ready to take deliveries today, so customers know they can call you.');
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -172,12 +174,12 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
           child: online
               ? OutlinedButton(
                   onPressed: _saving ? null : () => _setOnline(false),
-                  child: const Text('Go offline'),
+                  child: Text(tr('Go offline')),
                 )
               : FilledButton(
                   style: plainButtonStyle(RiderColors.online(context)),
                   onPressed: verified && !_saving ? () => _setOnline(true) : null,
-                  child: const Text('Go online for today'),
+                  child: Text(tr('Go online for today')),
                 ),
         ),
       ]),
@@ -188,15 +190,15 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete your rider profile?'),
-        content: const Text('Your profile and photo will be permanently removed from City Food Cart. '
-            'This can’t be undone.'),
+        title: Text(tr('Delete your rider profile?')),
+        content: Text(tr('Your profile and photo will be permanently removed from City Food Cart. '
+            'This can’t be undone.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
           FilledButton(
             style: plainButtonStyle(Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(tr('Delete')),
           ),
         ],
       ),
@@ -206,20 +208,22 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
     try {
       await _repo.deleteRider(_rider!);
       if (!mounted) return;
-      toast(context, 'Your rider profile was deleted.');
+      toast(context, tr('Your rider profile was deleted.'));
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      toast(context, 'Couldn’t delete: $e');
+      toast(context, trf('Couldn’t delete: {error}', {'error': e}));
     }
   }
 
   String _status(DeliveryRider r) {
-    if (r.deactivatedByAdmin) return 'Turned off by City Food Cart — customers can’t see you.';
-    if (!r.isVerified) return 'Waiting for verification — not shown to customers yet.';
+    if (r.deactivatedByAdmin) return tr('Turned off by City Food Cart — customers can’t see you.');
+    if (!r.isVerified) return tr('Waiting for verification — not shown to customers yet.');
     final visible = r.isAvailable && r.publicContactConsent;
-    return 'Verified — ${visible ? 'Customers can see and contact you.' : 'Hidden — customers can’t see you.'}';
+    return trf('Verified — {status}', {
+      'status': visible ? tr('Customers can see and contact you.') : tr('Hidden — customers can’t see you.'),
+    });
   }
 
   @override
@@ -232,9 +236,9 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
     } else if (_missing) {
       body = StateMessage(
         icon: Icons.two_wheeler,
-        title: 'My Rider Profile',
-        body: 'This profile no longer exists. It may have been deleted.',
-        action: 'Back',
+        title: tr('My Rider Profile'),
+        body: tr('This profile no longer exists. It may have been deleted.'),
+        action: tr('Back'),
         onAction: () => Navigator.pop(context),
       );
     } else {
@@ -260,8 +264,8 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
           ),
         ]),
         const SizedBox(height: 12),
-        Text('Areas: ${r.serviceAreas.join(', ')}'),
-        Text('Phone: ${r.phoneNumber ?? ''}'),
+        Text(trf('Areas: {areas}', {'areas': r.serviceAreas.join(', ')})),
+        Text(trf('Phone: {phone}', {'phone': r.phoneNumber ?? ''})),
         const SizedBox(height: 16),
         _onlineCard(r),
         const SizedBox(height: 12),
@@ -285,12 +289,12 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
           ),
         const SizedBox(height: 8),
         SwitchListTile(
-          title: const Text('Show my contact details publicly'),
+          title: Text(tr('Show my contact details publicly')),
           value: r.publicContactConsent,
           onChanged: _saving ? null : (v) => _save(showPublicly: v),
         ),
         SwitchListTile(
-          title: const Text('Available for deliveries'),
+          title: Text(tr('Available for deliveries')),
           value: r.isAvailable,
           onChanged: _saving ? null : (v) => _save(available: v),
         ),
@@ -298,26 +302,26 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
         OutlinedButton.icon(
           onPressed: _saving ? null : _editDetails,
           icon: const Icon(Icons.edit_outlined),
-          label: const Text('Edit my details'),
+          label: Text(tr('Edit my details')),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
           onPressed: _saving ? null : _delete,
           icon: const Icon(Icons.delete_outline),
-          label: const Text('Delete my profile'),
+          label: Text(tr('Delete my profile')),
         ),
       ]);
     }
     final rider = _rider;
     return Scaffold(
       appBar: GradientAppBar(
-        title: const Text('My Rider Profile'),
+        title: Text(tr('My Rider Profile')),
         actions: [
           if (rider != null && !_loading && !_missing)
             Builder(
               builder: (context) => IconButton(
-                tooltip: 'Share',
+                tooltip: tr('Share'),
                 icon: const Icon(Icons.share),
                 onPressed: () => ShareText.shareRider(context, rider),
               ),
