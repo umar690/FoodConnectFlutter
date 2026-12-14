@@ -1,0 +1,484 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+// Comes with flutter_local_notifications (zonedSchedule takes its TZDateTime).
+import 'package:timezone/timezone.dart' as tz;
+
+import '../repositories/last_order.dart';
+import '../ui/news_screen.dart';
+import '../ui/rider_profile_screen.dart';
+import '../utils/contact.dart';
+import '../utils/formatters.dart';
+
+/// One notification in the in-app list (the Home bell).
+class AppNotification {
+  AppNotification({
+    required this.type,
+    required this.title,
+    required this.body,
+    required this.at,
+    this.target,
+    this.read = false,
+  });
+
+  final String type;
+  final String title;
+  final String body;
+  final DateTime at;
+
+  /// News: unused; rider: the rider id; order: unused.
+  final String? target;
+  bool read;
+
+  Map<String, dynamic> toMap() => {
+        'type': type,
+        'title': title,
+        'body': body,
+        'at': at.millisecondsSinceEpoch,
+        if (target != null) 'target': target,
+        'read': read,
+      };
+
+  static AppNotification? fromMap(Object? o) {
+    if (o is! Map) return null;
+    String s(String k, String d) => o[k] is String ? o[k] as String : d;
+    final at = o['at'];
+    return AppNotification(
+      type: s('type', AppNotifications.typeNews),
+      title: s('title', ''),
+      body: s('body', ''),
+      at: DateTime.fromMillisecondsSinceEpoch(at is num ? at.toInt() : 0),
+      target: o['target'] is String ? o['target'] as String : null,
+      read: o['read'] == true,
+    );
+  }
+}
+
+/// Phone notifications and the in-app list behind the Home bell, as on Android. Every
+/// notification is kept in the list (newest first, at most [maxItems]); it is also shown on the
+/// phone when its type is switched on in Settings and the phone allows notifications.
+class AppNotifications extends ChangeNotifier {
+  AppNotifications._();
+
+  static final instance = AppNotifications._();
+
+  static const typeNews = 'news';
+  static const typeRider = 'rider';
+  static const typeOrder = 'order';
+  static const types = [typeNews, typeRider, typeOrder];
+
+  static const maxItems = 30;
+
+  /// The order reminder, 30 minutes after an order is sent.
+  static const orderReminderDelay = Duration(minutes: 30);
+  static const _orderNotificationId = 4102;
+  static const _askAction = 'ask';
+
+  static const _kItems = 'app_notifications.items';
+  static const _kEnabled = 'app_notifications.enabled_';
+  static const _kNextId = 'app_notifications.next_id';
+  static const _kAsked = 'app_notifications.asked_permission';
+  static const _kPendingOrder = 'app_notifications.pending_order';
+
+  /// Set on MaterialApp, so a tapped phone notification can open its screen.
+  static final navigatorKey = GlobalKey<NavigatorState>();
+
+  List<AppNotification> _items = [];
+  final Map<String, bool> _enabled = {for (final t in types) t: true};
+  bool _loaded = false;
+  Future<void>? _loading;
+
+  FlutterLocalNotificationsPlugin? _plugin;
+  Future<void>? _init;
+
+  /// Called by the tabs to show Home (order reminder); null until the tabs are up.
+  VoidCallback? _openHome;
+  String? _pendingPayload;
+  Timer? _orderTimer;
+
+  List<AppNotification> get items => List.unmodifiable(_items);
+
+  int get unreadCount => _items.where((i) => !i.read).length;
+
+  bool isEnabled(String type) => _enabled[type] ?? true;
+
+  // ---------------------------------------------------------------- start-up
+
+  /// Reads the saved list and switches once.
+  Future<void> load() => _loading ??= _load();
+
+  Future<void> _load() async {
+    final p = await SharedPreferences.getInstance();
+    _items = fromJson(p.getString(_kItems));
+    for (final t in types) {
+      _enabled[t] = p.getBool('$_kEnabled$t') ?? true;
+    }
+    _loaded = true;
+    notifyListeners();
+  }
+
+  static bool get _supported =>
+      !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+
+  /// Sets up phone notifications (channels, tap handling). Never asks for permission; see
+  /// [askOnce]. Does nothing where the plugin isn't available (tests, desktop).
+  Future<void> init() => _init ??= _initPlugin();
+
+  Future<void> _initPlugin() async {
+    await load();
+    if (!_supported) return;
+    try {
+      final plugin = FlutterLocalNotificationsPlugin();
+      await plugin.initialize(
+        settings: InitializationSettings(
+          android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
+          iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+            notificationCategories: [
+              DarwinNotificationCategory(typeOrder, actions: [
+                DarwinNotificationAction.plain(_askAction, 'Ask for update',
+                    options: {DarwinNotificationActionOption.foreground}),
+              ]),
+            ],
+          ),
+        ),
+        onDidReceiveNotificationResponse: (r) => _route(r.payload, r.actionId),
+      );
+      final android = plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      for (final (id, name) in [
+        (typeNews, 'News and deals'),
+        (typeRider, 'Rider profile'),
+        (typeOrder, 'Order reminders'),
+      ]) {
+        await android?.createNotificationChannel(AndroidNotificationChannel(id, name));
+      }
+      _plugin = plugin;
+      // Opened by tapping a notification while the app was closed.
+      final launch = await plugin.getNotificationAppLaunchDetails();
+      final response = launch?.notificationResponse;
+      if (launch?.didNotificationLaunchApp == true && response != null) {
+        _route(response.payload, response.actionId);
+      }
+    } catch (e) {
+      debugPrint('Notifications: $e');
+      _plugin = null;
+    }
+  }
+
+  /// Android 13+ and iPhone: asks once (after the city is found) to allow news, rider and order
+  /// notifications.
+  Future<void> askOnce(BuildContext context) async {
+    await _init;
+    final plugin = _plugin;
+    if (plugin == null) return;
+    final p = await SharedPreferences.getInstance();
+    if (p.getBool(_kAsked) ?? false) return;
+    try {
+      if (await phoneAllows()) return;
+      await p.setBool(_kAsked, true);
+      await plugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestNotificationsPermission();
+      await plugin
+          .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
+          ?.requestPermissions(alert: true, badge: true, sound: true);
+    } catch (e) {
+      debugPrint('Notifications permission: $e');
+    }
+  }
+
+  /// Whether the phone lets the app show notifications at all (false without the plugin).
+  Future<bool> phoneAllows() async {
+    final plugin = _plugin;
+    if (plugin == null) return false;
+    try {
+      final android = plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (android != null) return await android.areNotificationsEnabled() ?? false;
+      final ios = plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+      if (ios != null) return (await ios.checkPermissions())?.isEnabled ?? false;
+    } catch (_) {
+      // treat as not allowed
+    }
+    return false;
+  }
+
+  /// The phone's notification settings for this app.
+  Future<void> openPhoneSettings() async {
+    final plugin = _plugin;
+    if (plugin == null) return;
+    try {
+      await (plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+              ?.openAppNotificationSettings() ??
+          plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
+              ?.openAppNotificationSettings());
+    } catch (_) {
+      // nothing to open
+    }
+  }
+
+  // ---------------------------------------------------------------- settings
+
+  Future<void> setEnabled(String type, bool enabled) async {
+    await load();
+    _enabled[type] = enabled;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('$_kEnabled$type', enabled);
+    if (type == typeOrder && !enabled) await cancelOrderReminder();
+  }
+
+  // ---------------------------------------------------------------- posting
+
+  /// Adds to the list and, if switched on and allowed, shows it on the phone.
+  Future<void> post(String type, String title, String body, {String? target, bool phone = true}) async {
+    await load();
+    final item = AppNotification(type: type, title: title, body: body, at: DateTime.now(), target: target);
+    await _save(addNewest(_items, item, maxItems));
+    final plugin = _plugin;
+    if (!phone || plugin == null || !isEnabled(type)) return;
+    try {
+      final p = await SharedPreferences.getInstance();
+      final id = p.getInt(_kNextId) ?? 1;
+      await p.setInt(_kNextId, id >= 100000 ? 1 : id + 1);
+      await plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: _details(type),
+        payload: payload(type, target),
+      );
+    } catch (e) {
+      // Not allowed or removed meanwhile; it stays in the in-app list.
+      debugPrint('Notification: $e');
+    }
+  }
+
+  static NotificationDetails _details(String type, {bool askAction = false}) {
+    const names = {typeNews: 'News and deals', typeRider: 'Rider profile', typeOrder: 'Order reminders'};
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        type,
+        names[type] ?? type,
+        styleInformation: const BigTextStyleInformation(''),
+        actions: askAction
+            ? const [AndroidNotificationAction(_askAction, 'Ask for update', showsUserInterface: true)]
+            : null,
+      ),
+      iOS: DarwinNotificationDetails(categoryIdentifier: askAction ? typeOrder : null),
+    );
+  }
+
+  /// "type|target", carried by the phone notification to where tapping it leads.
+  static String payload(String type, String? target) => '$type|${target ?? ''}';
+
+  static (String type, String? target) parsePayload(String? payload) {
+    if (payload == null || payload.isEmpty) return (typeOrder, null);
+    final i = payload.indexOf('|');
+    if (i < 0) return (payload, null);
+    final target = payload.substring(i + 1);
+    return (payload.substring(0, i), target.isEmpty ? null : target);
+  }
+
+  // ---------------------------------------------------------------- order reminder
+
+  /// "Did `restaurant` confirm your order?" 30 minutes after [sentAt] (replaces an earlier
+  /// reminder). [time] is the sending time as shown to the user.
+  Future<void> scheduleOrderReminder({
+    required String restaurantName,
+    required double total,
+    required DateTime sentAt,
+    required String time,
+  }) async {
+    await load();
+    await _init;
+    await cancelOrderReminder();
+    if (!isEnabled(typeOrder)) return;
+    final title = orderTitle(restaurantName);
+    final body = orderBody(time, total);
+    final fireAt = sentAt.add(orderReminderDelay);
+    final p = await SharedPreferences.getInstance();
+    await p.setString(
+        _kPendingOrder, jsonEncode({'at': fireAt.millisecondsSinceEpoch, 'title': title, 'body': body}));
+    _armOrderTimer(fireAt);
+    final plugin = _plugin;
+    if (plugin == null) return;
+    try {
+      await plugin.zonedSchedule(
+        id: _orderNotificationId,
+        scheduledDate: tz.TZDateTime.from(fireAt, tz.UTC),
+        notificationDetails: _details(typeOrder, askAction: true),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: title,
+        body: body,
+        payload: payload(typeOrder, null),
+      );
+    } catch (e) {
+      debugPrint('Order reminder: $e');
+    }
+  }
+
+  /// Stops the reminder (order card dismissed, reminders switched off, or a newer order).
+  Future<void> cancelOrderReminder() async {
+    _orderTimer?.cancel();
+    _orderTimer = null;
+    final p = await SharedPreferences.getInstance();
+    await p.remove(_kPendingOrder);
+    try {
+      await _plugin?.cancel(id: _orderNotificationId);
+    } catch (_) {
+      // nothing scheduled
+    }
+  }
+
+  static String orderTitle(String restaurantName) => 'Did $restaurantName confirm your order?';
+
+  static String orderBody(String time, double total) =>
+      'Sent at $time · ${Formatters.pkr(total)}. If they haven’t replied, ask for an update on WhatsApp.';
+
+  /// The phone showed the reminder by itself; put it in the in-app list once it is due
+  /// (called on start, on return to the app, and by a timer while the app is open).
+  Future<void> catchUpOrderReminder([DateTime? now]) async {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString(_kPendingOrder);
+    if (raw == null) return;
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      final at = DateTime.fromMillisecondsSinceEpoch((m['at'] as num).toInt());
+      if ((now ?? DateTime.now()).isBefore(at)) {
+        _armOrderTimer(at);
+        return;
+      }
+      await p.remove(_kPendingOrder);
+      await post(typeOrder, m['title'] as String? ?? '', m['body'] as String? ?? '', phone: false);
+    } catch (_) {
+      await p.remove(_kPendingOrder);
+    }
+  }
+
+  void _armOrderTimer(DateTime at) {
+    _orderTimer?.cancel();
+    final wait = at.difference(DateTime.now());
+    _orderTimer = Timer(wait.isNegative ? Duration.zero : wait + const Duration(seconds: 1), catchUpOrderReminder);
+  }
+
+  // ---------------------------------------------------------------- opening
+
+  /// The tabs are up: tapping a notification can open Home now.
+  void attachShell(VoidCallback openHome) {
+    _openHome = openHome;
+    final pending = _pendingPayload;
+    _pendingPayload = null;
+    if (pending != null) _route(pending, null);
+  }
+
+  void detachShell(VoidCallback openHome) {
+    if (_openHome == openHome) _openHome = null;
+  }
+
+  void _route(String? payload, String? actionId) {
+    final context = navigatorKey.currentContext;
+    if (_openHome == null || context == null) {
+      _pendingPayload = payload ?? AppNotifications.payload(typeOrder, null);
+      return;
+    }
+    final (type, target) = parsePayload(payload);
+    if (type == typeOrder && actionId == _askAction) {
+      _askForUpdate(context);
+      return;
+    }
+    open(context, type, target);
+  }
+
+  /// Where tapping a notification (on the phone or in the list) leads.
+  void open(BuildContext context, String type, String? target) {
+    if (type == typeNews) {
+      NewsScreen.open(context);
+    } else if (type == typeRider && target != null) {
+      RiderProfileScreen.open(context, target);
+    } else {
+      // Order reminder: Home shows the order card with "Ask for update".
+      _openHome?.call();
+    }
+  }
+
+  Future<void> _askForUpdate(BuildContext context) async {
+    _openHome?.call();
+    await LastOrder.instance.load();
+    final o = LastOrder.instance.current(DateTime.now());
+    if (o == null || !context.mounted) return;
+    final time = MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(o.sentAt),
+        alwaysUse24HourFormat: MediaQuery.maybeAlwaysUse24HourFormatOf(context) ?? false);
+    await Contact.whatsApp(context, o.whatsapp, LastOrder.askMessage(time));
+  }
+
+  // ---------------------------------------------------------------- the list
+
+  Future<void> markAllRead() async {
+    await load();
+    if (_items.every((i) => i.read)) return;
+    await _save([for (final i in _items) i..read = true]);
+  }
+
+  Future<void> clear() async {
+    await load();
+    await _save([]);
+    try {
+      // Keeps a scheduled order reminder (cancelAll would remove it too).
+      final active = await _plugin?.getActiveNotifications() ?? const <ActiveNotification>[];
+      for (final n in active) {
+        if (n.id != null) await _plugin?.cancel(id: n.id!);
+      }
+    } catch (_) {
+      // nothing shown
+    }
+  }
+
+  Future<void> _save(List<AppNotification> items) async {
+    _items = items;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kItems, toJson(items));
+  }
+
+  /// Newest first, at most [max].
+  static List<AppNotification> addNewest(List<AppNotification> items, AppNotification item, int max) =>
+      [item, ...items].take(max).toList();
+
+  static String toJson(List<AppNotification> items) => jsonEncode([for (final i in items) i.toMap()]);
+
+  static List<AppNotification> fromJson(String? json) {
+    if (json == null || json.isEmpty) return [];
+    try {
+      final list = jsonDecode(json);
+      if (list is! List) return [];
+      return [for (final o in list) ?AppNotification.fromMap(o)];
+    } catch (_) {
+      return []; // damaged list: start again
+    }
+  }
+
+  @visibleForTesting
+  void resetForTest() {
+    _items = [];
+    for (final t in types) {
+      _enabled[t] = true;
+    }
+    _loaded = false;
+    _loading = null;
+    _openHome = null;
+    _pendingPayload = null;
+    _orderTimer?.cancel();
+    _orderTimer = null;
+    _init = null;
+    _plugin = null;
+  }
+
+  @visibleForTesting
+  bool get isLoaded => _loaded;
+}

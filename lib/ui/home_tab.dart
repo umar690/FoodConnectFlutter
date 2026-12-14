@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
+import '../notifications/app_notifications.dart';
 import '../repositories/app_data.dart';
 import '../repositories/backend.dart';
 import '../repositories/data_repository.dart';
@@ -16,6 +17,7 @@ import 'location_check.dart';
 import 'map_screen.dart';
 import 'menu_screen.dart';
 import 'news_screen.dart';
+import 'notifications_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'restaurant_list_screen.dart';
 import 'restaurant_registration_screen.dart';
@@ -172,6 +174,25 @@ class HomeTab extends StatelessWidget {
                 ),
               ),
             ),
+            // Notifications, with a dot while there are unread ones.
+            ListenableBuilder(
+              listenable: AppNotifications.instance..load(),
+              builder: (context, _) {
+                final unread = AppNotifications.instance.unreadCount;
+                return IconButton(
+                  tooltip: unread > 0 ? 'Notifications, $unread unread' : 'Notifications',
+                  style: IconButton.styleFrom(backgroundColor: Colors.white24),
+                  onPressed: () => NotificationsScreen.open(context),
+                  icon: Badge(
+                    isLabelVisible: unread > 0,
+                    smallSize: 9,
+                    backgroundColor: Colors.redAccent,
+                    child: const Icon(Icons.notifications_none, color: Colors.white),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(width: 8),
             // News & deals (moved off the bottom bar, as on Android).
             IconButton(
               tooltip: 'News & deals',
@@ -380,7 +401,11 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                   ),
                   IconButton(
                     tooltip: 'Hide this order',
-                    onPressed: LastOrder.instance.dismiss,
+                    onPressed: () {
+                      LastOrder.instance.dismiss();
+                      // Hidden: no "did they confirm?" reminder for it either (as on Android).
+                      AppNotifications.instance.cancelOrderReminder();
+                    },
                     icon: Icon(Icons.close, size: 20, color: AppColors.textSecondary),
                   ),
                 ]),

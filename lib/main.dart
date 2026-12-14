@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n/app_language.dart';
+
+import 'notifications/app_notifications.dart';
 import 'repositories/backend.dart';
 import 'repositories/map_places.dart';
 import 'repositories/places_repository.dart';
@@ -12,6 +15,9 @@ import 'ui/theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ThemeSettings.instance.load();
+  await AppLanguage.instance.load();
+  // Phone notifications (news, rider approval, order reminder); doesn't hold up the splash.
+  AppNotifications.instance.init();
   runApp(const FoodConnectApp());
 }
 
@@ -32,18 +38,40 @@ class _FoodConnectAppState extends State<FoodConnectApp> with WidgetsBindingObse
     super.initState();
     _apply();
     _settings.addListener(_changed);
+    AppLanguage.instance.addListener(_languageChanged);
     WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
     _settings.removeListener(_changed);
+    AppLanguage.instance.removeListener(_languageChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangePlatformBrightness() => _changed();
+
+  /// The phone's language changed (matters when "Phone's language" is chosen).
+  @override
+  void didChangeLocales(List<Locale>? locales) => _languageChanged();
+
+  /// Texts come from tr() while building, so rebuild every screen in the new language.
+  void _languageChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _rebuildAll();
+  }
+
+  void _rebuildAll() {
+    void rebuild(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(rebuild);
+    }
+
+    (context as Element).visitChildren(rebuild);
+  }
 
   /// Returns true when the colors changed.
   bool _apply() {
@@ -69,8 +97,14 @@ class _FoodConnectAppState extends State<FoodConnectApp> with WidgetsBindingObse
   Widget build(BuildContext context) => MaterialApp(
         title: 'City Food Cart',
         debugShowCheckedModeBanner: false,
+        // Lets a tapped phone notification open its screen.
+        navigatorKey: AppNotifications.navigatorKey,
         theme: buildTheme(),
         themeAnimationDuration: Duration.zero,
+        // English or Urdu (right to left), chosen in Settings → Language.
+        locale: AppLanguage.instance.locale,
+        supportedLocales: AppLanguage.supportedLocales,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: const StartUp(),
       );
 }

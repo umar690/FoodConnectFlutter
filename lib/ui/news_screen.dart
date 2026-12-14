@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/news_post.dart';
+import '../notifications/update_checks.dart';
 import '../repositories/backend.dart';
 import '../repositories/news_repository.dart';
 import '../repositories/selected_city.dart';
@@ -34,6 +35,8 @@ class _NewsScreenState extends State<NewsScreen> {
   Future<void> _load() async {
     try {
       final posts = await NewsRepository.instance.news(SelectedCity.instance.city?.cityId);
+      // Seen here: no notification for these posts later.
+      NewsSeen.markKnown(posts);
       if (!mounted) return;
       setState(() {
         _posts = posts;

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../l10n/app_language.dart';
+import '../notifications/app_notifications.dart';
 import '../repositories/order_cart.dart';
 import '../repositories/selected_city.dart';
 import '../repositories/user_location.dart';
@@ -65,7 +67,7 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: GradientAppBar(title: const Text('Settings')),
       body: ListenableBuilder(
-        listenable: Listenable.merge([settings, SelectedCity.instance, UserLocation.instance]),
+        listenable: Listenable.merge([settings, AppLanguage.instance, SelectedCity.instance, UserLocation.instance]),
         builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
           const FormSection('Appearance'),
           SegmentedButton<ThemeMode>(
@@ -88,6 +90,13 @@ class SettingsScreen extends StatelessWidget {
                         : 'Light colors all the time.',
                 style: TextStyle(color: AppColors.textSecondary)),
           ),
+          FormSection(tr('Language')),
+          _SettingRow(
+            icon: Icons.translate,
+            title: tr('Language'),
+            subtitle: _languageName(AppLanguage.instance.code),
+            onTap: () => _pickLanguage(context),
+          ),
           const FormSection('Color theme'),
           for (final p in AppPalette.all)
             _PaletteTile(p, selected: p == settings.palette, onTap: () => settings.setPalette(p)),
@@ -100,6 +109,8 @@ class SettingsScreen extends StatelessWidget {
                 : '${SelectedCity.instance.city?.cityName ?? 'All Cities'} · tap to check your location again',
             onTap: UserLocation.instance.checking ? null : () => checkUserCity(context),
           ),
+          const FormSection('Notifications'),
+          const _NotificationSwitches(),
           const FormSection('Carts'),
           ListenableBuilder(
             listenable: OrderCarts.instance,
@@ -153,6 +164,74 @@ Future<void> _confirmClearCarts(BuildContext context) async {
   if (ok != true || !context.mounted) return;
   OrderCarts.instance.clearAll();
   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Carts cleared')));
+}
+
+/// News, rider approval and order reminder on or off (saved on this phone).
+class _NotificationSwitches extends StatefulWidget {
+  const _NotificationSwitches();
+
+  @override
+  State<_NotificationSwitches> createState() => _NotificationSwitchesState();
+}
+
+class _NotificationSwitchesState extends State<_NotificationSwitches> {
+  final _n = AppNotifications.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _n.load();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: _n,
+        builder: (context, _) => Column(children: [
+          for (final (type, icon, title, what) in const [
+            (AppNotifications.typeNews, Icons.newspaper, 'News and deals', 'new posts for your city'),
+            (AppNotifications.typeRider, Icons.delivery_dining_outlined, 'Rider approval',
+                'when your rider profile is approved'),
+            (AppNotifications.typeOrder, Icons.receipt_long_outlined, 'Order reminder',
+                '30 minutes after sending an order'),
+          ])
+            Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: SwitchListTile(
+                secondary: GradientIconCircle(icon),
+                title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text('${_n.isEnabled(type) ? 'On' : 'Off'} · $what'),
+                value: _n.isEnabled(type),
+                onChanged: (on) => _n.setEnabled(type, on),
+              ),
+            ),
+        ]),
+      );
+}
+
+String _languageName(String code) => switch (code) {
+      'en' => 'English',
+      'ur' => 'اردو',
+      _ => tr('Phone’s language'),
+    };
+
+/// Phone's language, English or Urdu; the whole app switches at once (Urdu right to left).
+Future<void> _pickLanguage(BuildContext context) async {
+  final current = AppLanguage.instance.code;
+  final picked = await showDialog<String>(
+    context: context,
+    builder: (c) => SimpleDialog(
+      title: Text(tr('Language')),
+      children: [
+        for (final code in const ['', 'en', 'ur'])
+          ListTile(
+            leading: Icon(code == current ? Icons.radio_button_checked : Icons.radio_button_off),
+            title: Text(_languageName(code)),
+            onTap: () => Navigator.pop(c, code),
+          ),
+      ],
+    ),
+  );
+  if (picked != null) await AppLanguage.instance.set(picked);
 }
 
 /// One settings row; without [onTap] it is plain text (no arrow).

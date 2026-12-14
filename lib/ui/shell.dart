@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../notifications/app_notifications.dart';
+import '../notifications/update_checks.dart';
 import '../repositories/account_repository.dart';
 import '../repositories/app_data.dart';
 import '../repositories/order_cart.dart';
@@ -45,13 +47,26 @@ class MainShellState extends State<MainShell> {
     // Follow the customer's login (Profile tab, favourites hearts).
     AccountRepository.instance.start();
     // Show the restaurants in the user's city (asks for location access the first time).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) checkUserCity(context);
+    // Then, once, ask to allow notifications (as on Android, after the city check).
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await checkUserCity(context);
+      if (mounted) await AppNotifications.instance.askOnce(context);
     });
+    // A tapped notification can open Home now (order reminder), or its own screen.
+    AppNotifications.instance.attachShell(_openHome);
+    // News and rider approval: now and whenever the app comes back to the screen.
+    UpdateChecks.instance.start();
+  }
+
+  void _openHome() {
+    if (mounted) goTo(ShellTab.home);
   }
 
   @override
   void dispose() {
+    AppNotifications.instance.detachShell(_openHome);
+    UpdateChecks.instance.stop();
     _query.dispose();
     _searchFocus.dispose();
     super.dispose();

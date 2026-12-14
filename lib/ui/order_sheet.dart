@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
 import '../models/user_profile.dart';
+import '../notifications/app_notifications.dart';
 import '../repositories/account_repository.dart';
 import '../repositories/last_order.dart';
 import '../repositories/order_cart.dart';
@@ -81,6 +82,7 @@ class _OrderSheetState extends State<_OrderSheet> {
     final message = c.message(pricesEstimated: r.menuIsSample, note: _note.text, customerName: _customerName);
     Contact.whatsApp(context, r.whatsappNumber, message);
     // For the order card on Home (this phone, guests too).
+    final sentAt = DateTime.now();
     LastOrder.instance.save(
       restaurantId: r.restaurantId,
       restaurantName: r.restaurantName,
@@ -88,6 +90,15 @@ class _OrderSheetState extends State<_OrderSheet> {
       whatsapp: r.whatsappNumber,
       cartLines: c.lines,
       total: c.total,
+      now: sentAt,
+    );
+    // "Did they confirm?" 30 minutes later (replaces the reminder for an earlier order).
+    AppNotifications.instance.scheduleOrderReminder(
+      restaurantName: r.restaurantName ?? '',
+      total: c.total,
+      sentAt: sentAt,
+      time: MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(sentAt),
+          alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context)),
     );
     // Logged in: keep it in "My orders".
     AccountRepository.instance.addOrder(PastOrder.toMap(
