@@ -52,7 +52,7 @@ class NotAvailableDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final names = CityRepository.instance.popularCities.map((c) => c.cityName).toList();
+    final names = CityRepository.instance.supportedCities.map((c) => c.cityName).toList();
     final served = names.length < 2
         ? names.join()
         : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
@@ -60,7 +60,7 @@ class NotAvailableDialog extends StatelessWidget {
       LocationProblem.outside => (
           Icons.wrong_location_outlined,
           'Currently not available in your city',
-          'FoodConnect Pakistan is available in $served only. We hope to come to your city soon. '
+          'City Food Cart is available in $served only. We hope to come to your city soon. '
               'You can still browse one of these cities:'
         ),
       LocationProblem.off => (
@@ -88,7 +88,7 @@ class NotAvailableDialog extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(body, style: TextStyle(color: AppColors.textSecondary)),
             const SizedBox(height: 12),
-            for (final c in CityRepository.instance.popularCities)
+            for (final c in CityRepository.instance.supportedCities)
               Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(

@@ -6,6 +6,7 @@ import '../repositories/map_places.dart';
 import '../repositories/places_repository.dart';
 import '../repositories/selected_city.dart';
 import '../utils/formatters.dart';
+import '../utils/opening_hours.dart';
 import 'map_screen.dart';
 import 'menu_screen.dart';
 import 'restaurant_details_screen.dart';
@@ -32,15 +33,27 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
   late final filter = RestaurantFilter(
       cityId: widget.cityId ?? SelectedCity.instance.city?.cityId, category: widget.category, area: widget.area);
 
-  /// Category, area or delivery filters are set (the city comes from the phone's location).
-  bool get _hasExtraFilters => filter.category != null || filter.area != null || filter.deliveryOnly;
+  /// Only restaurants open right now (unknown timings count as not open).
+  bool _openNowOnly = false;
+
+  /// Category, area, delivery or open-now filters are set (the city comes from the phone's location).
+  bool get _hasExtraFilters =>
+      filter.category != null || filter.area != null || filter.deliveryOnly || _openNowOnly;
 
   /// Clears every filter except the user's city.
   void _clearFilters() => setState(() {
         final city = filter.cityId;
         filter.clear();
         filter.cityId = city;
+        _openNowOnly = false;
       });
+
+  List<Restaurant> _apply(List<Restaurant> restaurants) {
+    final shown = filter.apply(restaurants);
+    if (!_openNowOnly) return shown;
+    final now = DateTime.now();
+    return shown.where((r) => OpeningHours.isOpenAt(r.openingTime, r.closingTime, now) == true).toList();
+  }
   final data = AppData.instance;
 
   @override
@@ -89,7 +102,7 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
   Widget build(BuildContext context) {
     final city = CityRepository.instance.findById(filter.cityId);
     final cityName = city?.cityName ?? 'All Cities';
-    final shown = filter.apply(data.restaurants);
+    final shown = _apply(data.restaurants);
     final count = restaurantCount(shown.length);
     return Scaffold(
       appBar: GradientAppBar(
@@ -117,6 +130,7 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
             _chip(filter.area == null ? 'Area' : 'Area: ${filter.area}', filter.area != null, _pickArea),
             _chip('Delivery available', filter.deliveryOnly,
                 () => setState(() => filter.deliveryOnly = !filter.deliveryOnly)),
+            _chip('Open now', _openNowOnly, () => setState(() => _openNowOnly = !_openNowOnly)),
             if (_hasExtraFilters)
               ActionChip(
                 avatar: const Icon(Icons.close, size: 16),
@@ -141,21 +155,33 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
         ),
       );
 
+  /// A message that can still be pulled down to reload.
+  Widget _pullable(Widget message) => RefreshIndicator(
+        onRefresh: data.reload,
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(constraints: BoxConstraints(minHeight: box.maxHeight), child: message),
+          ),
+        ),
+      );
+
   Widget _body(List<Restaurant> shown) {
-    if (!data.loaded && data.error != null) return StateMessage.error(data.error!, data.reload);
+    if (!data.loaded && data.error != null) return _pullable(StateMessage.error(data.error!, data.reload));
     if (!data.loaded) return const Center(child: CircularProgressIndicator());
     if (shown.isEmpty) {
-      return StateMessage(
+      return _pullable(StateMessage(
         icon: Icons.restaurant,
         title: 'No restaurants found',
         body: 'No approved restaurants match these filters yet. Try clearing the filters.',
         action: _hasExtraFilters ? 'Clear filters' : null,
         onAction: _hasExtraFilters ? _clearFilters : null,
-      );
+      ));
     }
     return RefreshIndicator(
       onRefresh: data.reload,
       child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 16),
         itemCount: shown.length,
         itemBuilder: (context, i) => RestaurantCard(

@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../models/models.dart';
 import '../utils/map_places_parser.dart';
 import 'backend.dart';
+import 'google_places.dart';
 import 'places_repository.dart';
 
 /// Downloads food places from OpenStreetMap (free, no API key).
@@ -16,8 +17,9 @@ class MapPlacesDownloader {
   MapPlacesDownloader._();
 
   static const radiusMeters = 10000;
-  static const maxPlaces = 400;
-  static const _userAgent = 'FoodConnectPakistan/1.0 (Flutter app)';
+  /// Enough for every restaurant, café and bakery within 10 km of a city centre.
+  static const maxPlaces = 1000;
+  static const _userAgent = 'CityFoodCart/1.0 (Flutter app)';
 
   /// Public Overpass servers, tried in turn: each is sometimes at capacity.
   static const _overpass = [
@@ -187,8 +189,11 @@ class MapPlacesCache extends ChangeNotifier {
 
   List<Restaurant> forCity(String? cityId) => _places[cityId] ?? const [];
 
+  /// A map place (OpenStreetMap or Google) by restaurantId, or null.
   Restaurant? find(String? restaurantId) {
     if (restaurantId == null) return null;
+    final google = GooglePlacesCache.find(restaurantId);
+    if (google != null) return google;
     for (final list in _places.values) {
       for (final r in list) {
         if (r.restaurantId == restaurantId) return r;
@@ -199,9 +204,10 @@ class MapPlacesCache extends ChangeNotifier {
 
   /// Loads every served city's map places, starting with [first] (the user's city).
   void refreshActiveCities([City? first]) {
+    // Only the cities the app serves (built-in and administrator-added).
     final order = <City>[
       ?first,
-      for (final c in CityRepository.instance.activeCities)
+      for (final c in CityRepository.instance.supportedCities)
         if (c.cityId != first?.cityId) c,
     ];
     refresh(order);
@@ -213,7 +219,9 @@ class MapPlacesCache extends ChangeNotifier {
       if (!_queued.add(city.cityId)) continue;
       _queue = _queue.then((_) async {
         try {
-          if (await _load(city)) notifyListeners();
+          var changed = await _load(city);
+          if (await _loadGoogle(city)) changed = true;
+          if (changed) notifyListeners();
         } finally {
           _queued.remove(city.cityId);
         }
@@ -225,9 +233,41 @@ class MapPlacesCache extends ChangeNotifier {
     }
   }
 
+  /// Google Maps bakeries and Chinese restaurants for a city, if a Places key is set.
+  Future<bool> _loadGoogle(City city) async {
+    if (!GooglePlacesCache.isEnabled) return false;
+    var lat = city.latitude, lon = city.longitude;
+    if (lat == 0 && lon == 0) {
+      try {
+        final centre = await MapPlacesDownloader.geocode(city.cityName);
+        if (centre == null) return false;
+        lat = centre[0];
+        lon = centre[1];
+      } catch (_) {
+        return false;
+      }
+    }
+    return GooglePlacesCache.load(city, lat, lon);
+  }
+
+  /// Saved downloads. "_v2" adds bakeries, so phones fetch again instead of keeping the old list.
+  static const _dir = 'map_places_v2';
+  static const _oldDir = 'map_places';
+  bool _oldDeleted = false;
+
   Future<File> _file(String cityId) async {
     final dir = await getApplicationSupportDirectory();
-    return File('${dir.path}/map_places/${cityId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}.json');
+    if (!_oldDeleted) {
+      // The downloads saved before bakeries were included (once per app start).
+      _oldDeleted = true;
+      try {
+        final old = Directory('${dir.path}/$_oldDir');
+        if (await old.exists()) await old.delete(recursive: true);
+      } catch (_) {
+        // not important
+      }
+    }
+    return File('${dir.path}/$_dir/${cityId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}.json');
   }
 
   /// Returns true if the city's places changed.
@@ -288,6 +328,30 @@ class MapPlacesCache extends ChangeNotifier {
     final out = List.of(listed);
     mapPlaces.forEach((cityId, places) {
       if (!activeCityIds.contains(cityId) || citiesWithImport.contains(cityId)) return;
+      final names = namesByCity[cityId];
+      for (final r in places) {
+        if (ids.contains(r.restaurantId)) continue;
+        if (names != null && _sameName(names, nameKey(r.restaurantName))) continue;
+        out.add(r);
+      }
+    });
+    return out;
+  }
+
+  /// Adds Google Maps places to [listed], skipping any already listed in the same city (same
+  /// id, or same name as a listed restaurant or map place).
+  static List<Restaurant> addGooglePlaces(
+      List<Restaurant> listed, Map<String, List<Restaurant>> google, Set<String> activeCityIds) {
+    final ids = <String>{};
+    final namesByCity = <String?, List<String>>{};
+    for (final r in listed) {
+      ids.add(r.restaurantId);
+      final key = nameKey(r.restaurantName);
+      if (key.isNotEmpty) namesByCity.putIfAbsent(r.cityId, () => []).add(key);
+    }
+    final out = List.of(listed);
+    google.forEach((cityId, places) {
+      if (!activeCityIds.contains(cityId)) return;
       final names = namesByCity[cityId];
       for (final r in places) {
         if (ids.contains(r.restaurantId)) continue;

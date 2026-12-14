@@ -67,7 +67,7 @@ class _FoodConnectAppState extends State<FoodConnectApp> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'FoodConnect',
+        title: 'City Food Cart',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         themeAnimationDuration: Duration.zero,

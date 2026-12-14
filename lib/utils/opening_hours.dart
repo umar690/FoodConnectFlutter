@@ -27,6 +27,53 @@ class OpeningHours {
 
   static bool? isOpenNow(String? opening, String? closing) => isOpenAt(opening, closing, DateTime.now());
 
+  static const _day = 24 * 60;
+
+  /// Minutes until an open restaurant closes, or -1 when it is closed, open 24 hours or its
+  /// timings are unknown.
+  static int minutesUntilClose(String? opening, String? closing, DateTime now) {
+    final open = parseMinutes(opening);
+    final close = parseMinutes(closing);
+    if (open < 0 || close < 0 || open == close) return -1;
+    if (isOpenAt(opening, closing, now) != true) return -1;
+    final current = now.hour * 60 + now.minute;
+    return (close - current + _day) % _day;
+  }
+
+  /// Minutes until a closed restaurant opens, or -1 when it is open or its timings are unknown.
+  static int minutesUntilOpen(String? opening, String? closing, DateTime now) {
+    final open = parseMinutes(opening);
+    final close = parseMinutes(closing);
+    if (open < 0 || close < 0 || open == close) return -1;
+    if (isOpenAt(opening, closing, now) != false) return -1;
+    final current = now.hour * 60 + now.minute;
+    return (open - current + _day) % _day;
+  }
+
+  /// How soon "Closes in …" / "Opens in …" replaces the plain Open / Closed label.
+  static const soonMinutes = 60;
+
+  /// The status label: "Open now", "Closes in 25 min", "Opens in 40 min" or
+  /// "Closed · opens 11:00 AM"; null when the timings are unknown. [soon] is set when an open
+  /// restaurant closes within the hour.
+  static ({String text, bool open, bool soon})? statusAt(String? opening, String? closing, DateTime now) {
+    final open = isOpenAt(opening, closing, now);
+    if (open == null) return null;
+    if (open) {
+      final left = minutesUntilClose(opening, closing, now);
+      final soon = left >= 0 && left <= soonMinutes;
+      return (text: soon ? 'Closes in ${left < 1 ? 1 : left} min' : 'Open now', open: true, soon: soon);
+    }
+    final wait = minutesUntilOpen(opening, closing, now);
+    return (
+      text: wait >= 0 && wait <= soonMinutes
+          ? 'Opens in ${wait < 1 ? 1 : wait} min'
+          : 'Closed · opens ${to12Hour(opening)}',
+      open: false,
+      soon: false,
+    );
+  }
+
   /// "23:30" → "11:30 PM"; the input unchanged if it can't be parsed.
   static String to12Hour(String? hhmm) {
     final minutes = parseMinutes(hhmm);

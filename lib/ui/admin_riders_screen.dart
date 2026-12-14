@@ -72,7 +72,7 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
         AdminAction('Call', Icons.call_outlined, () => Contact.dial(context, r.phoneNumber)),
       if (PhoneUtils.toInternationalDigits(whatsapp) != null)
         AdminAction('WhatsApp', Icons.chat_outlined, () => Contact.whatsApp(context, whatsapp,
-            'Assalam o Alaikum, this is FoodConnect Pakistan about your registration.')),
+            'Assalam o Alaikum, this is City Food Cart about your registration.')),
       if (tab != RiderTab.deactivated)
         AdminAction('Deactivate', Icons.block, () => _change(() => _repo.setRiderDeactivated(id, true))),
       AdminAction('Delete permanently', Icons.delete_outline, () async {

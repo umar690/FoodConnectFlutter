@@ -1,14 +1,63 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../repositories/order_cart.dart';
+import '../repositories/selected_city.dart';
+import '../repositories/user_location.dart';
 import 'form_widgets.dart';
+import 'location_check.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
-/// Appearance settings: light or dark mode and the color theme. Saved on this phone.
+/// Settings: light or dark mode and the color theme (saved on this phone), the user's city,
+/// About, privacy policy, contact and the app version.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
+  /// Shown in Settings and under More; keep in step with `version:` in pubspec.yaml.
+  static const version = '1.0.0';
+
+  static const privacyUrl = 'https://umar690.github.io/foodconnect-legal/';
+  static const supportEmail = 'cityfoodcart@gmail.com';
+  static const supportSubject = 'City Food Cart support';
+
   static Future<void> open(BuildContext context) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+
+  /// What the app does and doesn't do.
+  static Future<void> showAbout(BuildContext context) => showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('City Food Cart'),
+          content: const SingleChildScrollView(
+            child: Text('City Food Cart is a restaurant directory and delivery contact platform.\n\n'
+                'Discover restaurants → view menus → add dishes to your cart → send the order to the '
+                'restaurant on WhatsApp, or call them.\n\n'
+                'The app itself does not take orders, payments or bookings: the restaurant confirms your '
+                'order, price and delivery. Prices and availability are provided by restaurants; please '
+                'confirm with the restaurant before ordering.'),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+        ),
+      );
+
+  /// The `mailto:` link for Contact us, with the subject filled in.
+  static Uri get supportMail => Uri(
+        scheme: 'mailto',
+        path: supportEmail,
+        query: 'subject=${Uri.encodeComponent(supportSubject)}',
+      );
+
+  /// Opens [uri] in another app; shows [fallback] (the address) when nothing can open it.
+  static Future<void> _launch(BuildContext context, Uri uri, String fallback) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened && context.mounted) toast(context, fallback);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +65,7 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: GradientAppBar(title: const Text('Settings')),
       body: ListenableBuilder(
-        listenable: settings,
+        listenable: Listenable.merge([settings, SelectedCity.instance, UserLocation.instance]),
         builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
           const FormSection('Appearance'),
           SegmentedButton<ThemeMode>(
@@ -42,10 +91,90 @@ class SettingsScreen extends StatelessWidget {
           const FormSection('Color theme'),
           for (final p in AppPalette.all)
             _PaletteTile(p, selected: p == settings.palette, onTap: () => settings.setPalette(p)),
+          const FormSection('Location'),
+          _SettingRow(
+            icon: Icons.location_on_outlined,
+            title: 'Your city',
+            subtitle: UserLocation.instance.checking
+                ? 'Checking your location…'
+                : '${SelectedCity.instance.city?.cityName ?? 'All Cities'} · tap to check your location again',
+            onTap: UserLocation.instance.checking ? null : () => checkUserCity(context),
+          ),
+          const FormSection('Carts'),
+          ListenableBuilder(
+            listenable: OrderCarts.instance,
+            builder: (context, _) {
+              final n = OrderCarts.instance.totalCount;
+              return _SettingRow(
+                icon: Icons.remove_shopping_cart_outlined,
+                title: 'Clear all carts',
+                subtitle: n == 0 ? 'Your carts are empty' : (n == 1 ? '1 item in your carts' : '$n items in your carts'),
+                onTap: n == 0 ? null : () => _confirmClearCarts(context),
+              );
+            },
+          ),
+          const FormSection('About'),
+          _SettingRow(
+            icon: Icons.info_outline,
+            title: 'About City Food Cart',
+            subtitle: 'How the app works',
+            onTap: () => showAbout(context),
+          ),
+          _SettingRow(
+            icon: Icons.privacy_tip_outlined,
+            title: 'Privacy policy',
+            subtitle: 'How the app handles your information',
+            onTap: () => _launch(context, Uri.parse(privacyUrl), privacyUrl),
+          ),
+          _SettingRow(
+            icon: Icons.mail_outline,
+            title: 'Contact us',
+            subtitle: '$supportEmail · questions or account deletion',
+            onTap: () => _launch(context, supportMail, supportEmail),
+          ),
+          const _SettingRow(icon: Icons.settings_outlined, title: 'App version', subtitle: version),
         ]),
       ),
     );
   }
+}
+
+Future<void> _confirmClearCarts(BuildContext context) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      content: const Text('Remove every dish from all your carts?'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Clear')),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  OrderCarts.instance.clearAll();
+  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Carts cleared')));
+}
+
+/// One settings row; without [onTap] it is plain text (no arrow).
+class _SettingRow extends StatelessWidget {
+  const _SettingRow({required this.icon, required this.title, required this.subtitle, this.onTap});
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        margin: const EdgeInsets.only(bottom: 10),
+        child: ListTile(
+          leading: GradientIconCircle(icon),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(subtitle),
+          trailing: onTap == null ? null : const Icon(Icons.chevron_right),
+          onTap: onTap,
+        ),
+      );
 }
 
 /// One color theme: a strip of its gradients with its name, ticked when chosen.

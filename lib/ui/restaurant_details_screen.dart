@@ -5,6 +5,7 @@ import '../repositories/data_repository.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
+import '../utils/share_text.dart';
 import 'menu_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -75,6 +76,15 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
       SliverAppBar(
         pinned: true,
         expandedHeight: 220,
+        actions: [
+          Builder(
+            builder: (context) => IconButton(
+              tooltip: 'Share',
+              icon: const Icon(Icons.share),
+              onPressed: () => ShareText.shareRestaurant(context, r),
+            ),
+          ),
+        ],
         flexibleSpace: FlexibleSpaceBar(
           title: Text(r.restaurantName ?? '',
               maxLines: 1,
@@ -150,7 +160,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
               const SizedBox(height: 6),
               const Text(
-                  'FoodConnect Pakistan does not take orders. Call or WhatsApp the restaurant to order and arrange delivery directly.'),
+                  'City Food Cart does not take orders. Call or WhatsApp the restaurant to order and arrange delivery directly.'),
               const SizedBox(height: 12),
               if (!canCall && !canChat)
                 Text('Contact number not available yet.', style: TextStyle(color: AppColors.textSecondary)),

@@ -15,8 +15,8 @@ void main() {
 
   Restaurant find(String id) => data.restaurants.firstWhere((r) => r.restaurantId == id);
 
-  test('has all nineteen Hasilpur restaurants', () {
-    expect(data.restaurants, hasLength(19));
+  test('has all thirty Hasilpur restaurants (incl. bakeries and Velvet Cafe Grill)', () {
+    expect(data.restaurants, hasLength(30));
     final ids = <String>{};
     for (final r in data.restaurants) {
       expect(ids.add(r.restaurantId), isTrue, reason: 'duplicate id ${r.restaurantId}');
@@ -63,7 +63,7 @@ void main() {
             reason: 'bad WhatsApp for ${r.restaurantName}');
       }
     }
-    expect(withPhone, 18); // Baba Mehnga's number is not verified
+    expect(withPhone, 27); // 3 places (incl. Baba Mehnga) have no verified number
     final baba = find('hasilpur-baba-mehnga');
     expect(baba.phoneNumber, isNull);
     expect(baba.hasWhatsapp, isFalse);

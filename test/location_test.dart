@@ -10,16 +10,25 @@ void main() {
   final cities = CityRepository.instance.activeCities;
   String? at(double lat, double lon) => UserLocation.cityAt(lat, lon, cities)?.cityId;
 
-  test('only Hasilpur, Bahawalpur and Lahore are served', () {
+  test('the built-in cities are Hasilpur, Bahawalpur and Lahore', () {
     expect(cities.map((c) => c.cityId).toSet(), {'hasilpur', 'bahawalpur', 'lahore'});
-    expect(CityRepository.instance.popularCities.map((c) => c.cityName), ['Hasilpur', 'Bahawalpur', 'Lahore']);
+    expect(CityRepository.instance.supportedCities.map((c) => c.cityName), ['Hasilpur', 'Bahawalpur', 'Lahore']);
     expect(CityRepository.isSupported('multan'), isFalse);
+  });
 
-    // A city an administrator added stays out of the user's lists.
-    CityRepository.instance.put(City('multan', 'Multan', 'Punjab', 30.1575, 71.5249));
-    expect(CityRepository.instance.activeCities.map((c) => c.cityId), isNot(contains('multan')));
-    expect(CityRepository.instance.allCitiesIncludingInactive.map((c) => c.cityId), contains('multan'));
-    CityRepository.instance.remove('multan');
+  test('a city the administrator added is served and found from the location', () {
+    final repo = CityRepository.instance;
+    repo.put(City('multan', 'Multan', 'Punjab', 30.1575, 71.5249));
+    addTearDown(() => repo.remove('multan'));
+    expect(CityRepository.isSupported('multan'), isTrue);
+    expect(repo.supportedCities.map((c) => c.cityId), ['hasilpur', 'bahawalpur', 'lahore', 'multan']);
+    expect(UserLocation.cityAt(30.19, 71.47, repo.supportedCities)?.cityId, 'multan');
+
+    // Switched off: not served any more.
+    repo.put(City('multan', 'Multan', 'Punjab', 30.1575, 71.5249, isActive: false));
+    expect(CityRepository.isSupported('multan'), isFalse);
+    expect(UserLocation.cityAt(30.19, 71.47, repo.supportedCities), isNull);
+    expect(repo.allCitiesIncludingInactive.map((c) => c.cityId), contains('multan'));
   });
 
   test('the phone location picks the city it is in', () {

@@ -23,6 +23,7 @@ class Backend {
   static const config = 'Config';
   static const appConfigDoc = 'app';
   static const starterImportedField = 'starterDataImported';
+  static const starterImportedAtField = 'starterDataImportedAt';
 
   static bool _ready = false;
 
@@ -96,20 +97,36 @@ class StarterDataSource {
 
 /// Whether the bundled starter data may fill gaps in Firestore. After the administrator's
 /// import (Config/app.starterDataImported = true), Firestore alone decides what exists, so
-/// restaurants an admin deletes or rejects stay hidden.
+/// restaurants an admin deletes or rejects stay hidden — except restaurants added to the
+/// bundled data after that import (their createdAt is later), which the administrator has
+/// never had the chance to import, edit or remove.
 class StarterGate {
   StarterGate._();
 
   static bool? _lastKnown;
 
+  /// When the starter data was imported (null if unknown or never).
+  static DateTime? _importedAt;
+
   static Future<bool> imported() async {
     if (!Backend.isConfigured) return false;
     try {
       final doc = await Backend.db.collection(Backend.config).doc(Backend.appConfigDoc).get();
-      _lastKnown = doc.data()?[Backend.starterImportedField] == true;
+      final data = doc.data();
+      _lastKnown = data?[Backend.starterImportedField] == true;
+      final at = data?[Backend.starterImportedAtField];
+      _importedAt = at is Timestamp ? at.toDate() : (at is DateTime ? at : null);
       return _lastKnown!;
     } catch (_) {
       return _lastKnown ?? false;
     }
   }
+
+  /// True if a bundled restaurant was added after the starter data was imported, so it is
+  /// still shown although Firestore doesn't have it. Call after [imported].
+  static bool addedAfterImport(Restaurant? r) => isAfter(r?.createdAt, _importedAt);
+
+  /// [created] is after [imported]; false if either is unknown.
+  static bool isAfter(DateTime? created, DateTime? imported) =>
+      created != null && imported != null && created.isAfter(imported);
 }

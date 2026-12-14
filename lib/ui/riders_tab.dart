@@ -8,6 +8,7 @@ import '../repositories/selected_city.dart';
 import '../repositories/user_location.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
+import '../utils/share_text.dart';
 import 'location_check.dart';
 import 'rider_profile_screen.dart';
 import 'rider_registration_screen.dart';
@@ -74,7 +75,7 @@ class _RidersTabState extends State<RidersTab> {
     final label = SelectedCity.instance.city?.cityName ?? 'All Cities';
     return RefreshIndicator(
       onRefresh: _refresh,
-      child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.only(bottom: 24), children: [
         Container(
           margin: const EdgeInsets.all(16),
           padding: const EdgeInsets.all(16),
@@ -85,7 +86,7 @@ class _RidersTabState extends State<RidersTab> {
             const SizedBox(height: 6),
             const Text(
                 'Riders listed here have verified their profile and agreed to show their contact details. '
-                'FoodConnect Pakistan does not assign riders or take bookings — you contact the rider and agree on delivery directly.'),
+                'City Food Cart does not assign riders or take bookings — you contact the rider and agree on delivery directly.'),
             const SizedBox(height: 10),
             // Tap to check the phone's location again (the city isn't picked by hand).
             ListenableBuilder(
@@ -241,6 +242,14 @@ class _RiderCard extends StatelessWidget {
               ]),
             ),
             Pill('Available', background: AppColors.secondaryContainer, color: AppColors.secondary),
+            Builder(
+              builder: (context) => IconButton(
+                tooltip: 'Share',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.share_outlined, color: AppColors.textSecondary, size: 20),
+                onPressed: () => ShareText.shareRider(context, r),
+              ),
+            ),
           ]),
           const SizedBox(height: 10),
           Text('Areas: $areas'),

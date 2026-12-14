@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../repositories/app_data.dart';
 import '../repositories/places_repository.dart';
+import '../repositories/recent_searches.dart';
 import '../repositories/selected_city.dart';
 import '../utils/formatters.dart';
 import 'menu_screen.dart';
@@ -34,6 +35,63 @@ class SearchTab extends StatefulWidget {
 
 class _SearchTabState extends State<SearchTab> {
   static const _maxFood = 40;
+
+  final _recent = RecentSearches.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _recent.load();
+  }
+
+  /// Keeps what is in the box as a recent search.
+  void _remember() => _recent.add(widget.query.text);
+
+  /// Searches a recent query again.
+  void _apply(String q) {
+    widget.query.value = TextEditingValue(text: q, selection: TextSelection.collapsed(offset: q.length));
+    widget.focus.unfocus();
+  }
+
+  /// [child] (a list) can be pulled down to reload the restaurants and menus.
+  Widget _pullable(Widget child) => RefreshIndicator(onRefresh: AppData.instance.reload, child: child);
+
+  /// The start message, with recent searches as chips (tap one to search it again).
+  Widget _start() => ListenableBuilder(
+        listenable: _recent,
+        builder: (context, _) {
+          final recent = _recent.items;
+          return _pullable(ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            children: [
+              if (recent.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+                  child: Row(children: [
+                    Expanded(
+                        child: Text('Recent searches',
+                            style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary))),
+                    TextButton(onPressed: _recent.clear, child: const Text('Clear')),
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Wrap(spacing: 8, runSpacing: 4, children: [
+                    for (final q in recent)
+                      ActionChip(
+                        avatar: Icon(Icons.history, size: 18, color: AppColors.textSecondary),
+                        label: Text(q),
+                        onPressed: () => _apply(q),
+                      ),
+                  ]),
+                ),
+              ],
+              const _Message('Type a restaurant, dish, area or category.'),
+            ],
+          ));
+        },
+      );
 
   List<_Result> _search(String query) {
     final q = query.toLowerCase();
@@ -93,6 +151,7 @@ class _SearchTabState extends State<SearchTab> {
             controller: widget.query,
             focusNode: widget.focus,
             textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _remember(),
             decoration: InputDecoration(
               hintText: 'Search restaurants or food…',
               prefixIcon: const Icon(Icons.search),
@@ -111,16 +170,17 @@ class _SearchTabState extends State<SearchTab> {
           listenable: Listenable.merge([widget.query, AppData.instance]),
           builder: (context, _) {
             final query = widget.query.text.trim();
-            if (query.isEmpty) {
-              return const _Message('Type a restaurant, dish, area or category.');
-            }
+            if (query.isEmpty) return _start();
             final results = _search(query);
             if (results.isEmpty) {
-              return _Message(AppData.instance.loaded
-                  ? 'No results for “$query”.'
-                  : 'No results for “$query”.\n\nRestaurant, food and area results will appear here once restaurants are loaded.');
+              return _pullable(ListView(physics: const AlwaysScrollableScrollPhysics(), children: [
+                _Message(AppData.instance.loaded
+                    ? 'No results for “$query”.'
+                    : 'No results for “$query”.\n\nRestaurant, food and area results will appear here once restaurants are loaded.'),
+              ]));
             }
-            return ListView.separated(
+            return _pullable(ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               itemCount: results.length,
               separatorBuilder: (_, _) => const Divider(height: 1, indent: 72),
@@ -134,11 +194,12 @@ class _SearchTabState extends State<SearchTab> {
                   trailing: Text(type, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                   onTap: () {
                     FocusScope.of(context).unfocus();
+                    _remember();
                     r.onTap(context);
                   },
                 );
               },
-            );
+            ));
           },
         ),
       ),

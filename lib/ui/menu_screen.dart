@@ -2,22 +2,31 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
 import '../repositories/data_repository.dart';
+import '../repositories/order_cart.dart';
 import '../utils/contact.dart';
+import '../utils/formatters.dart';
+import 'order_sheet.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// A restaurant's full menu, grouped by section, with jump chips and contact buttons.
+/// A restaurant's full menu, grouped by section, with jump chips and contact buttons. When the
+/// restaurant has WhatsApp, dishes can be added to an order cart that is sent as a WhatsApp message.
 class MenuScreen extends StatefulWidget {
-  const MenuScreen({super.key, required this.restaurantId, this.highlightItemId});
+  const MenuScreen({super.key, required this.restaurantId, this.highlightItemId, this.openOrder = false});
 
   final String restaurantId;
 
   /// Opened from a dish in search: scroll to it and highlight it.
   final String? highlightItemId;
 
-  static Future<void> open(BuildContext context, String restaurantId, {String? itemId}) => Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => MenuScreen(restaurantId: restaurantId, highlightItemId: itemId)));
+  /// Opened from the Cart tab: show the "Your order" sheet straight away.
+  final bool openOrder;
+
+  static Future<void> open(BuildContext context, String restaurantId, {String? itemId, bool openOrder = false}) =>
+      Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => MenuScreen(restaurantId: restaurantId, highlightItemId: itemId, openOrder: openOrder)));
 
   @override
   State<MenuScreen> createState() => _MenuScreenState();
@@ -27,6 +36,7 @@ class _MenuScreenState extends State<MenuScreen> {
   late Future<(Restaurant?, List<MenuItem>)> _data;
   final _keys = <String, GlobalKey>{};
   bool _scrolledToItem = false;
+  bool _orderOpened = false;
 
   @override
   void initState() {
@@ -73,7 +83,8 @@ class _MenuScreenState extends State<MenuScreen> {
             ),
           );
         }
-        return _menu(r, items);
+        // The Add / - + buttons and the "View order" bar follow the cart.
+        return ListenableBuilder(listenable: OrderCarts.instance, builder: (context, _) => _menu(r, items));
       },
     );
   }
@@ -83,9 +94,19 @@ class _MenuScreenState extends State<MenuScreen> {
     final sections = MenuRepository.groupByCategory(items);
     final canCall = notBlank(r.phoneNumber);
     final canChat = r.hasWhatsapp;
+    // Order cart: pick dishes, then send them to the restaurant on WhatsApp. Needs WhatsApp.
+    final cart = canChat ? (OrderCarts.instance.forRestaurant(r.restaurantId)..restaurantName = r.restaurantName) : null;
+    final hasOrder = cart != null && !cart.isEmpty;
     if (!_scrolledToItem && widget.highlightItemId != null) {
       _scrolledToItem = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollTo('item:${widget.highlightItemId}'));
+    }
+    // Came from the Cart tab: show the order straight away (once).
+    if (!_orderOpened && widget.openOrder && hasOrder && items.isNotEmpty) {
+      _orderOpened = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showOrderSheet(context, r);
+      });
     }
     return Scaffold(
       appBar: GradientAppBar(
@@ -138,16 +159,7 @@ class _MenuScreenState extends State<MenuScreen> {
                             style: TextStyle(
                                 fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
                       ),
-                      for (final item in entry.value)
-                        MenuItemTile(
-                          item,
-                          key: _key('item:${item.itemId}'),
-                          showAvailability: !r.menuIsSample,
-                          highlighted: item.itemId == widget.highlightItemId,
-                          onAsk: canChat
-                              ? () => Contact.whatsApp(context, r.whatsappNumber, Contact.itemMessage(item.itemName))
-                              : null,
-                        ),
+                      for (final item in entry.value) _dish(r, item, cart),
                     ],
                   ]),
                 ),
@@ -157,25 +169,39 @@ class _MenuScreenState extends State<MenuScreen> {
           ? SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Row(children: [
-                  if (canCall)
-                    Expanded(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  // "View order · 3 items · Rs. 2,320" once something is in the cart.
+                  if (hasOrder)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
                       child: FilledButton.icon(
-                        onPressed: () => Contact.dial(context, r.phoneNumber),
-                        icon: const Icon(Icons.call),
-                        label: const Text('Call'),
+                        onPressed: () => showOrderSheet(context, r),
+                        icon: const Icon(Icons.shopping_cart),
+                        label: Text('View order · ${cart.count} item${cart.count == 1 ? '' : 's'} · '
+                            '${Formatters.pkr(cart.total)}'),
                       ),
                     ),
-                  if (canCall && canChat) const SizedBox(width: 8),
-                  if (canChat)
-                    Expanded(
-                      child: FilledButton.icon(
-                        style: gradientButtonStyle(AppGradients.rider),
-                        onPressed: () => Contact.whatsApp(context, r.whatsappNumber, Contact.restaurantMessage),
-                        icon: const Icon(Icons.chat),
-                        label: const Text('Order Through WhatsApp'),
+                  Row(children: [
+                    if (canCall)
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () => Contact.dial(context, r.phoneNumber),
+                          icon: const Icon(Icons.call),
+                          label: const Text('Call'),
+                        ),
                       ),
-                    ),
+                    // With an order, the general "Order Through WhatsApp" button would only confuse.
+                    if (canCall && canChat && !hasOrder) const SizedBox(width: 8),
+                    if (canChat && !hasOrder)
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: gradientButtonStyle(AppGradients.rider),
+                          onPressed: () => Contact.whatsApp(context, r.whatsappNumber, Contact.restaurantMessage),
+                          icon: const Icon(Icons.chat),
+                          label: const Text('Order Through WhatsApp'),
+                        ),
+                      ),
+                  ]),
                 ]),
               ),
             )
@@ -186,6 +212,49 @@ class _MenuScreenState extends State<MenuScreen> {
                     textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
               ),
             ),
+    );
+  }
+
+  /// One dish, with "Add" or the - quantity + stepper once it is in the cart. No cart controls
+  /// without a cart (no WhatsApp), or for dishes a confirmed menu marks unavailable.
+  Widget _dish(Restaurant r, MenuItem item, OrderCart? cart) {
+    final highlighted = item.itemId == widget.highlightItemId;
+    final tile = MenuItemTile(
+      item,
+      showAvailability: !r.menuIsSample,
+      highlighted: highlighted,
+      onAsk: cart != null
+          ? () => Contact.whatsApp(context, r.whatsappNumber, Contact.itemMessage(item.itemName))
+          : null,
+    );
+    final canAdd = cart != null && (r.menuIsSample || item.isAvailable);
+    if (!canAdd) return KeyedSubtree(key: _key('item:${item.itemId}'), child: tile);
+    final q = cart.quantity(item);
+    return Container(
+      key: _key('item:${item.itemId}'),
+      color: highlighted ? AppColors.primaryContainer : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        tile,
+        Padding(
+          // Lined up under the dish name (16 padding + 64 photo + 12 gap).
+          padding: const EdgeInsets.fromLTRB(92, 0, 16, 10),
+          child: q == 0
+              ? Semantics(
+                  label: 'Add ${item.itemName} to your order',
+                  child: OutlinedButton.icon(
+                    onPressed: () => cart.change(item, 1),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add'),
+                  ),
+                )
+              : CartStepper(
+                  quantity: q,
+                  itemName: item.itemName,
+                  onMinus: () => cart.change(item, -1),
+                  onPlus: () => cart.change(item, 1),
+                ),
+        ),
+      ]),
     );
   }
 }

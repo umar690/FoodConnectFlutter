@@ -7,13 +7,14 @@
 		<string>tel</string>
 		<string>https</string>
 		<string>whatsapp</string>
+		<string>mailto</string>
 	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>FoodConnect</string>
+	<string>City Food Cart</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -21,7 +22,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>foodconnect_pakistan</string>
+	<string>City Food Cart</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -31,9 +32,9 @@
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose a logo, cover photo or profile photo for your FoodConnect registration.</string>
+	<string>Choose a logo, cover photo or profile photo for your City Food Cart registration.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a photo for your FoodConnect registration.</string>
+	<string>Take a photo for your City Food Cart registration.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Shows the restaurants in your city, and fills in your restaurant’s location on the registration form.</string>
 	<key>LSRequiresIPhoneOS</key>

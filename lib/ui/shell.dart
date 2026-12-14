@@ -1,16 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../repositories/app_data.dart';
+import '../repositories/order_cart.dart';
+import 'cart_tab.dart';
 import 'home_tab.dart';
 import 'location_check.dart';
 import 'more_tab.dart';
+import 'offline_banner.dart';
 import 'riders_tab.dart';
 import 'search_tab.dart';
 import 'theme.dart';
 
-enum ShellTab { home, search, riders, more }
+enum ShellTab { home, search, riders, cart, more }
 
-/// The four main tabs. Any screen can switch tab or open Search through [Shell].
+/// The main tabs (Home, Search, Riders, Cart, More). Any screen can switch tab or open Search through [Shell].
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -24,9 +27,10 @@ class MainShellState extends State<MainShell> {
   final _searchFocus = FocusNode();
 
   static const _titles = {
-    ShellTab.home: 'FoodConnect Pakistan',
+    ShellTab.home: 'City Food Cart',
     ShellTab.search: 'Search',
     ShellTab.riders: 'Delivery Riders',
+    ShellTab.cart: 'My Cart',
     ShellTab.more: 'More',
   };
 
@@ -78,35 +82,64 @@ class MainShellState extends State<MainShell> {
         },
         child: Scaffold(
           appBar: GradientAppBar(title: Text(_titles[_tab]!), scrolledUnderElevation: 0),
-          body: IndexedStack(
-            index: _tab.index,
+          body: Column(
             children: [
-              const HomeTab(),
-              SearchTab(query: _query, focus: _searchFocus),
-              const RidersTab(),
-              const MoreTab(),
+              Expanded(
+                child: IndexedStack(
+                  index: _tab.index,
+                  children: [
+                    const HomeTab(),
+                    SearchTab(query: _query, focus: _searchFocus),
+                    const RidersTab(),
+                    const CartTab(),
+                    const MoreTab(),
+                  ],
+                ),
+              ),
+              // "You're offline · showing saved info", just above the tabs (as on Android).
+              const OfflineBanner(),
             ],
           ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _tab.index,
-            onDestinationSelected: (i) {
-              final tab = ShellTab.values[i];
-              // An empty Search tab is only useful with the keyboard up.
-              if (tab == ShellTab.search && _query.text.trim().isEmpty) {
-                openSearch(null);
-              } else {
-                goTo(tab);
-              }
+          // Rebuilt when a cart changes, for the Cart tab's item-count badge.
+          bottomNavigationBar: ListenableBuilder(
+            listenable: OrderCarts.instance,
+            builder: (context, _) {
+              final inCart = OrderCarts.instance.totalCount;
+              Widget cartIcon(IconData icon) => Badge(
+                    isLabelVisible: inCart > 0,
+                    backgroundColor: AppColors.primary,
+                    textColor: Colors.white,
+                    label: Text(inCart > 99 ? '99+' : '$inCart'),
+                    child: Icon(icon),
+                  );
+              return NavigationBar(
+                selectedIndex: _tab.index,
+                onDestinationSelected: (i) {
+                  final tab = ShellTab.values[i];
+                  // An empty Search tab is only useful with the keyboard up.
+                  if (tab == ShellTab.search && _query.text.trim().isEmpty) {
+                    openSearch(null);
+                  } else {
+                    goTo(tab);
+                  }
+                },
+                destinations: [
+                  const NavigationDestination(
+                      icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+                  const NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
+                  const NavigationDestination(
+                      icon: Icon(Icons.delivery_dining_outlined),
+                      selectedIcon: Icon(Icons.delivery_dining),
+                      label: 'Riders'),
+                  NavigationDestination(
+                      icon: cartIcon(Icons.shopping_cart_outlined),
+                      selectedIcon: cartIcon(Icons.shopping_cart),
+                      label: 'Cart',
+                      tooltip: inCart > 0 ? 'Cart, $inCart item${inCart == 1 ? '' : 's'}' : 'Cart'),
+                  const NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
+                ],
+              );
             },
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-              NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
-              NavigationDestination(
-                  icon: Icon(Icons.delivery_dining_outlined),
-                  selectedIcon: Icon(Icons.delivery_dining),
-                  label: 'Riders'),
-              NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
-            ],
           ),
         ),
       ),

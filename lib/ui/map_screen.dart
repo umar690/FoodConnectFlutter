@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/models.dart';
 import '../repositories/app_data.dart';
 import '../repositories/map_places.dart';
+import '../utils/map_places_parser.dart';
 import '../repositories/places_repository.dart';
 import '../utils/contact.dart';
 import 'restaurant_details_screen.dart';
@@ -72,7 +73,8 @@ class _MapScreenState extends State<MapScreen> {
   @override
   Widget build(BuildContext context) {
     final shown = data.inCity(city?.cityId);
-    final pinned = shown.where((r) => r.hasLocation).toList();
+    // Google Places listings may not be pinned on a non-Google map (Google's terms).
+    final pinned = shown.where((r) => r.hasLocation && r.source != GooglePlacesParser.sourceGoogle).toList();
     final selected = shown.where((r) => r.restaurantId == _selectedId).firstOrNull;
     return Scaffold(
       appBar: GradientAppBar(

@@ -11,7 +11,7 @@ import 'theme.dart';
 import 'widgets.dart';
 
 /// Rider registration. The profile starts unverified and appears in the rider directory only
-/// after FoodConnect Pakistan verifies it, and only because the rider agreed to show it.
+/// after City Food Cart verifies it, and only because the rider agreed to show it.
 ///
 /// An administrator can edit a rider's information; their photo, status and consent stay as
 /// they are.
@@ -175,7 +175,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       setState(() => _busy = false);
       await showSubmitted(context,
           title: 'Registration submitted',
-          body: 'Thank you! Your profile will appear in the rider directory after FoodConnect Pakistan '
+          body: 'Thank you! Your profile will appear in the rider directory after City Food Cart '
               'verifies it. You can hide or delete it any time from More → My Rider Profile.');
     } on PhotoUploadException {
       if (!mounted) return;
@@ -198,7 +198,12 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       appBar: GradientAppBar(title: Text(title)),
       body: AbsorbPointer(
         absorbing: _busy,
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+        child: ListView(
+            // The Scaffold shrinks above the keyboard and the focused field scrolls into view;
+            // dragging the form hides the keyboard.
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            children: [
           Container(
             padding: const EdgeInsets.all(14),
             decoration:
@@ -206,7 +211,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
             child: Text(_admin
                 ? 'Edit the rider’s information. Their photo and their consent to show contact details stay as '
                     'the rider set them.'
-                : 'Your profile is checked by FoodConnect Pakistan before it is shown. Customers '
+                : 'Your profile is checked by City Food Cart before it is shown. Customers '
                     'contact you directly; the app never assigns orders to you.'),
           ),
 
@@ -312,7 +317,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
             }),
             title: const Text(
                 'I agree that my name, photo, phone and WhatsApp numbers, areas, hours and charges are shown '
-                'publicly in FoodConnect Pakistan after verification. I can hide or delete my profile at any time.',
+                'publicly in City Food Cart after verification. I can hide or delete my profile at any time.',
                 style: TextStyle(fontSize: 14)),
           ),
           if (_errors.contains(RiderField.consent)) const FieldError('Please agree to show your details publicly'),

@@ -23,11 +23,12 @@ class SelectedCity extends ChangeNotifier {
     _id = prefs.getString(_key) ?? CityRepository.defaultCityId;
   }
 
-  /// The selected city; a city that no longer exists falls back to the default.
+  /// The selected city (built-in or administrator-added); a city that no longer exists or was
+  /// switched off falls back to the default.
   City? get city {
     if (_id == _all) return null;
     final repo = CityRepository.instance;
-    return repo.findById(_id) ?? repo.findById(CityRepository.defaultCityId);
+    return (repo.serves(_id) ? repo.findById(_id) : null) ?? repo.findById(CityRepository.defaultCityId);
   }
 
   Future<void> select(City? city) async {

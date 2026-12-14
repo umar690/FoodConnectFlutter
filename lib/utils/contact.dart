@@ -10,15 +10,15 @@ import 'phone_utils.dart';
 class Contact {
   Contact._();
 
-  static const restaurantMessage = 'Assalam-o-Alaikum, I found your restaurant on FoodConnect Pakistan. '
+  static const restaurantMessage = 'Assalam-o-Alaikum, I found your restaurant on City Food Cart. '
       'I would like to inquire about your menu. Please share availability and delivery details.';
 
   static String itemMessage(String? itemName) =>
-      'Assalam-o-Alaikum, I found your restaurant on FoodConnect Pakistan. I would like to inquire about '
+      'Assalam-o-Alaikum, I found your restaurant on City Food Cart. I would like to inquire about '
       '${itemName ?? 'your menu'}. Please share availability and delivery details.';
 
   static String riderMessage(String area) =>
-      'Assalam-o-Alaikum, I found your contact on FoodConnect Pakistan. I need food delivery service in $area. '
+      'Assalam-o-Alaikum, I found your contact on City Food Cart. I need food delivery service in $area. '
       'Please let me know your availability and charges.';
 
   static void _toast(BuildContext context, String text) {

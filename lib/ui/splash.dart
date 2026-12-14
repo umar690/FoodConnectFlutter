@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 
-/// Brand splash: orange gradient with soft circles, logo, name and tagline.
+/// City Food Cart splash: orange gradient with soft circles, logo, name and tagline.
 class SplashView extends StatelessWidget {
   const SplashView({super.key});
 
@@ -33,13 +33,13 @@ class SplashView extends StatelessWidget {
                   ),
                 ),
                 SizedBox(height: 24),
-                Text('FoodConnect',
+                Text('City Food Cart',
                     style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
                 Text('PAKISTAN', style: TextStyle(color: Colors.white, fontSize: 16, letterSpacing: 6)),
                 SizedBox(height: 20),
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 32),
-                  child: Text('Discover Restaurants. Explore Menus. Connect Directly.',
+                  child: Text('Discover Restaurants. Fill Your Cart. Order on WhatsApp.',
                       textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 15)),
                 ),
                 SizedBox(height: 40),

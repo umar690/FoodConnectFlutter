@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
 import '../repositories/registration_repository.dart';
+import '../utils/share_text.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -81,7 +82,7 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete your rider profile?'),
-        content: const Text('Your profile and photo will be permanently removed from FoodConnect Pakistan. '
+        content: const Text('Your profile and photo will be permanently removed from City Food Cart. '
             'This can’t be undone.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -108,7 +109,7 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
   }
 
   String _status(DeliveryRider r) {
-    if (r.deactivatedByAdmin) return 'Turned off by FoodConnect Pakistan — customers can’t see you.';
+    if (r.deactivatedByAdmin) return 'Turned off by City Food Cart — customers can’t see you.';
     if (!r.isVerified) return 'Waiting for verification — not shown to customers yet.';
     final visible = r.isAvailable && r.publicContactConsent;
     return 'Verified — ${visible ? 'Customers can see and contact you.' : 'Hidden — customers can’t see you.'}';
@@ -188,6 +189,22 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
         ),
       ]);
     }
-    return Scaffold(appBar: GradientAppBar(title: const Text('My Rider Profile')), body: body);
+    final rider = _rider;
+    return Scaffold(
+      appBar: GradientAppBar(
+        title: const Text('My Rider Profile'),
+        actions: [
+          if (rider != null && !_loading && !_missing)
+            Builder(
+              builder: (context) => IconButton(
+                tooltip: 'Share',
+                icon: const Icon(Icons.share),
+                onPressed: () => ShareText.shareRider(context, rider),
+              ),
+            ),
+        ],
+      ),
+      body: body,
+    );
   }
 }

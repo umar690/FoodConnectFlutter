@@ -87,7 +87,7 @@ class _AdminRestaurantsScreenState extends State<AdminRestaurantsScreen> {
         AdminAction('Call', Icons.call_outlined, () => Contact.dial(context, r.phoneNumber)),
       if (PhoneUtils.toInternationalDigits(whatsapp) != null)
         AdminAction('WhatsApp', Icons.chat_outlined, () => Contact.whatsApp(context, whatsapp,
-            'Assalam o Alaikum, this is FoodConnect Pakistan about your registration.')),
+            'Assalam o Alaikum, this is City Food Cart about your registration.')),
       if (status == Restaurant.statusApproved)
         AdminAction('Move back to pending (hide from app)', Icons.visibility_off_outlined,
             () => _change(() => _repo.setApprovalStatus(id, Restaurant.statusPending))),

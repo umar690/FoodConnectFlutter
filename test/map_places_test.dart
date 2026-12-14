@@ -68,6 +68,34 @@ void main() {
     expect(q, contains('fast_food|cafe'));
     expect(q, contains('["name"]'));
     expect(q, endsWith('out center tags 400;'));
+    // Bakeries, pastry and sweets shops too.
+    expect(q, contains('nwr["shop"~"^(bakery|pastry|confectionery)\$"]["name"](around:10000,30.157500,71.524900);'));
+  });
+
+  test('bakery shops are listed as Bakery', () {
+    const json = '{"elements":['
+        '{"type":"node","id":1,"lat":30.19,"lon":71.47,"tags":{"shop":"bakery","name":"Shaheen Sweets"}},'
+        '{"type":"node","id":2,"lat":30.18,"lon":71.46,"tags":{"shop":"confectionery","name":"Lovely Mithai",'
+        '"cuisine":"pizza"}},'
+        '{"type":"node","id":3,"lat":30.17,"lon":71.45,"tags":{"amenity":"cafe","name":"Ahmad Bakers & Cafe"}}'
+        ']}';
+    final list = MapPlacesParser.parse(json, multan);
+    expect(list.map((r) => r.category), ['Bakery', 'Bakery/Pizza', 'Bakery']);
+  });
+
+  test('Chinese restaurants found from the cuisine or the name (whole words)', () {
+    expect(MapPlacesParser.category('restaurant', '', 'chinese', 'Golden Dragon'), 'Chinese');
+    expect(MapPlacesParser.category('restaurant', '', '', 'Hot Wok'), 'Chinese');
+    expect(MapPlacesParser.category('restaurant', '', '', 'China Town Restaurant'), 'Chinese');
+    expect(MapPlacesParser.category('fast_food', '', 'burger', 'Velvet Chinese & Burgers'), 'Burgers/Chinese');
+    // Not part of another word:
+    expect(MapPlacesParser.category('restaurant', '', '', 'Woktail Lounge'), 'Pakistani Food');
+    expect(MapPlacesParser.category('cafe', '', '', 'Chinar Cafe'), 'Cafes');
+    expect(MapPlacesParser.nameCategory('Pak Bakers'), 'Bakery');
+    expect(MapPlacesParser.nameCategory('Cake Corner'), 'Bakery');
+    expect(MapPlacesParser.nameCategory('Baker Street Grill'), 'Bakery');
+    expect(MapPlacesParser.nameCategory('Karachi Biryani'), isNull);
+    expect(MapPlacesParser.nameCategory(null), isNull);
   });
 
   test('Nominatim fallback becomes listings', () {
@@ -75,17 +103,69 @@ void main() {
         '"category":"amenity","type":"fast_food","name":"Mehar Food & Families",'
         '"address":{"road":"Khanewal Road","neighbourhood":"Hassanabad"},"extratags":null},'
         '{"osm_type":"way","osm_id":12,"lat":"30.2","lon":"71.5","category":"shop",'
-        '"type":"bakery","name":"Not food amenity"}]';
+        '"type":"bakery","name":"Shaheen Sweets"},'
+        '{"osm_type":"node","osm_id":13,"lat":"30.2","lon":"71.5","category":"shop",'
+        '"type":"clothes","name":"Not food"}]';
     const cafes = '[{"osm_type":"node","osm_id":4755921467,"lat":"30.2290086","lon":"71.5550864",'
         '"category":"amenity","type":"fast_food","name":"Mehar Food & Families"},'
         '{"osm_type":"node","osm_id":99,"lat":"30.21","lon":"71.51","category":"amenity",'
         '"type":"cafe","name":"Chai Point","extratags":{"opening_hours":"09:00-23:00"}}]';
     final out = MapPlacesParser.parse(MapPlacesParser.nominatimToOverpass([restaurants, cafes]), multan);
-    expect(out, hasLength(2));
+    expect(out, hasLength(3));
     expect(out[0].restaurantId, 'osm_node_4755921467');
     expect(out[0].cityId, 'multan');
     expect(out[0].area, 'Hassanabad');
-    expect(out[1].openingTime, '09:00');
+    expect(out[1].restaurantId, 'osm_way_12');
+    expect(out[1].category, 'Bakery');
+    expect(out[2].openingTime, '09:00');
+    expect(MapPlacesParser.nominatimTerms, containsAll(['bakery', 'chinese restaurant']));
+  });
+
+  group('Google Maps places', () {
+    const response = '{"places":['
+        '{"id":"abc","displayName":{"text":"Hot Wok"},"location":{"latitude":30.19,"longitude":71.47},'
+        '"formattedAddress":"Bosan Road, Multan, Pakistan","shortFormattedAddress":"Gulgasht, Multan",'
+        '"nationalPhoneNumber":"0300 1234567","types":["restaurant"]},'
+        '{"id":"def","displayName":{"text":"Shut Bakery"},"location":{"latitude":30.1,"longitude":71.4},'
+        '"businessStatus":"CLOSED_PERMANENTLY"},'
+        '{"id":"ghi","displayName":{"text":"Fresh Bites"},"location":{"latitude":30.2,"longitude":71.5},'
+        '"shortFormattedAddress":"Multan","types":["bakery","store"]}'
+        '],"nextPageToken":"next"}';
+
+    test('only facts from Google, closed places dropped', () {
+      final list = GooglePlacesParser.parse(response, multan, 'Chinese');
+      expect(list, hasLength(2));
+      final a = list[0];
+      expect(a.restaurantId, 'gplace_abc');
+      expect(a.category, 'Chinese');
+      expect(a.area, 'Gulgasht');
+      expect(a.address, 'Bosan Road, Multan, Pakistan');
+      expect(a.phoneNumber, '0300 1234567');
+      expect(a.source, GooglePlacesParser.sourceGoogle);
+      expect(a.description, contains('Google Maps'));
+      expect(a.deliveryAvailable, isNull);
+      expect(list[1].category, 'Bakery');
+      expect(list[1].area, isNull, reason: 'just the city name');
+      expect(GooglePlacesParser.nextPageToken(response), 'next');
+      expect(GooglePlacesParser.nextPageToken('{"places":[]}'), isNull);
+    });
+
+    test('request searches inside the city', () {
+      final body = GooglePlacesParser.requestBody('bakery', multan, 30.1575, 71.5249);
+      expect(body, contains('"textQuery":"bakery in Multan"'));
+      expect(body, contains('"regionCode":"PK"'));
+      expect(body, isNot(contains('pageToken')));
+      expect(GooglePlacesParser.requestBody('bakery', multan, 30, 71, 'tok'), contains('"pageToken":"tok"'));
+    });
+
+    test('merged after listed places, skipping the same name', () {
+      Restaurant r(String id, String name) => Restaurant(restaurantId: id, restaurantName: name, cityId: 'multan');
+      final out = MapPlacesCache.addGooglePlaces([r('osm_node_1', 'Hot Wok')], {
+        'multan': [r('gplace_1', 'Hot Wok'), r('gplace_2', 'Fresh Bites')],
+        'karachi': [r('gplace_3', 'Elsewhere')],
+      }, {'multan'});
+      expect(out.map((e) => e.restaurantId), ['osm_node_1', 'gplace_2']);
+    });
   });
 
   group('merge with listed restaurants', () {

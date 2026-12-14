@@ -297,7 +297,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
       setState(() => _busy = false);
       await showSubmitted(context,
           title: 'Registration submitted',
-          body: 'Thank you! FoodConnect Pakistan will review your restaurant. It appears in the app once '
+          body: 'Thank you! City Food Cart will review your restaurant. It appears in the app once '
               'approved. You can check the status in More → My Restaurant Registration.');
     } on PhotoUploadException {
       if (!mounted) return;
@@ -325,14 +325,19 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
       appBar: GradientAppBar(title: Text(title)),
       body: AbsorbPointer(
         absorbing: _busy,
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+        child: ListView(
+            // The Scaffold shrinks above the keyboard and the focused field scrolls into view;
+            // dragging the form hides the keyboard.
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            children: [
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(14)),
             child: Text(_admin
                 ? 'Fill in only what you know for sure. Unknown hours, phone numbers or delivery can stay empty '
                     '— the app then asks customers to contact the restaurant.'
-                : 'FoodConnect Pakistan checks every restaurant before it appears in the app. Customers will call '
+                : 'City Food Cart checks every restaurant before it appears in the app. Customers will call '
                     'or WhatsApp you directly to order — the app does not take orders or payments.'),
           ),
 

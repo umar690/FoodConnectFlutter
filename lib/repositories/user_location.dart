@@ -22,7 +22,8 @@ enum LocationProblem {
   outside,
 }
 
-/// Finds which served city the phone is in, when the app starts or when the user asks.
+/// Finds which served city (built-in or administrator-added) the phone is in, when the app
+/// starts or when the user asks.
 class UserLocation extends ChangeNotifier {
   UserLocation._();
   static final instance = UserLocation._();
@@ -70,9 +71,11 @@ class UserLocation extends ChangeNotifier {
     notifyListeners();
     City? city;
     try {
-      final position = await _position();
+      final cities = CityRepository.instance;
+      // Also pick up cities the administrator added, so a phone in one of them finds it.
+      final (position, _) = await (_position(), cities.refresh()).wait;
       if (position != null) {
-        city = cityAt(position.latitude, position.longitude, CityRepository.instance.activeCities);
+        city = cityAt(position.latitude, position.longitude, cities.supportedCities);
         problem = city == null ? LocationProblem.outside : null;
       }
     } catch (e) {

@@ -93,11 +93,14 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     return Scaffold(
       appBar: GradientAppBar(title: const Text('Administrator Login')),
       body: AutofillGroup(
-        child: ListView(padding: const EdgeInsets.all(24), children: [
+        child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.all(24),
+            children: [
           Icon(Icons.admin_panel_settings_outlined, size: 64, color: AppColors.primary),
           const SizedBox(height: 12),
           const Text(
-            'For FoodConnect Pakistan staff. Sign in with the administrator email and password set up in Firebase.',
+            'For City Food Cart staff. Sign in with the administrator email and password set up in Firebase.',
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),

@@ -13,20 +13,8 @@ import 'theme.dart';
 class MoreTab extends StatelessWidget {
   const MoreTab({super.key});
 
-  /// Shown under the list; keep in step with `version:` in pubspec.yaml.
-  static const version = '1.0.0';
-
-  void _about(BuildContext context) => showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('FoodConnect Pakistan'),
-          content: const Text('FoodConnect Pakistan is a restaurant directory and delivery contact platform.\n\n'
-              'Discover restaurants → view menus → contact the restaurant → arrange delivery directly.\n\n'
-              'The app does not take orders, payments or bookings. Prices and availability are provided by '
-              'restaurants; please confirm with the restaurant before ordering.'),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
-        ),
-      );
+  /// Shown under the list (see [SettingsScreen.version]).
+  static const version = SettingsScreen.version;
 
   /// Shows whether the restaurant registered on this device is pending, approved or rejected.
   Future<void> _myRestaurantStatus(BuildContext context, String id) async {
@@ -45,7 +33,7 @@ class MoreTab extends StatelessWidget {
         final name = r.restaurantName ?? 'Your restaurant';
         message = switch (r.approvalStatus) {
           Restaurant.statusApproved => '“$name” is approved and visible in the app.',
-          Restaurant.statusRejected => '“$name” was not approved. Please contact FoodConnect Pakistan for details.',
+          Restaurant.statusRejected => '“$name” was not approved. Please contact City Food Cart for details.',
           _ => '“$name” is waiting for approval.',
         };
       }
@@ -93,10 +81,11 @@ class MoreTab extends StatelessWidget {
           if (riderId != null)
             option(Icons.manage_accounts_outlined, 'My Rider Profile', 'Hide, pause or delete your rider profile',
                 () => RiderProfileScreen.open(context, riderId)),
-          option(Icons.palette_outlined, 'Settings', 'Color theme and dark mode', () => SettingsScreen.open(context)),
-          option(Icons.lock_outline, 'Administrator Login', 'For FoodConnect Pakistan staff',
+          option(Icons.settings_outlined, 'Settings', 'Theme, your city, privacy and contact',
+              () => SettingsScreen.open(context)),
+          option(Icons.lock_outline, 'Administrator Login', 'For City Food Cart staff',
               () => AdminLoginScreen.open(context)),
-          option(Icons.info_outline, 'About FoodConnect Pakistan', 'How the app works', () => _about(context)),
+          option(Icons.info_outline, 'About City Food Cart', 'How the app works', () => SettingsScreen.showAbout(context)),
           Padding(
             padding: EdgeInsets.all(24),
             child: Text('Version $version',

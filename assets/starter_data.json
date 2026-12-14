@@ -1,5 +1,5 @@
 {
-  "_readme": "Starter data for FoodConnect Pakistan. Restaurant names, categories and phone numbers were supplied by the project owner. Map locations, addresses, areas and opening hours were taken from each restaurant's Google Maps listing (checked 2026-11-23; every phone number listed there matched). Where Google Maps had no hours, they are left empty. Delivery is only marked where the restaurant itself says so. Menus are SAMPLE menus (typical items with estimated PKR prices) and are shown in the app with a 'Sample menu' label until each restaurant confirms its real menu. This data is used while Firebase is not connected; it can later be imported into Firestore.",
+  "_readme": "Starter data for FoodConnect Pakistan. Restaurant names, categories and phone numbers were supplied by the project owner, except the 10 bakeries and Velvet Cafe Grill (added 2026-12-11), whose names, phones, addresses, locations and hours were taken from their Google Maps listings; their WhatsApp numbers are not known. Map locations, addresses, areas and opening hours were taken from each restaurant's Google Maps listing (checked 2026-11-23; every phone number listed there matched). Where Google Maps had no hours, they are left empty. Delivery is only marked where the restaurant itself says so. Menus are SAMPLE menus (typical items with estimated PKR prices) and are shown in the app with a 'Sample menu' label until each restaurant confirms its real menu. This data is used while Firebase is not connected; it can later be imported into Firestore.",
 
   "menuTemplates": {
     "fast_food": [
@@ -148,6 +148,33 @@
       {"category": "Fast Food", "itemName": "Chicken Paratha Roll", "description": "Chicken tikka strips with chutney rolled in a paratha.", "price": 300},
       {"category": "Snacks", "itemName": "Samosa (2 pcs)", "description": "Crispy pastry filled with spiced potatoes.", "price": 80},
       {"category": "Snacks", "itemName": "French Fries", "description": "Regular portion of salted fries.", "price": 200}
+    ],
+
+    "bakery": [
+      {"category": "Cakes", "itemName": "Chocolate Cake (1 lb)", "description": "Soft chocolate sponge with chocolate cream.", "price": 900},
+      {"category": "Cakes", "itemName": "Pineapple Cake (1 lb)", "description": "Vanilla sponge with pineapple and fresh cream.", "price": 850},
+      {"category": "Cakes", "itemName": "Cream Roll (each)", "description": "Crispy puff pastry filled with cream.", "price": 60},
+      {"category": "Savoury Snacks", "itemName": "Chicken Patty", "description": "Flaky puff pastry with spiced chicken filling.", "price": 120},
+      {"category": "Savoury Snacks", "itemName": "Chicken Sandwich", "description": "Bakery sandwich with chicken and mayo.", "price": 180},
+      {"category": "Savoury Snacks", "itemName": "Pizza Slice", "description": "Bakery-style chicken pizza slice.", "price": 200},
+      {"category": "Bread & Rusk", "itemName": "Bread (Large)", "description": "Fresh sliced white bread.", "price": 200},
+      {"category": "Bread & Rusk", "itemName": "Rusk (Pack)", "description": "Crunchy tea rusks.", "price": 250},
+      {"category": "Sweets", "itemName": "Mix Mithai (1 kg)", "description": "Assorted traditional sweets.", "price": 1200},
+      {"category": "Sweets", "itemName": "Gulab Jamun (1 kg)", "description": "Soft milk dumplings in sugar syrup.", "price": 1000},
+      {"category": "Biscuits", "itemName": "Nan Khatai (1 kg)", "description": "Crumbly desi butter biscuits.", "price": 900}
+    ],
+
+    "chinese": [
+      {"category": "Soups", "itemName": "Chicken Corn Soup", "description": "Thick soup with chicken, corn and egg.", "price": 350},
+      {"category": "Soups", "itemName": "Hot & Sour Soup", "description": "Spicy and tangy soup with chicken and vegetables.", "price": 380},
+      {"category": "Starters", "itemName": "Chicken Spring Rolls (4 pcs)", "description": "Crispy rolls with chicken and vegetables.", "price": 450},
+      {"category": "Starters", "itemName": "Finger Fish", "description": "Crumb-fried fish strips with dip.", "price": 750},
+      {"category": "Rice", "itemName": "Egg Fried Rice", "description": "Wok-fried rice with egg and vegetables.", "price": 500},
+      {"category": "Rice", "itemName": "Chicken Manchurian with Rice", "description": "Chicken in sweet and tangy Manchurian sauce with fried rice.", "price": 850},
+      {"category": "Rice", "itemName": "Chicken Shashlik with Rice", "description": "Chicken, capsicum and onion in shashlik sauce with rice.", "price": 850},
+      {"category": "Noodles", "itemName": "Chicken Chowmein", "description": "Stir-fried noodles with chicken and vegetables.", "price": 700},
+      {"category": "Gravy Dishes", "itemName": "Chilli Dry Chicken", "description": "Chicken tossed with green chillies and capsicum.", "price": 900},
+      {"category": "Gravy Dishes", "itemName": "Chicken Black Pepper", "description": "Chicken in black pepper sauce.", "price": 900}
     ]
   },
 
@@ -192,7 +219,29 @@
     {"restaurantId": "hasilpur-baba-tikka-shop", "restaurantName": "Baba Tikka Shop", "category": "BBQ", "phoneNumber": "0300-7852365", "whatsappNumber": "0300-7852365", "isFeatured": false, "menuTemplate": "bbq",
      "area": "Raja Chowk", "address": "Raja Chowk, Hasilpur", "latitude": 29.6937308, "longitude": 72.5478957},
     {"restaurantId": "hasilpur-italian-bite-pizza", "restaurantName": "Italian Bite Pizza", "category": "Pizza", "phoneNumber": "0304-9476161", "whatsappNumber": "0304-9476161", "isFeatured": false, "menuTemplate": "pizza",
-     "area": "Chonawala Road", "address": "Chonawala Rd, near KIPS College, Hasilpur", "latitude": 29.6856195, "longitude": 72.5603942}
+     "area": "Chonawala Road", "address": "Chonawala Rd, near KIPS College, Hasilpur", "latitude": 29.6856195, "longitude": 72.5603942},
+    {"restaurantId": "hasilpur-bites-bakers", "createdAt": "2026-12-11", "restaurantName": "Bites Bakers", "category": "Bakery", "phoneNumber": "0301-7856777", "whatsappNumber": "", "isFeatured": true, "menuTemplate": "bakery",
+     "area": "Vehari Road", "address": "Vehari Rd, Jalandhar Colony, Hasilpur", "latitude": 29.7000307, "longitude": 72.5538777, "openingTime": "07:00", "closingTime": "00:00"},
+    {"restaurantId": "hasilpur-arfat-bakers", "createdAt": "2026-12-11", "restaurantName": "Arfat Bakers", "category": "Bakery", "phoneNumber": "0318-2441490", "whatsappNumber": "", "isFeatured": true, "menuTemplate": "bakery",
+     "area": "Bahawalpur Road", "address": "Bahawalpur Rd, Agriculture Colony, Hasilpur", "latitude": 29.6959054, "longitude": 72.553025, "openingTime": "07:00", "closingTime": "23:00"},
+    {"restaurantId": "hasilpur-pakeeza-sweets-bakers", "createdAt": "2026-12-11", "restaurantName": "Pakeeza Sweets & Bakers", "category": "Bakery", "phoneNumber": "0300-0974462", "whatsappNumber": "", "isFeatured": false, "menuTemplate": "bakery",
+     "area": "Bahawalpur Chowk", "address": "Bahawalpur Chowk, Hasilpur", "latitude": 29.699316, "longitude": 72.5531476, "openingTime": "06:30", "closingTime": "01:00"},
+    {"restaurantId": "hasilpur-shamsheer-sweets-bakers", "createdAt": "2026-12-11", "restaurantName": "Shamsheer Sweets and Bakers", "category": "Bakery", "phoneNumber": "0333-8686974", "whatsappNumber": "", "isFeatured": false, "menuTemplate": "bakery",
+     "area": "Main Bazar", "address": "Baldia Rd, Main Bazar, Hasilpur", "latitude": 29.6945822, "longitude": 72.551913, "openingTime": "09:00", "closingTime": "18:00"},
+    {"restaurantId": "hasilpur-new-itifaq-bakers", "createdAt": "2026-12-11", "restaurantName": "New Itifaq Bakers & Super Store", "category": "Bakery", "phoneNumber": "0306-7688882", "whatsappNumber": "", "isFeatured": false, "menuTemplate": "bakery",
+     "area": "Ghalla Mandi", "address": "Ghalla Mandi Rd, Jangi Chowk, Hasilpur", "latitude": 29.6941848, "longitude": 72.5498975, "openingTime": "06:00", "closingTime": "01:00"},
+    {"restaurantId": "hasilpur-new-ittifaq-bakers-darbar-road", "createdAt": "2026-12-11", "restaurantName": "New Ittifaq Bakers & Super Store (Darbar Road)", "category": "Bakery", "phoneNumber": "", "whatsappNumber": "", "isFeatured": false, "menuTemplate": "bakery",
+     "area": "Darbar Road", "address": "Darbar Rd, near Hina Marriage Hall, Hasilpur", "latitude": 29.6933674, "longitude": 72.5470107, "openingTime": "05:00", "closingTime": "02:00"},
+    {"restaurantId": "hasilpur-tehzeeb-super-store", "createdAt": "2026-12-11", "restaurantName": "Tehzeeb Super Store", "category": "Bakery", "phoneNumber": "0302-4013030", "whatsappNumber": "", "isFeatured": false, "menuTemplate": "bakery",
+     "area": "Purana Hasilpur", "address": "Purana Hasilpur, Hasilpur", "latitude": 29.7164987, "longitude": 72.5508485},
+    {"restaurantId": "hasilpur-punjab-bakers-sweets", "createdAt": "2026-12-11", "restaurantName": "Punjab Bakers and Sweets", "category": "Bakery", "phoneNumber": "0300-7852619", "whatsappNumber": "", "isFeatured": false, "menuTemplate": "bakery",
+     "area": "Railway Road", "address": "Sabun Wala Chowk, Railway Rd, Hasilpur", "latitude": 29.6967985, "longitude": 72.5529673},
+    {"restaurantId": "hasilpur-lovely-sweets-bakers", "createdAt": "2026-12-11", "restaurantName": "Lovely Sweets & Bakers", "category": "Bakery", "phoneNumber": "0300-7851703", "whatsappNumber": "", "isFeatured": false, "menuTemplate": "bakery",
+     "area": "Main Bazar", "address": "Main Bazar, Resham Bazar, Hasilpur", "latitude": 29.6961853, "longitude": 72.5527085},
+    {"restaurantId": "hasilpur-ahmad-bakers", "createdAt": "2026-12-11", "restaurantName": "Ahmad Bakers", "category": "Bakery", "phoneNumber": "", "whatsappNumber": "", "isFeatured": false, "menuTemplate": "bakery",
+     "area": "Basti Jatta", "address": "Basti Jatta, Street 7, Old Wali, Hasilpur", "latitude": 29.6970629, "longitude": 72.5537285, "openingTime": "00:00", "closingTime": "00:00"},
+    {"restaurantId": "hasilpur-velvet-cafe-grill", "createdAt": "2026-12-11", "restaurantName": "Velvet Cafe Grill", "category": "Chinese", "phoneNumber": "0320-1201111", "whatsappNumber": "", "isFeatured": true, "menuTemplate": "chinese",
+     "area": "Chonawala Road", "address": "Chonawala Road, opposite Grid Station, Hasilpur", "latitude": 29.6975165, "longitude": 72.5606446, "openingTime": "00:00", "closingTime": "00:00"}
   ],
 
   "defaults": {

@@ -26,18 +26,20 @@ class Pill extends StatelessWidget {
       );
 }
 
-/// "Open now" / "Closed", or nothing when the timings are unknown.
+/// "Open now", "Closes in 25 min", "Opens in 40 min" or "Closed · opens 11:00 AM", or nothing
+/// when the timings are unknown.
 class OpenStatusPill extends StatelessWidget {
   const OpenStatusPill(this.r, {super.key});
   final Restaurant r;
 
   @override
   Widget build(BuildContext context) {
-    final open = OpeningHours.isOpenNow(r.openingTime, r.closingTime);
-    if (open == null) return const SizedBox.shrink();
-    return open
-        ? Pill('Open now', background: AppColors.secondaryContainer, color: AppColors.secondary)
-        : Pill('Closed');
+    final status = OpeningHours.statusAt(r.openingTime, r.closingTime, DateTime.now());
+    if (status == null) return const SizedBox.shrink();
+    if (!status.open) return Pill(status.text);
+    return status.soon
+        ? Pill(status.text, background: AppColors.primaryContainer, color: AppColors.primaryDark)
+        : Pill(status.text, background: AppColors.secondaryContainer, color: AppColors.secondary);
   }
 }
 

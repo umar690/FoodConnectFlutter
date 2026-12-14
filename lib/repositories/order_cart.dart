@@ -1,0 +1,140 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+
+import '../models/models.dart';
+import '../utils/formatters.dart';
+
+/// One dish in a cart and how many.
+class CartLine {
+  const CartLine(this.item, this.quantity);
+
+  final MenuItem item;
+  final int quantity;
+
+  double get total => item.price * quantity;
+}
+
+/// The dishes a customer picked from one restaurant's menu. Nothing is ordered or paid in the app:
+/// the cart only becomes a WhatsApp message that the customer sends to the restaurant themselves.
+/// Carts live in [OrderCarts] and are kept in memory while the app is open.
+class OrderCart {
+  OrderCart._(this.restaurantId, this._owner);
+
+  /// Most of one dish a customer can add (stops accidental huge numbers).
+  static const maxQuantity = 50;
+
+  final String restaurantId;
+  final OrderCarts _owner;
+
+  /// Remembered so the Cart tab can show whose cart it is.
+  String? restaurantName;
+
+  final _items = <String, MenuItem>{};
+  final _quantities = <String, int>{};
+
+  static String _key(MenuItem item) => item.itemId.isNotEmpty ? item.itemId : '${item.itemName}';
+
+  int quantity(MenuItem item) => _quantities[_key(item)] ?? 0;
+
+  /// Adds (delta > 0) or removes (delta < 0) portions of a dish; 0 removes it from the cart.
+  void change(MenuItem item, int delta) => setQuantity(item, quantity(item) + delta);
+
+  void setQuantity(MenuItem item, int quantity) {
+    final k = _key(item);
+    final q = math.max(0, math.min(maxQuantity, quantity));
+    if (q == 0) {
+      _quantities.remove(k);
+      _items.remove(k);
+    } else {
+      _items[k] = item;
+      _quantities[k] = q;
+    }
+    _owner._changed();
+  }
+
+  void clear() {
+    _items.clear();
+    _quantities.clear();
+    _owner._changed();
+  }
+
+  bool get isEmpty => _quantities.isEmpty;
+
+  /// Total number of portions, e.g. 2 karahi + 4 naan = 6.
+  int get count => _quantities.values.fold(0, (n, q) => n + q);
+
+  double get total => lines.fold(0.0, (t, l) => t + l.total);
+
+  /// Dishes in the order they were first added.
+  List<CartLine> get lines => [for (final e in _quantities.entries) CartLine(_items[e.key]!, e.value)];
+
+  /// The WhatsApp message, for example:
+  /// ```
+  /// Assalam-o-Alaikum, I found your restaurant on City Food Cart. I would like to order:
+  ///
+  /// 1. Chicken Karahi (Full) x 1 = Rs. 2,200
+  /// 2. Naan x 4 = Rs. 160
+  ///
+  /// Total: Rs. 2,360
+  /// Delivery address / note: House 12, Model Town
+  ///
+  /// Please confirm availability, final price and delivery time.
+  /// ```
+  /// [pricesEstimated] is true for sample menus: the total is marked as an estimate.
+  String message({bool pricesEstimated = false, String? note, String? customerName}) {
+    final sb = StringBuffer('Assalam-o-Alaikum, I found your restaurant on City Food Cart. I would like to order:\n\n');
+    var i = 1;
+    for (final l in lines) {
+      sb.write('${i++}. ${l.item.itemName} x ${l.quantity}');
+      if (l.item.price > 0) sb.write(' = ${Formatters.pkr(l.total)}');
+      sb.write('\n');
+    }
+    final t = total;
+    if (t > 0) {
+      sb.write('\nTotal: ${Formatters.pkr(t)}');
+      if (pricesEstimated) sb.write(" (estimated from the app's sample menu)");
+      sb.write('\n');
+    }
+    if (note != null && note.trim().isNotEmpty) sb.write('Delivery address / note: ${note.trim()}\n');
+    if (customerName != null && customerName.trim().isNotEmpty) sb.write('Name: ${customerName.trim()}\n');
+    sb.write('\nPlease confirm availability, final price and delivery time.');
+    return sb.toString();
+  }
+}
+
+/// Every restaurant's cart. Listeners (the menu's cart bar, the Cart tab and its badge) hear about
+/// a change in any cart.
+class OrderCarts extends ChangeNotifier {
+  /// Separate instances are for tests; the app uses [instance].
+  @visibleForTesting
+  OrderCarts();
+
+  static final instance = OrderCarts();
+
+  final _carts = <String, OrderCart>{};
+
+  /// The cart for a restaurant (created empty the first time).
+  OrderCart forRestaurant(String restaurantId) =>
+      _carts.putIfAbsent(restaurantId, () => OrderCart._(restaurantId, this));
+
+  /// Carts that have something in them, in the order they were opened.
+  List<OrderCart> get activeCarts => [
+    for (final c in _carts.values)
+      if (!c.isEmpty) c,
+  ];
+
+  /// All portions in all carts (the Cart tab badge).
+  int get totalCount => _carts.values.fold(0, (n, c) => n + c.count);
+
+  /// Empties every restaurant's cart (Settings → Clear all carts).
+  void clearAll() {
+    for (final c in _carts.values) {
+      c._items.clear();
+      c._quantities.clear();
+    }
+    notifyListeners();
+  }
+
+  void _changed() => notifyListeners();
+}

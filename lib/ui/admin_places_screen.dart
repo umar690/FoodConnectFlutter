@@ -178,6 +178,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
         builder: (ctx, setDialog) => AlertDialog(
           title: Text('${existing == null ? 'Add' : 'Edit'} $what'),
           content: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               TextField(
                 controller: name,

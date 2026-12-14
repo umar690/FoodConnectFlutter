@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' hide Category;
 
 import '../models/models.dart';
 import 'backend.dart';
+import 'google_places.dart';
 import 'map_places.dart';
 import 'places_repository.dart';
 
@@ -18,8 +19,10 @@ class RestaurantRepository {
 
   Future<List<Restaurant>> approvedRestaurants() async {
     final listed = await _listedRestaurants();
-    final active = {for (final c in CityRepository.instance.allCitiesIncludingInactive) if (c.isActive) c.cityId};
-    final merged = MapPlacesCache.merge(listed, MapPlacesCache.instance.snapshot, active);
+    // Every served city, built-in or added by the administrator.
+    final active = {for (final c in CityRepository.instance.supportedCities) c.cityId};
+    var merged = MapPlacesCache.merge(listed, MapPlacesCache.instance.snapshot, active);
+    merged = MapPlacesCache.addGooglePlaces(merged, GooglePlacesCache.snapshot, active);
     merged.sort((a, b) => _byName(a.restaurantName, b.restaurantName));
     return merged;
   }
@@ -33,10 +36,13 @@ class RestaurantRepository {
           .where('approvalStatus', isEqualTo: Restaurant.statusApproved)
           .get();
       final fromFirestore = _toRestaurants(snap.docs);
-      // After the import, Firestore is complete: deleted/rejected restaurants must stay hidden.
-      if (await StarterGate.imported()) return fromFirestore;
+      final imported = await StarterGate.imported();
       try {
-        return mergeById(fromFirestore, await starter.restaurants());
+        var bundled = await starter.restaurants();
+        // After the import, Firestore is complete: deleted/rejected restaurants must stay
+        // hidden. Only places bundled after the import fill gaps.
+        if (imported) bundled = bundled.where(StarterGate.addedAfterImport).toList();
+        return mergeById(fromFirestore, bundled);
       } catch (_) {
         return fromFirestore;
       }
@@ -71,8 +77,10 @@ class RestaurantRepository {
       final doc = await Backend.db.collection(Backend.restaurants).doc(id).get();
       if (!doc.exists) {
         // Not in Firestore: the bundled copy, unless the starter data was imported (then a
-        // missing restaurant was deleted by an administrator).
-        return await StarterGate.imported() ? null : await starter.restaurant(id);
+        // missing restaurant was deleted by an administrator) before it was bundled.
+        final bundled = await starter.restaurant(id);
+        if (!await StarterGate.imported()) return bundled;
+        return StarterGate.addedAfterImport(bundled) ? bundled : null;
       }
       final r = Restaurant.fromMap(doc.id, doc.data()!);
       return r.approvalStatus == Restaurant.statusApproved ? r : null;
@@ -135,7 +143,10 @@ class MenuRepository {
       final snap = await Backend.db.collection(Backend.menuItems).where('restaurantId', isEqualTo: restaurantId).get();
       final items = _toItems(snap.docs);
       if (items.isEmpty) {
-        return await StarterGate.imported() ? items : await starter.menu(restaurantId); // admin removed every dish
+        if (!await StarterGate.imported()) return await starter.menu(restaurantId);
+        // Admin removed every dish, unless the restaurant was bundled after the import.
+        final bundledLater = StarterGate.addedAfterImport(await starter.restaurant(restaurantId));
+        return bundledLater ? await starter.menu(restaurantId) : items;
       }
       return items..sort(compareItems);
     } catch (_) {
@@ -149,9 +160,18 @@ class MenuRepository {
     try {
       final snap = await Backend.db.collection(Backend.menuItems).get();
       final fromFirestore = _toItems(snap.docs);
-      if (await StarterGate.imported()) return fromFirestore;
+      final imported = await StarterGate.imported();
       try {
-        return mergeByRestaurant(fromFirestore, await starter.allMenuItems());
+        var bundled = await starter.allMenuItems();
+        if (imported) {
+          // Only dishes of restaurants bundled after the import fill gaps.
+          final newer = {
+            for (final r in await starter.restaurants())
+              if (StarterGate.addedAfterImport(r)) r.restaurantId,
+          };
+          bundled = bundled.where((i) => newer.contains(i.restaurantId)).toList();
+        }
+        return mergeByRestaurant(fromFirestore, bundled);
       } catch (_) {
         return fromFirestore;
       }

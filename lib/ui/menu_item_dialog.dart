@@ -77,7 +77,9 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
         .toList();
     return AlertDialog(
       title: Text(widget.existing == null ? 'Add dish' : 'Edit dish'),
+      // The dialog moves above the keyboard; the fields scroll inside it.
       content: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
             controller: _name,

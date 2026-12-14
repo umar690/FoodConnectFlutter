@@ -154,7 +154,7 @@ class AdminRepository {
     }
     // From now on Firestore alone decides which restaurants exist, so deleting or hiding a
     // starter restaurant really hides it.
-    writes.add((_configDoc, {Backend.starterImportedField: true, 'starterDataImportedAt': DateTime.now()}));
+    writes.add((_configDoc, {Backend.starterImportedField: true, Backend.starterImportedAtField: DateTime.now()}));
 
     for (var start = 0; start < writes.length; start += _batchSize) {
       final batch = _db.batch();

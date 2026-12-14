@@ -7,6 +7,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   tearDown(() => AppColors.use(AppPalette.saffron));
 
+  testWidgets('settings has the city, About, privacy policy, contact and version rows', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1080, 6000);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: const SettingsScreen()));
+    for (final title in ['Your city', 'About City Food Cart', 'Privacy policy', 'Contact us', 'App version']) {
+      expect(find.text(title), findsOneWidget, reason: title);
+    }
+    expect(find.text(SettingsScreen.version), findsOneWidget);
+    expect(SettingsScreen.supportMail.toString(), 'mailto:cityfoodcart@gmail.com?subject=City%20Food%20Cart%20support');
+
+    await tester.tap(find.text('About City Food Cart'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('City Food Cart is a restaurant directory'), findsOneWidget);
+  });
+
   test('every theme has a light and a dark version with readable text', () {
     for (final p in AppPalette.all) {
       AppColors.use(p);
@@ -46,7 +62,7 @@ void main() {
     final s = ThemeSettings.instance
       ..mode = ThemeMode.system
       ..palette = AppPalette.saffron;
-    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.physicalSize = const Size(1080, 6000);
     tester.view.devicePixelRatio = 2.6;
     addTearDown(tester.view.reset);
 
