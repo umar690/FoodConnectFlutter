@@ -1,21 +1,28 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
+import '../models/user_profile.dart';
 import '../repositories/backend.dart';
 import '../repositories/data_repository.dart';
 import '../repositories/registration_repository.dart';
+import '../repositories/rider_ratings_repository.dart';
 import '../repositories/selected_city.dart';
 import '../repositories/user_location.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
+import '../utils/rider_online.dart';
+import '../utils/rider_ratings.dart';
 import '../utils/share_text.dart';
+import 'favorite_button.dart';
 import 'location_check.dart';
+import 'rider_dialogs.dart';
 import 'rider_profile_screen.dart';
 import 'rider_registration_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Verified riders who agreed to show their contact details, for the selected city.
+/// Verified riders who agreed to show their contact details, for the selected city. Riders who
+/// went online today come first, and the "Online today" chip shows only them.
 class RidersTab extends StatefulWidget {
   const RidersTab({super.key});
 
@@ -26,23 +33,45 @@ class RidersTab extends StatefulWidget {
   State<RidersTab> createState() => _RidersTabState();
 }
 
-class _RidersTabState extends State<RidersTab> {
-  Future<List<DeliveryRider>>? _riders;
+class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
   String? _loadedFor = '\u0000';
+  int _generation = 0;
+  bool _loading = true;
+  Object? _error;
+
+  /// Everyone loaded for the city; the list shows all of them or only those online today.
+  List<DeliveryRider> _all = const [];
+  Map<String, RatingSummary> _ratings = const {};
+  bool _onlineOnly = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     SelectedCity.instance.addListener(_cityChanged);
-    RidersTab.shown.addListener(_refresh);
+    RidersTab.shown.addListener(_onShown);
     _cityChanged();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     SelectedCity.instance.removeListener(_cityChanged);
-    RidersTab.shown.removeListener(_refresh);
+    RidersTab.shown.removeListener(_onShown);
     super.dispose();
+  }
+
+  /// Back from a call or WhatsApp: offer to rate the rider (if this tab is the one showing).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    if (Visibility.of(context) && (ModalRoute.of(context)?.isCurrent ?? true)) _maybeAskForRating();
+  }
+
+  void _onShown() {
+    _refresh();
+    _maybeShowGuide();
+    _maybeAskForRating();
   }
 
   /// Opens [screen], then reloads the list (a rider may have registered or changed their profile).
@@ -55,78 +84,162 @@ class _RidersTabState extends State<RidersTab> {
     final id = SelectedCity.instance.city?.cityId;
     if (id == _loadedFor) return;
     _loadedFor = id;
-    final future = RiderRepository.instance.publicRiders(id);
-    // Block body: an arrow would hand the Future back to setState, which Flutter rejects.
-    setState(() {
-      _riders = future;
-    });
+    _all = const []; // another city: show the spinner, not the old list
+    _ratings = const {};
+    _refresh();
   }
 
   Future<void> _refresh() async {
-    final future = RiderRepository.instance.publicRiders(SelectedCity.instance.city?.cityId);
+    final generation = ++_generation;
     setState(() {
-      _riders = future;
+      _loading = _all.isEmpty;
+      _error = null;
     });
-    await future.catchError((_) => <DeliveryRider>[]);
+    try {
+      final riders = await RiderRepository.instance.publicRiders(SelectedCity.instance.city?.cityId);
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _all = riders;
+        _loading = false;
+      });
+      _loadRatings(riders, generation);
+    } catch (e) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _all = const [];
+        _error = e;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _loadRatings(List<DeliveryRider> riders, int generation) async {
+    try {
+      final ratings = await RiderRatingsRepository.instance.summaries([for (final r in riders) r.riderId]);
+      if (mounted && generation == _generation) setState(() => _ratings = ratings);
+    } catch (_) {
+      // Ratings are extra: the list works without them.
+    }
+  }
+
+  Future<void> _rate(DeliveryRider rider) async {
+    if (await showRateRiderDialog(context, rider) && mounted) _loadRatings(_all, _generation);
+  }
+
+  /// First time the Riders tab is opened: what riders can do for you.
+  Future<void> _maybeShowGuide() async {
+    if (await RidersGuide.shouldShow() && mounted) _showGuide();
+  }
+
+  void _showGuide() => RidersGuide.show(context,
+      onRegister: () => _openThenRefresh(RiderRegistrationScreen.open(context)));
+
+  /// Back on the Riders tab a while after calling or WhatsApping a rider: offer to rate them
+  /// (once per contact).
+  Future<void> _maybeAskForRating() async {
+    final rider = await RiderContactMemory.takeReminder(DateTime.now());
+    if (rider == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(RiderRatingReminder.message(rider.riderName)),
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(label: 'Rate this rider', onPressed: () => _rate(rider)),
+      ));
   }
 
   @override
   Widget build(BuildContext context) {
     final label = SelectedCity.instance.city?.cityName ?? 'All Cities';
+    final now = DateTime.now();
+    final onlineCount = RiderOnline.onlineOnly(_all, now).length;
+    final shown = _onlineOnly ? RiderOnline.onlineOnly(_all, now) : RiderOnline.onlineFirst(_all, now);
+
+    Widget list;
+    if (_loading) {
+      list = const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+    } else if (_error != null) {
+      list = EmptyCard(_error is NotConfiguredException
+          ? 'The rider directory needs the Firebase connection. Riders appear here once they register and are verified.'
+          : 'Please check your internet connection and try again.');
+    } else {
+      list = Column(children: [
+        if (_all.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Wrap(spacing: 8, children: [
+              ChoiceChip(
+                label: const Text('All riders'),
+                selected: !_onlineOnly,
+                onSelected: (_) => setState(() => _onlineOnly = false),
+              ),
+              ChoiceChip(
+                label: Text('🟢 Online today ($onlineCount)'),
+                selected: _onlineOnly,
+                onSelected: (_) => setState(() => _onlineOnly = true),
+              ),
+            ]),
+          ),
+        if (shown.isEmpty)
+          EmptyCard(_onlineOnly && _all.isNotEmpty
+              ? 'No riders in $label have gone online today yet. Tap All riders to call someone anyway.'
+              : 'No verified riders listed in $label yet.'),
+        for (final r in shown) RiderCard(r, rating: _ratings[r.riderId], onRate: () => _rate(r)),
+      ]);
+    }
+
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.only(bottom: 24), children: [
         Container(
           margin: const EdgeInsets.all(16),
-          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: AppColors.secondaryContainer, borderRadius: BorderRadius.circular(18)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Find Food Delivery Riders',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.secondary)),
-            const SizedBox(height: 6),
-            const Text(
-                'Riders listed here have verified their profile and agreed to show their contact details. '
-                'City Food Cart does not assign riders or take bookings — you contact the rider and agree on delivery directly.'),
-            const SizedBox(height: 10),
-            // Tap to check the phone's location again (the city isn't picked by hand).
-            ListenableBuilder(
-              listenable: UserLocation.instance,
-              builder: (context, _) => InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: UserLocation.instance.checking ? null : () => checkUserCity(context),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(children: [
-                    Icon(Icons.place, color: AppColors.secondary),
-                    const SizedBox(width: 4),
-                    Expanded(
-                        child: Text(UserLocation.instance.checking ? 'Finding your location…' : label,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
-                    UserLocation.instance.checking
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Icon(Icons.my_location, color: AppColors.secondary, size: 20),
-                  ]),
-                ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: _showGuide,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Find Food Delivery Riders',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.secondary)),
+                  const SizedBox(height: 6),
+                  const Text('Riders deliver food and also things from stores, pharmacies or parcels in your city. '
+                      'They have verified their profile and agreed to show their contact details. '
+                      'City Food Cart does not assign riders or take bookings — you contact the rider and agree on '
+                      'delivery directly.'),
+                  const SizedBox(height: 6),
+                  Text('What can riders do? ›',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary)),
+                  const SizedBox(height: 4),
+                  // Tap to check the phone's location again (the city isn't picked by hand).
+                  ListenableBuilder(
+                    listenable: UserLocation.instance,
+                    builder: (context, _) => InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: UserLocation.instance.checking ? null : () => checkUserCity(context),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(children: [
+                          Icon(Icons.place, color: AppColors.secondary),
+                          const SizedBox(width: 4),
+                          Expanded(
+                              child: Text(UserLocation.instance.checking ? 'Finding your location…' : label,
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                          UserLocation.instance.checking
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                              : Icon(Icons.my_location, color: AppColors.secondary, size: 20),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ]),
               ),
             ),
-          ]),
+          ),
         ),
-        FutureBuilder<List<DeliveryRider>>(
-          future: _riders,
-          builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done) {
-              return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
-            }
-            if (snap.hasError) {
-              return EmptyCard(snap.error is NotConfiguredException
-                  ? 'The rider directory needs the Firebase connection. Riders appear here once they register and are verified.'
-                  : 'Please check your internet connection and try again.');
-            }
-            final riders = snap.data ?? const [];
-            if (riders.isEmpty) return EmptyCard('No verified riders listed in $label yet.');
-            return Column(children: [for (final r in riders) _RiderCard(r)]);
-          },
-        ),
+        list,
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
           child: OutlinedButton.icon(
@@ -156,9 +269,16 @@ class _RidersTabState extends State<RidersTab> {
   }
 }
 
-class _RiderCard extends StatelessWidget {
-  const _RiderCard(this.r);
+/// A rider's card: photo, name, New / Online today badges, stars, details, Call and WhatsApp.
+/// Customers and riders arrange delivery directly; the app doesn't assign riders.
+class RiderCard extends StatelessWidget {
+  const RiderCard(this.r, {super.key, this.rating, this.onRate});
+
   final DeliveryRider r;
+
+  /// Average stars (null when nobody has rated the rider yet).
+  final RatingSummary? rating;
+  final VoidCallback? onRate;
 
   static String vehicleLabel(String? type) => switch (type) {
         DeliveryRider.vehicleMotorcycle => '🏍 Motorcycle',
@@ -172,8 +292,15 @@ class _RiderCard extends StatelessWidget {
     return s.isEmpty ? '?' : s;
   }
 
-  /// Asks which area the delivery is for, then opens WhatsApp with that in the message.
+  Future<void> _call(BuildContext context) async {
+    await RiderContactMemory.setLastContacted(r);
+    if (context.mounted) await Contact.dial(context, r.phoneNumber);
+  }
+
+  /// The WhatsApp message says what is to be delivered and where, so ask both first.
   Future<void> _whatsApp(BuildContext context) async {
+    final kind = await askDeliveryKind(context);
+    if (kind == null || !context.mounted) return;
     final areas = r.serviceAreas;
     final picked = await showDialog<String>(
       context: context,
@@ -192,7 +319,9 @@ class _RiderCard extends StatelessWidget {
       if (typed == null || !context.mounted) return;
       area = typed.isNotEmpty ? typed : (SelectedCity.instance.city?.cityName ?? r.cityName ?? '');
     }
-    await Contact.whatsApp(context, r.whatsappNumber, Contact.riderMessage(area));
+    await RiderContactMemory.setLastContacted(r);
+    if (!context.mounted) return;
+    await Contact.whatsApp(context, r.whatsappNumber, RiderDeliveryKind.message(kind.phrase, area));
   }
 
   Future<String?> _typeArea(BuildContext context) {
@@ -217,31 +346,55 @@ class _RiderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final online = RiderOnline.riderIsOnline(r, now);
     final areas = r.serviceAreas.isEmpty ? (r.cityName ?? '') : r.serviceAreas.join(', ');
     final charges = r.deliveryCharges == null
         ? 'Ask about delivery charges'
         : 'Delivery charges: ${Formatters.pkr(r.deliveryCharges!)}';
+    final rating = this.rating;
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            CircleAvatar(
-              radius: 26,
-              backgroundColor: AppColors.secondaryContainer,
-              foregroundImage: notBlank(r.profileImage) ? NetworkImage(r.profileImage!) : null,
-              child: Text(initials(r.riderName),
-                  style: TextStyle(color: AppColors.secondary, fontWeight: FontWeight.bold)),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: online ? RiderColors.online(context) : Colors.transparent, width: 2),
+              ),
+              child: CircleAvatar(
+                radius: 26,
+                backgroundColor: AppColors.secondaryContainer,
+                foregroundImage: notBlank(r.profileImage) ? NetworkImage(r.profileImage!) : null,
+                child: Text(initials(r.riderName),
+                    style: TextStyle(color: AppColors.secondary, fontWeight: FontWeight.bold)),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(r.riderName ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 Text(vehicleLabel(r.vehicleType), style: TextStyle(color: AppColors.textSecondary)),
+                const SizedBox(height: 4),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  online
+                      ? const RiderOnlinePill()
+                      : Pill('Available for deliveries',
+                          background: AppColors.secondaryContainer, color: AppColors.secondary),
+                  if (RiderNew.isNew(r.createdAt, now))
+                    Pill('New', background: AppColors.primaryContainer, color: AppColors.primaryDark),
+                ]),
               ]),
             ),
-            Pill('Available', background: AppColors.secondaryContainer, color: AppColors.secondary),
+            FavoriteButton(
+              type: Favorite.typeRider,
+              itemId: r.riderId,
+              name: r.riderName,
+              subtitle: r.serviceAreas.isNotEmpty ? r.serviceAreas.join(', ') : (r.cityName ?? ''),
+            ),
             Builder(
               builder: (context) => IconButton(
                 tooltip: 'Share',
@@ -251,7 +404,19 @@ class _RiderCard extends StatelessWidget {
               ),
             ),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onRate,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(rating == null ? RiderRatings.noRatings : RiderRatings.line(rating),
+                  style: TextStyle(
+                      color: rating == null ? AppColors.textSecondary : AppColors.primaryDark,
+                      fontWeight: FontWeight.w600)),
+            ),
+          ),
+          const SizedBox(height: 4),
           Text('Areas: $areas'),
           if (notBlank(r.workingHours)) Text(r.workingHours!, style: TextStyle(color: AppColors.textSecondary)),
           Text(charges, style: TextStyle(color: AppColors.textSecondary)),
@@ -261,7 +426,7 @@ class _RiderCard extends StatelessWidget {
             if (notBlank(r.phoneNumber))
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () => Contact.dial(context, r.phoneNumber),
+                  onPressed: () => _call(context),
                   icon: const Icon(Icons.call),
                   label: const Text('Call Rider'),
                 ),
@@ -277,6 +442,14 @@ class _RiderCard extends StatelessWidget {
                 ),
               ),
           ]),
+          if (onRate != null)
+            Center(
+              child: TextButton.icon(
+                onPressed: onRate,
+                icon: const Icon(Icons.star_outline_rounded),
+                label: const Text('Rate this rider'),
+              ),
+            ),
         ]),
       ),
     );

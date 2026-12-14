@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
+import '../models/user_profile.dart';
 import '../repositories/data_repository.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
 import '../utils/share_text.dart';
+import 'favorite_button.dart';
 import 'menu_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -77,6 +79,13 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
         pinned: true,
         expandedHeight: 220,
         actions: [
+          // Heart: save to the account's favourites (guests are asked to log in).
+          FavoriteButton(
+            type: Favorite.typeRestaurant,
+            itemId: r.restaurantId,
+            name: r.restaurantName,
+            subtitle: Formatters.locationLine(r),
+          ),
           Builder(
             builder: (context) => IconButton(
               tooltip: 'Share',

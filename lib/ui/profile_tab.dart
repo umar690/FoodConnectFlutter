@@ -1,0 +1,510 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../models/models.dart';
+import '../models/user_profile.dart';
+import '../repositories/account_repository.dart';
+import '../repositories/data_repository.dart';
+import '../repositories/last_order.dart';
+import '../repositories/recent_searches.dart';
+import '../repositories/registration_repository.dart';
+import '../utils/formatters.dart';
+import 'account_screen.dart';
+import 'account_widgets.dart';
+import 'edit_profile_screen.dart';
+import 'orders_screen.dart';
+import 'restaurant_details_screen.dart';
+import 'rider_profile_screen.dart';
+import 'theme.dart';
+
+/// Profile tab, laid out like a social profile: photo with counts (favourites, orders,
+/// interests), name, bio and interest pills, Edit profile / Delivery details, then a 3-column
+/// grid of the customer's favourite restaurants, bakeries and riders. Logged out, it invites
+/// them to log in.
+class ProfileTab extends StatefulWidget {
+  const ProfileTab({super.key});
+
+  /// Bumped by the tabs each time Profile is shown, so it reloads.
+  static final shown = ValueNotifier<int>(0);
+
+  @override
+  State<ProfileTab> createState() => _ProfileTabState();
+}
+
+class _ProfileTabState extends State<ProfileTab> {
+  final _repo = AccountRepository.instance;
+  int _tab = ProfileGrid.tabRestaurants;
+
+  /// Bumped on every refresh so late answers from an older one are ignored.
+  int _generation = 0;
+  String? _uid;
+
+  UserProfile? _profile;
+  List<Favorite>? _favorites;
+  int? _orderCount;
+  final Map<String, Restaurant> _restaurantsById = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _repo.addListener(_refresh);
+    ProfileTab.shown.addListener(_refresh);
+    MyRegistrations.instance.addListener(_rebuild);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    _repo.removeListener(_refresh);
+    ProfileTab.shown.removeListener(_refresh);
+    MyRegistrations.instance.removeListener(_rebuild);
+    super.dispose();
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _refresh() async {
+    if (!mounted) return;
+    final gen = ++_generation;
+    final account = _repo.account;
+    if (account?.uid != _uid) {
+      // Another login: forget what the previous one had.
+      _uid = account?.uid;
+      _profile = null;
+      _favorites = null;
+      _orderCount = null;
+    }
+    setState(() {});
+    if (account == null) return;
+    await Future.wait([
+      _repo.getProfile().then((p) {
+        if (gen == _generation && mounted) setState(() => _profile = p);
+      }).catchError((Object _) {}), // keep the login name
+      _repo.getOrders().then((o) {
+        if (gen == _generation && mounted) setState(() => _orderCount = o.length);
+      }).catchError((Object _) {}), // leave the dash
+      _loadFavorites(gen),
+    ]);
+  }
+
+  Future<void> _loadFavorites(int gen) async {
+    List<Favorite> data;
+    try {
+      data = await _repo.getFavorites();
+    } catch (_) {
+      if (gen == _generation && mounted) setState(() => _favorites ??= []);
+      return;
+    }
+    if (gen != _generation || !mounted) return;
+    final needPlaces = data.any((f) => f.type == Favorite.typeRestaurant && !_restaurantsById.containsKey(f.itemId));
+    if (needPlaces) {
+      try {
+        for (final r in await RestaurantRepository.instance.approvedRestaurants()) {
+          _restaurantsById[r.restaurantId] = r;
+        }
+      } catch (_) {
+        // names only
+      }
+    }
+    if (gen == _generation && mounted) setState(() => _favorites = data);
+  }
+
+  // ---- Actions ----
+
+  void _openAccount() => AccountScreen.open(context);
+
+  void _openEdit() {
+    if (_repo.account != null) EditProfileScreen.open(context);
+  }
+
+  void _openTile(ProfileTile t) {
+    if (t.favorite.isRider) {
+      showRiderContact(context, t.favorite.itemId);
+    } else {
+      RestaurantDetailsScreen.open(context, t.favorite.itemId);
+    }
+  }
+
+  Future<void> _confirmLogout() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Log out'),
+        content: const Text(
+            'Log out of your account on this phone? Your favourites and orders stay saved in your account.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Log out')),
+        ],
+      ),
+    );
+    if (ok == true) await _repo.signOut();
+  }
+
+  /// App Store / Play Store rule: a user can delete their account and its data from inside the app.
+  Future<void> _confirmDeleteAccount() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete my account'),
+        content: const SingleChildScrollView(
+          child: Text(
+              'This permanently deletes your account: your profile, photo, delivery details, favourites, order '
+              'history, the rider ratings you gave and your rider profile. It can\'t be undone.\n\nRestaurant '
+              'listings aren\'t removed; owners can ask us to remove one.'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            style: plainButtonStyle(AppColors.danger, foreground: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete for ever'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) await _deleteAccount();
+  }
+
+  Future<void> _deleteAccount() async {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        content: Row(children: [
+          CircularProgressIndicator(),
+          SizedBox(width: 20),
+          Expanded(child: Text('Deleting your account…')),
+        ]),
+      ),
+    );
+    Object? error;
+    try {
+      await _repo.deleteAccount(MyRegistrations.instance.riderId);
+    } catch (e) {
+      error = e;
+    }
+    if (!mounted) return;
+    Navigator.pop(context); // the progress dialog
+    if (error == null) {
+      // Data kept on this phone for the account.
+      await MyRegistrations.instance.setRiderId(null);
+      await LastOrder.instance.dismiss();
+      await RecentSearches.instance.clear();
+      if (mounted) showAccountSnack(context, 'Your account and its data were deleted.');
+    } else if (error is ReLoginNeededException) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Log in again to finish'),
+          content: const Text(
+              'Your data was deleted. For safety, removing the login itself needs a recent sign-in: log in again, '
+              'then tap Delete my account once more.'),
+          actions: [
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _openAccount();
+              },
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    } else {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          content: const Text('Couldn\'t delete the account. Check your internet and try again.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+        ),
+      );
+    }
+  }
+
+  // ---- UI ----
+
+  @override
+  Widget build(BuildContext context) {
+    final account = _repo.account;
+    final loggedIn = account != null;
+    final p = _profile;
+    final riderId = MyRegistrations.instance.riderId;
+
+    String name;
+    String sub;
+    if (!loggedIn) {
+      name = 'Welcome';
+      sub = 'Log in to save your favourites';
+    } else {
+      final loginName = AccountRepository.notEmpty(account.displayName) ? account.displayName! : 'Your account';
+      name = p != null && p.name.isNotEmpty ? p.name : loginName;
+      sub = _cityLine(p) ?? AccountRepository.label(account);
+    }
+    final avatarName = !loggedIn ? null : (p != null && p.name.isNotEmpty ? p.name : account.displayName);
+
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        children: [
+          Row(children: [
+            Semantics(
+              button: true,
+              label: loggedIn ? 'Edit profile' : 'Log in',
+              child: GestureDetector(
+                onTap: loggedIn ? _openEdit : _openAccount,
+                child: ProfileAvatar(photo: p?.photo, name: avatarName),
+              ),
+            ),
+            const SizedBox(width: 12),
+            if (loggedIn) ...[
+              _stat(_favorites?.length, 'Favourites', () => setState(() => _tab = ProfileGrid.tabRestaurants)),
+              _stat(_orderCount, 'Orders', () => OrdersScreen.open(context)),
+              _stat(p?.interests.length, 'Interests', _openEdit),
+            ],
+          ]),
+          const SizedBox(height: 12),
+          Text(name, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+          if (sub.isNotEmpty) Text(sub, style: TextStyle(color: AppColors.textSecondary)),
+          if (loggedIn && p != null && p.bio.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(p.bio, style: TextStyle(color: AppColors.textPrimary, height: 1.35)),
+            ),
+          const SizedBox(height: 14),
+          if (!loggedIn) _loginCard() else ..._accountSection(p),
+          if (loggedIn || riderId != null) ...[
+            const SizedBox(height: 20),
+            Text('My account',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+            const SizedBox(height: 4),
+          ],
+          if (loggedIn)
+            _row(Icons.receipt_long_outlined, 'My orders', 'Orders you sent on WhatsApp',
+                () => OrdersScreen.open(context)),
+          if (riderId != null)
+            _row(Icons.two_wheeler, 'My Rider Profile', 'Hide, pause or delete your rider profile',
+                () => RiderProfileScreen.open(context, riderId)),
+          if (loggedIn) ...[
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: _confirmLogout,
+              icon: const Icon(Icons.logout),
+              label: const Text('Log out'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+            ),
+            TextButton(
+              onPressed: _confirmDeleteAccount,
+              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              child: const Text('Delete my account'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String? _cityLine(UserProfile? p) {
+    final city = p?.cityName;
+    if (p == null || city == null || city.isEmpty) return null;
+    return p.area.isEmpty ? '📍 $city' : '📍 ${p.area}, $city';
+  }
+
+  Widget _stat(int? value, String label, VoidCallback onTap) => Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(children: [
+              Text(value == null ? '–' : '$value',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+              Text(label, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _row(IconData icon, String title, String subtitle, VoidCallback onTap) => Card(
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        child: ListTile(
+          leading: GradientIconCircle(icon),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(subtitle),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: onTap,
+        ),
+      );
+
+  Widget _loginCard() => Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Log in or create an account',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+            const SizedBox(height: 8),
+            Text(
+              '• Save favourite restaurants and riders\n• Keep your delivery address for WhatsApp orders\n'
+              '• See the orders you sent\n\nBrowsing and ordering work without an account too.',
+              style: TextStyle(color: AppColors.textSecondary, height: 1.4),
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(46)),
+              onPressed: _openAccount,
+              child: const Text('Log in / Sign up'),
+            ),
+          ]),
+        ),
+      );
+
+  List<Widget> _accountSection(UserProfile? p) {
+    final interests = p?.interests ?? const <String>[];
+    final favorites = _favorites;
+    final tiles = favorites == null ? const <ProfileTile>[] : ProfileGrid.tiles(favorites, _restaurantsById, _tab);
+    return [
+      Row(children: [
+        Expanded(
+          child: OutlinedButton(onPressed: _openEdit, child: const Text('Edit profile')),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton(onPressed: _openAccount, child: const Text('Delivery details')),
+        ),
+      ]),
+      const SizedBox(height: 10),
+      if (interests.isEmpty && p != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _openEdit,
+            icon: const Icon(Icons.add),
+            label: const Text('Add your food interests'),
+          ),
+        )
+      else if (interests.isNotEmpty)
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final s in interests)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Chip(
+                  label: Text('${CategoryIcons.forCategory(s)} $s'),
+                  backgroundColor: AppColors.primaryContainer,
+                  side: BorderSide.none,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+          ]),
+        ),
+      const SizedBox(height: 12),
+      SegmentedButton<int>(
+        showSelectedIcon: false,
+        segments: const [
+          ButtonSegment(value: ProfileGrid.tabRestaurants, icon: Icon(Icons.storefront_outlined), label: Text('Restaurants')),
+          ButtonSegment(value: ProfileGrid.tabBakeries, icon: Icon(Icons.cake_outlined), label: Text('Bakeries')),
+          ButtonSegment(value: ProfileGrid.tabRiders, icon: Icon(Icons.two_wheeler), label: Text('Riders')),
+        ],
+        selected: {_tab},
+        onSelectionChanged: (s) => setState(() => _tab = s.first),
+      ),
+      const SizedBox(height: 12),
+      if (favorites == null)
+        const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+      else if (tiles.isEmpty)
+        _emptyGrid()
+      else
+        GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 4,
+          crossAxisSpacing: 4,
+          children: [for (final t in tiles) _tile(t)],
+        ),
+    ];
+  }
+
+  Widget _emptyGrid() {
+    final (emoji, title) = switch (_tab) {
+      ProfileGrid.tabBakeries => ('🥐', 'No favourite bakeries yet'),
+      ProfileGrid.tabRiders => ('🛵', 'No favourite riders yet'),
+      _ => ('🍽️', 'No favourite restaurants yet'),
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
+      child: Column(children: [
+        Text(emoji, style: const TextStyle(fontSize: 40)),
+        const SizedBox(height: 8),
+        Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+        const SizedBox(height: 4),
+        Text('Tap the ♡ on a restaurant, bakery or rider to show it here.',
+            textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
+      ]),
+    );
+  }
+
+  Widget _tile(ProfileTile t) {
+    final r = t.restaurant;
+    final url = r == null
+        ? null
+        : (r.coverImageUrl?.isNotEmpty ?? false)
+            ? r.coverImageUrl
+            : ((r.logoUrl?.isNotEmpty ?? false) ? r.logoUrl : null);
+    final emoji = t.favorite.isRider ? '🛵' : CategoryIcons.forRestaurant(r?.category);
+    Widget fallback() => Container(
+          decoration: BoxDecoration(gradient: AppGradients.soft),
+          alignment: Alignment.center,
+          child: Text(emoji, style: const TextStyle(fontSize: 34)),
+        );
+    final sub = t.subtitle;
+    return Semantics(
+      button: true,
+      label: t.name,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => _openTile(t),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: Stack(fit: StackFit.expand, children: [
+            if (url != null)
+              Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback())
+            else
+              fallback(),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(6, 12, 6, 5),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x00000000), Color(0xB3000000)],
+                  ),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(t.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                  if (sub.isNotEmpty)
+                    Text(sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xDDFFFFFF), fontSize: 10)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}

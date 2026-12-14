@@ -1,9 +1,11 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
+import '../utils/rider_ratings.dart';
 import 'backend.dart';
 
 /// A photo couldn't be uploaded (for example, Firebase Storage isn't enabled for the project).
@@ -14,6 +16,15 @@ class PhotoUploadException implements Exception {
 
   @override
   String toString() => 'Photo upload failed: $cause';
+}
+
+/// From [RegistrationRepository.registerRider] when this login already has a rider profile.
+class AlreadyRegisteredException implements Exception {
+  AlreadyRegisteredException(this.riderId);
+  final String riderId;
+
+  @override
+  String toString() => 'Already registered as a rider';
 }
 
 /// The restaurant and rider registrations submitted from this device, so their owners can
@@ -116,10 +127,16 @@ class RegistrationRepository {
 
   /// Submits a new rider (unverified) and delivers the riderId. The optional photo is uploaded
   /// first; a failure there is a [PhotoUploadException].
+  ///
+  /// One rider profile per person: the profile's id is the login's id (the rules refuse any
+  /// other), and a login that already has a profile gets an [AlreadyRegisteredException].
   Future<String> registerRider(DeliveryRider rider, {XFile? photo}) async {
     if (!Backend.isConfigured) throw NotConfiguredException();
     final user = await Backend.withUser();
-    final doc = Backend.db.collection(Backend.riders).doc();
+    final existing =
+        await Backend.db.collection(Backend.riders).where('ownerUid', isEqualTo: user.uid).limit(1).get();
+    if (existing.docs.isNotEmpty) throw AlreadyRegisteredException(existing.docs.first.id);
+    final doc = Backend.db.collection(Backend.riders).doc(user.uid);
     rider
       ..riderId = doc.id
       ..ownerUid = user.uid
@@ -157,6 +174,25 @@ class RegistrationRepository {
         .collection(Backend.riders)
         .doc(id)
         .update({'isAvailable': available, 'publicContactConsent': showPublicly});
+  }
+
+  /// The rider goes online for today (also showing their profile again) or goes offline. The
+  /// rules require the server's time for onlineSince, and only these fields may change.
+  Future<void> setRiderOnline(String id, bool online) async {
+    if (!Backend.isConfigured) throw NotConfiguredException();
+    await Backend.withUser();
+    final doc = Backend.db.collection(Backend.riders).doc(id);
+    await (online
+        ? doc.update({'onlineSince': FieldValue.serverTimestamp(), 'isAvailable': true})
+        : doc.update({'onlineSince': FieldValue.delete()}));
+  }
+
+  /// The rider changes their own details (see [RiderEdits]). Changing the name or numbers sends
+  /// a verified profile back for verification.
+  Future<void> updateMyRiderDetails(DeliveryRider before, DeliveryRider after) async {
+    if (!Backend.isConfigured) throw NotConfiguredException();
+    await Backend.withUser();
+    await Backend.db.collection(Backend.riders).doc(before.riderId).update(RiderEdits.selfUpdate(before, after));
   }
 
   /// Permanently deletes the rider's profile and photo.

@@ -3,22 +3,31 @@ import 'package:material_ui/material_ui.dart';
 import '../models/models.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/data_repository.dart';
+import '../repositories/owner_repository.dart';
 import '../utils/formatters.dart';
 import 'admin_widgets.dart';
 import 'menu_item_dialog.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Administrator menu management for one restaurant: add, edit (price, availability…) and
-/// remove dishes, and mark the menu as confirmed by the restaurant. Changes save immediately.
+/// Menu management for one restaurant, by the administrator or the restaurant's owner (the
+/// Firestore rules let an owner add, edit and remove their own dishes): add, edit (price,
+/// availability, photo…) and remove dishes, and mark the menu as confirmed by the restaurant.
+/// Changes save immediately.
 class MenuEditorScreen extends StatefulWidget {
-  const MenuEditorScreen({super.key, required this.restaurantId, required this.restaurantName});
+  const MenuEditorScreen({super.key, required this.restaurantId, required this.restaurantName, this.owner = false});
 
   final String restaurantId;
   final String restaurantName;
 
-  static Future<void> open(BuildContext context, String restaurantId, String name) => Navigator.push(context,
-      MaterialPageRoute(builder: (_) => MenuEditorScreen(restaurantId: restaurantId, restaurantName: name)));
+  /// Opened by the restaurant owner (wording only; the same writes are allowed).
+  final bool owner;
+
+  static Future<void> open(BuildContext context, String restaurantId, String name, {bool owner = false}) =>
+      Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => MenuEditorScreen(restaurantId: restaurantId, restaurantName: name, owner: owner)));
 
   @override
   State<MenuEditorScreen> createState() => _MenuEditorScreenState();
@@ -64,12 +73,39 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
   }
 
   Future<void> _edit([MenuItem? existing]) async {
-    final item = await showMenuItemDialog(context,
-        existing: existing, sections: (_items ?? []).map((m) => m.category ?? '').where((s) => s.isNotEmpty));
-    if (item == null || !mounted) return;
-    item.restaurantId = widget.restaurantId;
+    final edit = await showMenuItemEditor(context,
+        existing: existing,
+        sections: (_items ?? []).map((m) => m.category ?? '').where((s) => s.isNotEmpty),
+        allowPhoto: true);
+    if (edit == null || !mounted) return;
+    final item = edit.item..restaurantId = widget.restaurantId;
+    final photo = edit.photo;
+    if (photo != null) {
+      // Upload the new photo first (Firebase Storage); if that fails, offer to save without it.
+      toast(context, 'Uploading photo…');
+      try {
+        item.imageUrl = await OwnerRepository.instance.uploadRestaurantPhoto(photo.file, widget.restaurantId, 'dish');
+      } catch (e) {
+        if (!mounted || !await _saveWithoutPhoto(e)) return;
+      }
+      if (!mounted) return;
+    }
     await runAdminChange(context, () => _repo.saveMenuItem(item), done: 'Saved', then: _load);
   }
+
+  Future<bool> _saveWithoutPhoto(Object error) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Photo couldn’t be uploaded'),
+          content: Text('$error\n\nSave the dish without the new photo?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save without photo')),
+          ],
+        ),
+      ) ==
+      true;
 
   Future<void> _delete(MenuItem item) async {
     if (!await confirmDelete(context, 'Remove dish?', '“${item.itemName}” will be removed from the menu.')) return;
@@ -95,7 +131,7 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
           Text(widget.restaurantName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Menu confirmed by the restaurant'),
+            title: Text(widget.owner ? 'These prices are up to date' : 'Menu confirmed by the restaurant'),
             subtitle: const Text('Off = sample menu: prices are shown as estimates and availability is hidden.'),
             value: _confirmed,
             onChanged: _setConfirmed,
@@ -116,6 +152,16 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
               Card(
                 margin: const EdgeInsets.symmetric(vertical: 4),
                 child: ListTile(
+                  leading: notBlank(m.imageUrl)
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(m.imageUrl!,
+                              width: 48,
+                              height: 48,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => const SizedBox(width: 48, height: 48)),
+                        )
+                      : null,
                   title: Text(m.itemName ?? ''),
                   subtitle: Text([
                     Formatters.pkr(m.price),

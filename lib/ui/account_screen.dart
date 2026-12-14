@@ -1,0 +1,536 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../models/user_profile.dart';
+import '../repositories/account_repository.dart';
+import '../repositories/backend.dart';
+import '../repositories/registration_repository.dart';
+import '../repositories/selected_city.dart';
+import '../utils/phone_utils.dart';
+import 'account_favorites_screen.dart';
+import 'account_widgets.dart';
+import 'orders_screen.dart';
+import 'theme.dart';
+
+/// The customer's account. Logged out: "Continue with phone number" or email + password
+/// (log in / sign up / forgot password). Logged in: favourites, order history, delivery details
+/// (name, phone, address, used to fill in WhatsApp orders) and log out. Browsing never needs an
+/// account. (Google login is not offered, as on Android.)
+class AccountScreen extends StatefulWidget {
+  const AccountScreen({super.key});
+
+  static Future<void> open(BuildContext context) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen()));
+
+  @override
+  State<AccountScreen> createState() => _AccountScreenState();
+}
+
+class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserver {
+  final _repo = AccountRepository.instance;
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _area = TextEditingController();
+  final _address = TextEditingController();
+
+  bool _busy = false;
+  String? _emailError;
+  String? _passwordError;
+  String? _phoneError;
+  String? _loginError;
+  UserProfile? _profile;
+  String? _profileFor;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _repo.addListener(_changed);
+    _changed();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _repo.removeListener(_changed);
+    for (final c in [_email, _password, _name, _phone, _area, _address]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  /// Back from the confirmation email: hide the "please confirm" note.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final u = _repo.account;
+    if (state == AppLifecycleState.resumed && u != null && u.email != null && !u.emailVerified) {
+      _repo.reloadAccount();
+    }
+  }
+
+  void _changed() {
+    if (!mounted) return;
+    final u = _repo.account;
+    if (u != null && _profileFor != u.uid) {
+      _profileFor = u.uid;
+      _loadProfile();
+    } else if (u == null) {
+      _profileFor = null;
+      _profile = null;
+    }
+    setState(() {});
+  }
+
+  bool _firebaseReady() {
+    if (Backend.isConfigured) return true;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Can’t log in yet'),
+        content: const Text(AccountRepository.notConnected),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+      ),
+    );
+    return false;
+  }
+
+  void _setBusy(bool busy) {
+    if (mounted) setState(() => _busy = busy);
+  }
+
+  void _showLoginError(Object e) {
+    if (mounted) setState(() => _loginError = AccountRepository.loginErrorMessage(e));
+  }
+
+  // ---- Email ----
+
+  Future<void> _emailLogin(bool signUp) async {
+    final e = _email.text.trim();
+    final p = _password.text;
+    setState(() {
+      _emailError = AccountRepository.isValidEmail(e) ? null : 'Enter a valid email address';
+      _passwordError = AccountRepository.isValidPassword(p) ? null : AccountRepository.errPassword;
+      _loginError = null;
+    });
+    if (_emailError != null || _passwordError != null || !_firebaseReady()) return;
+    _setBusy(true);
+    try {
+      if (signUp) {
+        await _repo.signUpEmail(e, p);
+      } else {
+        await _repo.signInEmail(e, p);
+      }
+      _password.clear();
+      if (mounted) showAccountSnack(context, signUp ? 'Account created. Check your email to confirm it.' : 'You’re logged in');
+    } catch (err) {
+      _showLoginError(err);
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  Future<void> _forgotPassword() async {
+    final e = _email.text.trim();
+    if (!AccountRepository.isValidEmail(e)) {
+      setState(() => _emailError = 'Type your email above first');
+      return;
+    }
+    if (!_firebaseReady()) return;
+    try {
+      await _repo.sendPasswordReset(e);
+      if (mounted) {
+        showAccountSnack(context, 'If ${AccountRepository.normalizeEmail(e)} has a login, a password reset link has been sent to it.');
+      }
+    } catch (err) {
+      _showLoginError(err);
+    }
+  }
+
+  Future<void> _resendVerification() async {
+    try {
+      await _repo.resendVerification();
+      if (mounted) showAccountSnack(context, 'Confirmation email sent');
+    } catch (e) {
+      if (mounted) showAccountSnack(context, 'Couldn’t save: $e');
+    }
+  }
+
+  // ---- Phone number (SMS code) ----
+
+  String? _verificationId;
+  int? _resendToken;
+  String? _phoneE164;
+
+  Future<void> _askPhoneNumber() async {
+    if (!_firebaseReady()) return;
+    final input = TextEditingController();
+    final number = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Continue with phone number'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('We’ll send a 6-digit code by SMS to this number.'),
+          TextField(
+            controller: input,
+            autofocus: true,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(hintText: '03xx xxxxxxx'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, input.text), child: const Text('Send code')),
+        ],
+      ),
+    );
+    if (number == null || !mounted) return;
+    final e164 = PhoneUtils.toE164(number);
+    if (e164 == null) {
+      showAccountSnack(context, AccountRepository.errPhone);
+      return;
+    }
+    await _sendCode(e164, null);
+  }
+
+  Future<void> _sendCode(String e164, int? resend) async {
+    _phoneE164 = e164;
+    setState(() {
+      _busy = true;
+      _loginError = null;
+    });
+    try {
+      await _repo.sendPhoneCode(
+        e164: e164,
+        resendToken: resend,
+        onAutoVerified: (credential) async {
+          // Android read the SMS code by itself.
+          if (mounted && Navigator.canPop(context)) Navigator.of(context).popUntil((r) => r.settings.name != _codeRoute);
+          await _finishLogin(_repo.signInWithCredential(credential));
+        },
+        onFailed: (e) {
+          _setBusy(false);
+          _showLoginError(e);
+        },
+        onCodeSent: (id, token) {
+          _setBusy(false);
+          _verificationId = id;
+          _resendToken = token;
+          _askCode();
+        },
+      );
+    } catch (e) {
+      _setBusy(false);
+      _showLoginError(e);
+    }
+  }
+
+  static const _codeRoute = 'sms-code';
+
+  Future<void> _askCode() async {
+    if (!mounted) return;
+    final input = TextEditingController();
+    final answer = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      routeSettings: const RouteSettings(name: _codeRoute),
+      builder: (ctx) => AlertDialog(
+        title: const Text('Enter the code'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Type the 6-digit code sent to $_phoneE164.'),
+          TextField(
+            controller: input,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            maxLength: 6,
+            decoration: const InputDecoration(hintText: '6-digit code', counterText: ''),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, '\u0000resend'), child: const Text('Resend')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, input.text.trim()), child: const Text('Verify')),
+        ],
+      ),
+    );
+    if (answer == null || !mounted) return;
+    if (answer == '\u0000resend') {
+      final e164 = _phoneE164;
+      if (e164 != null) await _sendCode(e164, _resendToken);
+      return;
+    }
+    final id = _verificationId;
+    if (answer.length < 6 || id == null) {
+      showAccountSnack(context, AccountRepository.errCode);
+      return _askCode();
+    }
+    await _finishLogin(_repo.signInWithPhoneCode(id, answer));
+  }
+
+  Future<void> _finishLogin(Future<User?> login) async {
+    _setBusy(true);
+    try {
+      await login;
+      if (mounted) showAccountSnack(context, 'You’re logged in');
+    } catch (e) {
+      _showLoginError(e);
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  // ---- Profile (delivery details) ----
+
+  Future<void> _loadProfile() async {
+    _setBusy(true);
+    try {
+      final p = await _repo.getProfile();
+      final u = _repo.account;
+      if (p.name.isEmpty && u?.displayName != null) p.name = u!.displayName;
+      if (p.phone.isEmpty && u?.phoneNumber != null) p.phone = u!.phoneNumber;
+      _profile = p;
+      _name.text = p.name;
+      _phone.text = p.phone;
+      _area.text = p.area;
+      _address.text = p.address;
+    } catch (_) {
+      _profile = null; // a save would overwrite what we couldn't read
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  Future<void> _saveProfile() async {
+    final p = _profile;
+    if (p == null) {
+      showAccountSnack(context, 'Couldn’t load your details. Check your internet and try again.');
+      _loadProfile();
+      return;
+    }
+    final phone = _phone.text.trim();
+    if (phone.isNotEmpty && PhoneUtils.toE164(phone) == null) {
+      setState(() => _phoneError = AccountRepository.errPhone);
+      return;
+    }
+    setState(() => _phoneError = null);
+    p
+      ..name = _name.text
+      ..phone = phone
+      ..area = _area.text
+      ..address = _address.text;
+    final city = SelectedCity.instance.city;
+    if (city != null) {
+      p
+        ..cityId = city.cityId
+        ..cityName = city.cityName;
+    }
+    _setBusy(true);
+    try {
+      await _repo.saveProfile(p);
+      if (mounted) showAccountSnack(context, 'Details saved');
+    } catch (e) {
+      if (mounted) showAccountSnack(context, 'Couldn’t save: $e');
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  Future<void> _confirmSignOut() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Log out'),
+        content: const Text(
+            'Log out of your account on this phone? Your favourites and orders stay saved in your account.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Log out')),
+        ],
+      ),
+    );
+    if (ok == true) await _repo.signOut();
+  }
+
+  // ---- UI ----
+
+  @override
+  Widget build(BuildContext context) {
+    final u = _repo.account;
+    return Scaffold(
+      appBar: GradientAppBar(
+        title: Text(u != null ? 'My account' : 'Log in or sign up'),
+        bottom: _busy
+            ? const PreferredSize(preferredSize: Size.fromHeight(3), child: LinearProgressIndicator(minHeight: 3))
+            : null,
+      ),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          children: u != null ? _loggedIn(u) : _loggedOut(),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _loggedOut() {
+    final mine = MyRegistrations.instance;
+    final registered = mine.riderId != null || mine.restaurantId != null;
+    return [
+      Text(
+        'Browsing needs no account. Log in to save favourite restaurants and riders, keep your delivery '
+        'address for WhatsApp orders, and see the orders you sent.',
+        style: TextStyle(color: AppColors.textSecondary, height: 1.4),
+      ),
+      if (registered) ...[
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(12)),
+          child: const Text(
+              'You registered a rider or restaurant on this phone. Sign up for a new account to keep managing it '
+              'from here; logging in to a different account that already exists won’t include it.'),
+        ),
+      ],
+      const SizedBox(height: 20),
+      OutlinedButton.icon(
+        onPressed: _busy ? null : _askPhoneNumber,
+        icon: const Icon(Icons.phone_iphone),
+        label: const Text('Continue with phone number'),
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      ),
+      const SizedBox(height: 20),
+      Row(children: [
+        const Expanded(child: Divider()),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Text('or use your email', style: TextStyle(color: AppColors.textSecondary)),
+        ),
+        const Expanded(child: Divider()),
+      ]),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _email,
+        keyboardType: TextInputType.emailAddress,
+        autofillHints: const [AutofillHints.email],
+        autocorrect: false,
+        decoration: InputDecoration(labelText: 'Email', errorText: _emailError),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _password,
+        obscureText: true,
+        autofillHints: const [AutofillHints.password],
+        decoration: InputDecoration(labelText: 'Password (6+ characters)', errorText: _passwordError),
+      ),
+      if (_loginError != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(_loginError!, style: const TextStyle(color: AppColors.danger)),
+        ),
+      const SizedBox(height: 16),
+      Row(children: [
+        Expanded(
+          child: FilledButton(
+            style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(48)),
+            onPressed: _busy ? null : () => _emailLogin(false),
+            child: const Text('Log in'),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: _busy ? null : () => _emailLogin(true),
+            child: const Text('Sign up'),
+          ),
+        ),
+      ]),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(onPressed: _busy ? null : _forgotPassword, child: const Text('Forgot password?')),
+      ),
+    ];
+  }
+
+  List<Widget> _loggedIn(User u) {
+    final verifyNote = AccountRepository.notEmpty(u.email) && !u.emailVerified && AccountRepository.hasPasswordLogin(u);
+    Widget option(IconData icon, String title, String subtitle, VoidCallback onTap) => Card(
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          child: ListTile(
+            leading: GradientIconCircle(icon),
+            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(subtitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: onTap,
+          ),
+        );
+    return [
+      Text('Logged in as ${AccountRepository.label(u)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+      if (verifyNote)
+        Container(
+          margin: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+          decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            const Expanded(child: Text('Please confirm your email (we sent you a link).')),
+            TextButton(onPressed: _resendVerification, child: const Text('Resend')),
+          ]),
+        ),
+      const SizedBox(height: 12),
+      option(Icons.favorite_border, 'My favourites', 'Restaurants and riders you saved',
+          () => AccountFavoritesScreen.open(context)),
+      option(Icons.receipt_long_outlined, 'My orders', 'Orders you sent on WhatsApp', () => OrdersScreen.open(context)),
+      const SizedBox(height: 20),
+      Text('Delivery details', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+      Text('Filled in for you when you order on WhatsApp.', style: TextStyle(color: AppColors.textSecondary)),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _name,
+        maxLength: UserProfile.maxName,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(labelText: 'Your name', counterText: ''),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _phone,
+        keyboardType: TextInputType.phone,
+        maxLength: UserProfile.maxPhone,
+        decoration: InputDecoration(labelText: 'Phone number', counterText: '', errorText: _phoneError),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _area,
+        maxLength: UserProfile.maxArea,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(labelText: 'Area (e.g. Model Town)', counterText: ''),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _address,
+        maxLength: UserProfile.maxAddress,
+        minLines: 1,
+        maxLines: 3,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(labelText: 'House / street address', counterText: ''),
+      ),
+      const SizedBox(height: 16),
+      FilledButton(
+        style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(48)),
+        onPressed: _busy ? null : _saveProfile,
+        child: const Text('Save details'),
+      ),
+      const SizedBox(height: 24),
+      OutlinedButton.icon(
+        onPressed: _busy ? null : _confirmSignOut,
+        icon: const Icon(Icons.logout),
+        label: const Text('Log out'),
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      ),
+    ];
+  }
+}

@@ -5,8 +5,10 @@ import '../repositories/admin_repository.dart';
 import '../repositories/places_repository.dart';
 import '../repositories/registration_repository.dart';
 import '../repositories/selected_city.dart';
+import '../utils/rider_ratings.dart';
 import '../utils/validators.dart';
 import 'form_widgets.dart';
+import 'rider_profile_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -14,15 +16,33 @@ import 'widgets.dart';
 /// after City Food Cart verifies it, and only because the rider agreed to show it.
 ///
 /// An administrator can edit a rider's information; their photo, status and consent stay as
-/// they are.
+/// they are. A rider can edit their own details the same way ([selfEdit]); a new name or
+/// number sends the profile back for verification.
+///
+/// One rider profile per person: a phone that already has one opens it instead of the form.
 class RiderRegistrationScreen extends StatefulWidget {
-  const RiderRegistrationScreen({super.key, this.adminEditId});
+  const RiderRegistrationScreen({super.key, this.adminEditId, this.selfEdit = false});
 
-  /// The rider an administrator edits; null for a new registration.
+  /// The rider being edited (by an administrator, or by the rider when [selfEdit]); null for a
+  /// new registration.
   final String? adminEditId;
 
-  static Future<void> open(BuildContext context) =>
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const RiderRegistrationScreen()));
+  /// The rider edits their own details (from My Rider Profile).
+  final bool selfEdit;
+
+  /// The registration form, or this phone's existing rider profile.
+  static Future<void> open(BuildContext context) {
+    final mine = MyRegistrations.instance.riderId;
+    if (mine != null) {
+      toast(context, 'You already have a rider profile. Each rider registers once — edit it here.');
+      return RiderProfileScreen.open(context, mine);
+    }
+    return Navigator.push(context, MaterialPageRoute(builder: (_) => const RiderRegistrationScreen()));
+  }
+
+  /// The rider edits their own details. True when saved.
+  static Future<bool?> openSelfEdit(BuildContext context, String riderId) => Navigator.push<bool>(
+      context, MaterialPageRoute(builder: (_) => RiderRegistrationScreen(adminEditId: riderId, selfEdit: true)));
 
   /// Administrator: edit a rider. True when saved.
   static Future<bool?> openAdminEdit(BuildContext context, String riderId) => Navigator.push<bool>(
@@ -54,7 +74,10 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
   DeliveryRider? _editing;
   bool _loading = false;
 
+  /// Editing an existing profile (administrator, or the rider themself).
   bool get _admin => widget.adminEditId != null;
+
+  bool get _self => _admin && widget.selfEdit;
 
   @override
   void initState() {
@@ -65,7 +88,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
   Future<void> _load(String id) async {
     setState(() => _loading = true);
     try {
-      final r = await AdminRepository.instance.rider(id);
+      final r = _self ? await RegistrationRepository.instance.myRider(id) : await AdminRepository.instance.rider(id);
       if (!mounted) return;
       if (r == null) {
         toast(context, 'This entry no longer exists.');
@@ -101,6 +124,42 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
     }
   }
 
+  /// The rider saves their own changes; a new name or numbers need verifying again.
+  Future<void> _saveOwnDetails(DeliveryRider rider) async {
+    final before = _editing!;
+    final reverify = before.isVerified && RiderEdits.needsReverify(before, rider);
+    if (reverify) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Verify again?'),
+          content: const Text('You changed your name, phone or WhatsApp number. Customers won’t see your profile '
+              'until City Food Cart verifies the new details. Save anyway?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save and verify again')),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    setState(() => _busy = true);
+    try {
+      await RegistrationRepository.instance.updateMyRiderDetails(before, rider);
+      if (!mounted) return;
+      toast(
+          context,
+          reverify
+              ? 'Saved. Your profile is hidden until City Food Cart verifies your new details.'
+              : 'Your details are updated');
+      Navigator.pop(context, true);
+    } catch (err) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await showSubmitError(context, err);
+    }
+  }
+
   Future<void> _saveAsAdmin(DeliveryRider rider) async {
     final e = _editing!;
     rider
@@ -111,7 +170,8 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       ..publicContactConsent = e.publicContactConsent
       ..ownerUid = e.ownerUid
       ..deactivatedByAdmin = e.deactivatedByAdmin
-      ..createdAt = e.createdAt;
+      ..createdAt = e.createdAt
+      ..onlineSince = e.onlineSince;
     setState(() => _busy = true);
     try {
       await AdminRepository.instance.saveRider(rider);
@@ -166,6 +226,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       workingHours: _hours.text.trim(),
       deliveryCharges: RiderValidator.parseCharges(_charges.text),
     );
+    if (_self) return _saveOwnDetails(rider);
     if (_admin) return _saveAsAdmin(rider);
 
     setState(() => _busy = true);
@@ -177,6 +238,14 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
           title: 'Registration submitted',
           body: 'Thank you! Your profile will appear in the rider directory after City Food Cart '
               'verifies it. You can hide or delete it any time from More → My Rider Profile.');
+    } on AlreadyRegisteredException catch (e) {
+      // One rider profile per person: this login already has one, so open it instead.
+      await MyRegistrations.instance.setRiderId(e.riderId);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      toast(context, 'You already have a rider profile. Each rider registers once — edit it here.');
+      Navigator.pushReplacement(
+          context, MaterialPageRoute(builder: (_) => RiderProfileScreen(riderId: e.riderId)));
     } on PhotoUploadException {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -190,7 +259,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _admin ? 'Edit rider' : 'Rider Registration';
+    final title = _self ? 'Edit my details' : (_admin ? 'Edit rider' : 'Rider Registration');
     if (_loading) {
       return Scaffold(appBar: GradientAppBar(title: Text(title)), body: const Center(child: CircularProgressIndicator()));
     }
@@ -208,7 +277,10 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
             padding: const EdgeInsets.all(14),
             decoration:
                 BoxDecoration(color: AppColors.secondaryContainer, borderRadius: BorderRadius.circular(14)),
-            child: Text(_admin
+            child: Text(_self
+                ? 'Update your areas, hours, vehicle and charges any time. Changing your name, phone or WhatsApp '
+                    'number needs City Food Cart to verify you again.'
+                : _admin
                 ? 'Edit the rider’s information. Their photo and their consent to show contact details stay as '
                     'the rider set them.'
                 : 'Your profile is checked by City Food Cart before it is shown. Customers '
@@ -333,7 +405,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
                     const SizedBox(width: 12),
                     Text(_admin ? 'Saving…' : 'Submitting…'),
                   ])
-                : Text(_admin ? 'Save rider' : 'Submit for verification'),
+                : Text(_self ? 'Save changes' : (_admin ? 'Save rider' : 'Submit for verification')),
           ),
         ]),
       ),

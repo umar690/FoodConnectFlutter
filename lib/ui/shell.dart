@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../repositories/account_repository.dart';
 import '../repositories/app_data.dart';
 import '../repositories/order_cart.dart';
 import 'cart_tab.dart';
@@ -7,13 +8,15 @@ import 'home_tab.dart';
 import 'location_check.dart';
 import 'more_tab.dart';
 import 'offline_banner.dart';
+import 'profile_tab.dart';
 import 'riders_tab.dart';
 import 'search_tab.dart';
 import 'theme.dart';
 
-enum ShellTab { home, search, riders, cart, more }
+enum ShellTab { home, search, riders, cart, profile, more }
 
-/// The main tabs (Home, Search, Riders, Cart, More). Any screen can switch tab or open Search through [Shell].
+/// The main tabs (Home, Search, Riders, Cart, Profile, More; Profile sits after Cart as on Android).
+/// Any screen can switch tab or open Search through [Shell].
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -31,6 +34,7 @@ class MainShellState extends State<MainShell> {
     ShellTab.search: 'Search',
     ShellTab.riders: 'Delivery Riders',
     ShellTab.cart: 'My Cart',
+    ShellTab.profile: 'Profile',
     ShellTab.more: 'More',
   };
 
@@ -38,6 +42,8 @@ class MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     AppData.instance.reload();
+    // Follow the customer's login (Profile tab, favourites hearts).
+    AccountRepository.instance.start();
     // Show the restaurants in the user's city (asks for location access the first time).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) checkUserCity(context);
@@ -57,6 +63,7 @@ class MainShellState extends State<MainShell> {
     if (tab != ShellTab.search) _searchFocus.unfocus();
     setState(() => _tab = tab);
     if (tab == ShellTab.riders) RidersTab.shown.value++;
+    if (tab == ShellTab.profile) ProfileTab.shown.value++;
   }
 
   /// Opens Search with [query] filled in, or with the keyboard up when null.
@@ -92,6 +99,7 @@ class MainShellState extends State<MainShell> {
                     SearchTab(query: _query, focus: _searchFocus),
                     const RidersTab(),
                     const CartTab(),
+                    const ProfileTab(),
                     const MoreTab(),
                   ],
                 ),
@@ -136,6 +144,8 @@ class MainShellState extends State<MainShell> {
                       selectedIcon: cartIcon(Icons.shopping_cart),
                       label: 'Cart',
                       tooltip: inCart > 0 ? 'Cart, $inCart item${inCart == 1 ? '' : 's'}' : 'Cart'),
+                  const NavigationDestination(
+                      icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
                   const NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
                 ],
               );

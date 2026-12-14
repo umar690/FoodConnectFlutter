@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/models.dart';
 import '../repositories/registration_repository.dart';
 import 'admin_login_screen.dart';
+import 'owner_screen.dart';
 import 'restaurant_registration_screen.dart';
 import 'rider_profile_screen.dart';
 import 'rider_registration_screen.dart';
@@ -79,8 +80,10 @@ class MoreTab extends StatelessWidget {
           option(Icons.two_wheeler, 'Register as a Delivery Rider', 'Offer delivery services in your city',
               () => RiderRegistrationScreen.open(context)),
           if (riderId != null)
-            option(Icons.manage_accounts_outlined, 'My Rider Profile', 'Hide, pause or delete your rider profile',
+            option(Icons.manage_accounts_outlined, 'My Rider Profile', 'Go online, edit, hide or delete your profile',
                 () => RiderProfileScreen.open(context, riderId)),
+          option(Icons.restaurant_menu, 'Restaurant owner login', 'Update your menu, prices and photos',
+              () => OwnerScreen.open(context)),
           option(Icons.settings_outlined, 'Settings', 'Theme, your city, privacy and contact',
               () => SettingsScreen.open(context)),
           option(Icons.lock_outline, 'Administrator Login', 'For City Food Cart staff',

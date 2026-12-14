@@ -3,20 +3,39 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
 import '../utils/validators.dart';
+import 'form_widgets.dart' show PickedPhoto, pickPhoto;
 
 /// Add or edit one dish. Returns a new [MenuItem] (the original is untouched), or null on Cancel.
 /// [sections] are the menu sections already used, offered as suggestions.
-Future<MenuItem?> showMenuItemDialog(BuildContext context, {MenuItem? existing, Iterable<String> sections = const []}) {
-  return showDialog<MenuItem>(
+Future<MenuItem?> showMenuItemDialog(BuildContext context,
+    {MenuItem? existing, Iterable<String> sections = const []}) async {
+  final edit = await showMenuItemEditor(context, existing: existing, sections: sections);
+  return edit?.item;
+}
+
+/// What the dish editor returns: the dish and, when [allowPhoto], a newly picked photo to upload
+/// (a removed photo is already cleared from [item]).
+class MenuItemEdit {
+  MenuItemEdit(this.item, this.photo);
+  final MenuItem item;
+  final PickedPhoto? photo;
+}
+
+/// The dish editor; with [allowPhoto] it also offers a dish photo (menu editor).
+Future<MenuItemEdit?> showMenuItemEditor(BuildContext context,
+    {MenuItem? existing, Iterable<String> sections = const [], bool allowPhoto = false}) {
+  return showDialog<MenuItemEdit>(
     context: context,
-    builder: (_) => _MenuItemDialog(existing: existing, sections: sections.toSet().toList()..sort()),
+    builder: (_) =>
+        _MenuItemDialog(existing: existing, sections: sections.toSet().toList()..sort(), allowPhoto: allowPhoto),
   );
 }
 
 class _MenuItemDialog extends StatefulWidget {
-  const _MenuItemDialog({this.existing, required this.sections});
+  const _MenuItemDialog({this.existing, required this.sections, this.allowPhoto = false});
   final MenuItem? existing;
   final List<String> sections;
+  final bool allowPhoto;
 
   @override
   State<_MenuItemDialog> createState() => _MenuItemDialogState();
@@ -53,16 +72,61 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
     final description = _description.text.trim();
     Navigator.pop(
       context,
-      MenuItem(
-        itemId: old?.itemId ?? '',
-        restaurantId: old?.restaurantId,
-        imageUrl: old?.imageUrl,
-        itemName: _name.text.trim(),
-        category: _section.text.trim(),
-        price: RestaurantValidator.parseAmount(_price.text, RestaurantValidator.maxItemPrice)!,
-        description: description.isEmpty ? null : description,
-        isAvailable: _available,
+      MenuItemEdit(
+        MenuItem(
+          itemId: old?.itemId ?? '',
+          restaurantId: old?.restaurantId,
+          imageUrl: _imageUrl,
+          itemName: _name.text.trim(),
+          category: _section.text.trim(),
+          price: RestaurantValidator.parseAmount(_price.text, RestaurantValidator.maxItemPrice)!,
+          description: description.isEmpty ? null : description,
+          isAvailable: _available,
+        ),
+        _photo,
       ),
+    );
+  }
+
+  late String? _imageUrl = widget.existing?.imageUrl;
+  PickedPhoto? _photo;
+
+  Future<void> _pickPhoto() async {
+    final p = await pickPhoto(context, maxSide: 800);
+    if (p != null && mounted) setState(() => _photo = p);
+  }
+
+  Widget _photoRow() {
+    final has = _photo != null || (_imageUrl ?? '').isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(children: [
+        if (has)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: 56,
+              height: 56,
+              child: _photo != null
+                  ? Image.memory(_photo!.bytes, fit: BoxFit.cover)
+                  : Image.network(_imageUrl!,
+                      fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined)),
+            ),
+          ),
+        TextButton.icon(
+          onPressed: _pickPhoto,
+          icon: const Icon(Icons.add_photo_alternate_outlined),
+          label: Text(has ? 'Change photo' : 'Add photo'),
+        ),
+        if (has)
+          TextButton(
+            onPressed: () => setState(() {
+              _photo = null;
+              _imageUrl = null;
+            }),
+            child: const Text('Remove'),
+          ),
+      ]),
     );
   }
 
@@ -123,6 +187,7 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
             maxLines: 3,
             decoration: _decoration('Description (optional)'),
           ),
+          if (widget.allowPhoto) _photoRow(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Available'),

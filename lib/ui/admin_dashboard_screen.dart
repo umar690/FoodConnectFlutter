@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/app_data.dart';
 import '../repositories/places_repository.dart';
+import 'admin_news_screen.dart';
 import 'admin_places_screen.dart';
 import 'admin_restaurants_screen.dart';
 import 'admin_riders_screen.dart';
@@ -201,6 +202,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           manage(Icons.two_wheeler, 'Delivery riders', () => _go(const AdminRidersScreen(initialTab: 0))),
           manage(Icons.location_city_outlined, 'Cities', () => _go(const AdminPlacesScreen(categories: false))),
           manage(Icons.category_outlined, 'Categories', () => _go(const AdminPlacesScreen(categories: true))),
+          manage(Icons.newspaper, 'News posts', () => _go(const AdminNewsScreen())),
           const SizedBox(height: 20),
           Card(
             margin: EdgeInsets.zero,

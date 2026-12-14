@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
+import '../models/user_profile.dart';
+import '../repositories/account_repository.dart';
 import '../repositories/last_order.dart';
 import '../repositories/order_cart.dart';
 import '../utils/contact.dart';
@@ -34,6 +36,30 @@ class _OrderSheet extends StatefulWidget {
 class _OrderSheetState extends State<_OrderSheet> {
   final _note = TextEditingController();
 
+  /// The account's name, added to the WhatsApp message (logged in only).
+  String? _customerName;
+
+  @override
+  void initState() {
+    super.initState();
+    _prefillFromProfile();
+  }
+
+  /// Logged in: start the note with the saved delivery address.
+  Future<void> _prefillFromProfile() async {
+    final repo = AccountRepository.instance;
+    if (!repo.isLoggedIn) return;
+    try {
+      final p = await repo.getProfile();
+      if (!mounted) return;
+      _customerName = p.name.isEmpty ? null : p.name;
+      final line = p.deliveryLine();
+      if (line.isNotEmpty && _note.text.isEmpty) _note.text = line;
+    } catch (_) {
+      // Type the address by hand.
+    }
+  }
+
   @override
   void dispose() {
     _note.dispose();
@@ -52,9 +78,9 @@ class _OrderSheetState extends State<_OrderSheet> {
   void _send() {
     final r = widget.restaurant;
     final c = widget.cart;
-    final message = c.message(pricesEstimated: r.menuIsSample, note: _note.text);
+    final message = c.message(pricesEstimated: r.menuIsSample, note: _note.text, customerName: _customerName);
     Contact.whatsApp(context, r.whatsappNumber, message);
-    // For the order card on Home.
+    // For the order card on Home (this phone, guests too).
     LastOrder.instance.save(
       restaurantId: r.restaurantId,
       restaurantName: r.restaurantName,
@@ -63,6 +89,13 @@ class _OrderSheetState extends State<_OrderSheet> {
       cartLines: c.lines,
       total: c.total,
     );
+    // Logged in: keep it in "My orders".
+    AccountRepository.instance.addOrder(PastOrder.toMap(
+      restaurantId: r.restaurantId,
+      restaurantName: r.restaurantName,
+      cartLines: [for (final l in c.lines) (name: l.item.itemName ?? '', quantity: l.quantity)],
+      total: c.total,
+    ));
     Navigator.pop(context);
   }
 

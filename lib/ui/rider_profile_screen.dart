@@ -2,12 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
 import '../repositories/registration_repository.dart';
+import '../repositories/rider_ratings_repository.dart';
+import '../utils/rider_online.dart';
+import '../utils/rider_ratings.dart';
 import '../utils/share_text.dart';
+import 'rider_dialogs.dart';
+import 'rider_registration_screen.dart';
+import 'riders_tab.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Lets a rider manage the profile registered on this device: hide their contact details,
-/// pause availability, or delete the profile permanently.
+/// Lets a rider manage the profile registered on this device: go online for today, edit their
+/// details, hide their contact details, pause availability, or delete the profile permanently.
 class RiderProfileScreen extends StatefulWidget {
   const RiderProfileScreen({super.key, required this.riderId});
 
@@ -25,6 +31,9 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
   DeliveryRider? _rider;
   Object? _error;
   bool _loading = true, _saving = false, _missing = false;
+
+  /// The rider's average stars from customers; null until loaded (or if loading failed).
+  String? _ratingText;
 
   @override
   void initState() {
@@ -46,6 +55,7 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
         _missing = r == null;
         _loading = false;
       });
+      if (r != null) _loadMyRating(r.riderId);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -75,6 +85,103 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
       setState(() => _saving = false);
       toast(context, 'Couldn’t save: $e');
     }
+  }
+
+  /// The rider's average stars from customers.
+  Future<void> _loadMyRating(String riderId) async {
+    try {
+      final s = (await RiderRatingsRepository.instance.summaries([riderId]))[riderId];
+      if (!mounted) return;
+      setState(() => _ratingText =
+          s == null ? 'No customer ratings yet.' : 'Your rating from customers: ${RiderRatings.line(s)}');
+    } catch (_) {
+      // Leave it hidden.
+    }
+  }
+
+  /// Go online for today (until midnight) or go offline.
+  Future<void> _setOnline(bool online) async {
+    final r = _rider!;
+    setState(() => _saving = true);
+    try {
+      await _repo.setRiderOnline(r.riderId, online);
+      if (!mounted) return;
+      setState(() {
+        r.onlineSince = online ? DateTime.now() : null;
+        if (online) r.isAvailable = true;
+        _saving = false;
+      });
+      toast(context, online ? 'You’re online until midnight' : 'You’re offline now');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      toast(context, 'Couldn’t save: $e');
+    }
+  }
+
+  Future<void> _editDetails() async {
+    await RiderRegistrationScreen.openSelfEdit(context, widget.riderId);
+    if (mounted) _load(); // show the saved changes
+  }
+
+  /// The Online today card: green when online, grey when offline, waiting when unverified.
+  Widget _onlineCard(DeliveryRider r) {
+    final verified = r.isVerified;
+    final online = verified && RiderOnline.riderIsOnline(r, DateTime.now());
+    final title = !verified
+        ? 'Waiting for approval'
+        : online
+            ? 'You’re online today'
+            : 'You’re offline';
+    final body = !verified
+        ? 'You can go online once the administrator verifies your profile.'
+        : online
+            ? 'Customers see a green Online badge on your card and you’re listed first. It switches off by itself at midnight.'
+            : 'Tap Go online when you’re ready to take deliveries today, so customers know they can call you.';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: online ? RiderColors.onlineContainer(context) : null,
+        border: Border.all(color: online ? RiderColors.online(context) : AppColors.outline, width: online ? 2 : 1),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: online ? RiderColors.online(context) : AppColors.textSecondary.withValues(alpha: 0.5),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(title,
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: online ? RiderColors.onlineText(context) : null)),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Text(body),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: online
+              ? OutlinedButton(
+                  onPressed: _saving ? null : () => _setOnline(false),
+                  child: const Text('Go offline'),
+                )
+              : FilledButton(
+                  style: plainButtonStyle(RiderColors.online(context)),
+                  onPressed: verified && !_saving ? () => _setOnline(true) : null,
+                  child: const Text('Go online for today'),
+                ),
+        ),
+      ]),
+    );
   }
 
   Future<void> _delete() async {
@@ -147,7 +254,7 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(r.riderName ?? '', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-              Text('${r.cityName ?? ''} · ${r.vehicleType ?? ''}',
+              Text('${r.cityName ?? ''} · ${RiderCard.vehicleLabel(r.vehicleType)}',
                   style: TextStyle(color: AppColors.textSecondary)),
             ]),
           ),
@@ -156,6 +263,8 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
         Text('Areas: ${r.serviceAreas.join(', ')}'),
         Text('Phone: ${r.phoneNumber ?? ''}'),
         const SizedBox(height: 16),
+        _onlineCard(r),
+        const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -169,6 +278,11 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
             Expanded(child: Text(_status(r))),
           ]),
         ),
+        if (_ratingText != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(_ratingText!, style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
+          ),
         const SizedBox(height: 8),
         SwitchListTile(
           title: const Text('Show my contact details publicly'),
@@ -180,7 +294,13 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
           value: r.isAvailable,
           onChanged: _saving ? null : (v) => _save(available: v),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: _saving ? null : _editDetails,
+          icon: const Icon(Icons.edit_outlined),
+          label: const Text('Edit my details'),
+        ),
+        const SizedBox(height: 8),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
           onPressed: _saving ? null : _delete,

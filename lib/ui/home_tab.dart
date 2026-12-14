@@ -15,6 +15,7 @@ import '../utils/formatters.dart';
 import 'location_check.dart';
 import 'map_screen.dart';
 import 'menu_screen.dart';
+import 'news_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'restaurant_list_screen.dart';
 import 'restaurant_registration_screen.dart';
@@ -171,6 +172,14 @@ class HomeTab extends StatelessWidget {
                 ),
               ),
             ),
+            // News & deals (moved off the bottom bar, as on Android).
+            IconButton(
+              tooltip: 'News & deals',
+              style: IconButton.styleFrom(backgroundColor: Colors.white24),
+              onPressed: () => NewsScreen.open(context),
+              icon: const Icon(Icons.newspaper, color: Colors.white),
+            ),
+            const SizedBox(width: 8),
             FilledButton.tonalIcon(
               style: plainButtonStyle(Colors.white, foreground: AppColors.palette.deep),
               onPressed: () => MapScreen.open(context, cityId),

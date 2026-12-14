@@ -265,6 +265,10 @@ class DeliveryRider {
   bool deactivatedByAdmin;
   DateTime? createdAt;
 
+  /// When the rider tapped Go online (server time); null when offline. Online until midnight
+  /// Pakistan time (see RiderOnline).
+  DateTime? onlineSince;
+
   DeliveryRider({
     this.riderId = '',
     this.riderName,
@@ -283,6 +287,7 @@ class DeliveryRider {
     this.ownerUid,
     this.deactivatedByAdmin = false,
     this.createdAt,
+    this.onlineSince,
   }) : serviceAreas = serviceAreas ?? [];
 
   factory DeliveryRider.fromMap(String id, Map<String, dynamic> m) => DeliveryRider(
@@ -305,6 +310,7 @@ class DeliveryRider {
         ownerUid: _str(m['ownerUid']),
         deactivatedByAdmin: _bool(m['deactivatedByAdmin']),
         createdAt: _date(m['createdAt']),
+        onlineSince: _date(m['onlineSince']),
       );
 
   Map<String, dynamic> toMap() => {
@@ -325,6 +331,7 @@ class DeliveryRider {
         'ownerUid': ownerUid,
         'deactivatedByAdmin': deactivatedByAdmin,
         'createdAt': createdAt,
+        if (onlineSince != null) 'onlineSince': onlineSince,
       };
 }
 

@@ -1,0 +1,98 @@
+import '../models/models.dart';
+
+/// Average stars and how many ratings.
+class RatingSummary {
+  const RatingSummary(this.average, this.count);
+
+  final double average;
+  final int count;
+}
+
+/// Rider star ratings (1–5). Each phone/login rates a rider once; rating again replaces it.
+/// Stored in Firestore "RiderRatings" as `<riderId>_<uid>`; see firestore.rules.
+class RiderRatings {
+  RiderRatings._();
+
+  static const collection = 'RiderRatings';
+  static const minStars = 1;
+  static const maxStars = 5;
+
+  static const words = ['1 star: Poor', '2 stars: Not good', '3 stars: OK', '4 stars: Good', '5 stars: Excellent'];
+
+  /// One rating per rider per user.
+  static String docId(String riderId, String uid) => '${riderId}_$uid';
+
+  static bool isValidStars(int? stars) => stars != null && stars >= minStars && stars <= maxStars;
+
+  /// Average of the valid ratings, or null when there are none.
+  static RatingSummary? summarize(Iterable<int?>? stars) {
+    if (stars == null) return null;
+    var count = 0, total = 0;
+    for (final s in stars) {
+      if (!isValidStars(s)) continue;
+      count++;
+      total += s!;
+    }
+    return count == 0 ? null : RatingSummary(total / count, count);
+  }
+
+  /// "4.6": one decimal, rounded half up.
+  static String formatAverage(double average) => ((average * 10).round() / 10).toStringAsFixed(1);
+
+  /// "★ 4.6 (12 ratings)".
+  static String line(RatingSummary s) =>
+      '★ ${formatAverage(s.average)} (${s.count} ${s.count == 1 ? 'rating' : 'ratings'})';
+
+  static const noRatings = '☆ No ratings yet · tap to rate';
+}
+
+/// "Rate the rider you contacted": asked once, back on the Riders tab a minute or more after a
+/// call or WhatsApp, but not about a contact more than a week old.
+class RiderRatingReminder {
+  RiderRatingReminder._();
+
+  static const remindAfter = Duration(minutes: 1);
+
+  static bool shouldRemind(DateTime? contactedAt, DateTime now) {
+    if (contactedAt == null) return false;
+    final age = now.difference(contactedAt);
+    return age >= remindAfter && age < const Duration(days: 7);
+  }
+
+  static String message(String? riderName) => 'Did ${riderName ?? ''} deliver for you? Rate them';
+}
+
+/// A rider editing their own profile. They can change their details, but never verify
+/// themselves: changing the name, phone or WhatsApp number sends the profile back for
+/// verification. The Firestore rules enforce the same (see DeliveryRiders in firestore.rules).
+class RiderEdits {
+  RiderEdits._();
+
+  /// Fields a rider may change. Keep in sync with the rules (and the Android RiderEdits).
+  static const riderFields = [
+    'riderName', 'phoneNumber', 'whatsappNumber', 'cityId', 'cityName', 'serviceAreas',
+    'vehicleType', 'workingHours', 'deliveryCharges',
+  ];
+
+  /// True when the change needs the administrator to verify the rider again.
+  static bool needsReverify(DeliveryRider before, DeliveryRider after) =>
+      !_same(before.riderName, after.riderName) ||
+      !_same(before.phoneNumber, after.phoneNumber) ||
+      !_same(before.whatsappNumber, after.whatsappNumber);
+
+  /// The Firestore update for the rider's own edit.
+  static Map<String, dynamic> selfUpdate(DeliveryRider before, DeliveryRider after) => {
+        'riderName': after.riderName,
+        'phoneNumber': after.phoneNumber,
+        'whatsappNumber': after.whatsappNumber,
+        'cityId': after.cityId,
+        'cityName': after.cityName,
+        'serviceAreas': after.serviceAreas,
+        'vehicleType': after.vehicleType,
+        'workingHours': after.workingHours,
+        'deliveryCharges': after.deliveryCharges,
+        if (before.isVerified && needsReverify(before, after)) 'isVerified': false,
+      };
+
+  static bool _same(String? a, String? b) => (a ?? '').trim() == (b ?? '').trim();
+}

@@ -1,0 +1,105 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../models/user_profile.dart';
+import '../repositories/account_repository.dart';
+import 'account_widgets.dart';
+import 'restaurant_details_screen.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+/// "My favourites": the restaurants and riders the logged-in customer saved.
+class AccountFavoritesScreen extends StatefulWidget {
+  const AccountFavoritesScreen({super.key});
+
+  static Future<void> open(BuildContext context) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountFavoritesScreen()));
+
+  @override
+  State<AccountFavoritesScreen> createState() => _AccountFavoritesScreenState();
+}
+
+class _AccountFavoritesScreenState extends State<AccountFavoritesScreen> {
+  late Future<List<Favorite>> _favorites;
+
+  @override
+  void initState() {
+    super.initState();
+    _favorites = AccountRepository.instance.getFavorites();
+  }
+
+  void _reload() => setState(() => _favorites = AccountRepository.instance.getFavorites());
+
+  Future<void> _open(Favorite f) async {
+    if (f.isRider) {
+      await showRiderContact(context, f.itemId);
+    } else {
+      await RestaurantDetailsScreen.open(context, f.itemId);
+      if (mounted) _reload(); // the heart may have changed
+    }
+  }
+
+  Future<void> _remove(Favorite f) async {
+    try {
+      await AccountRepository.instance.setFavorite(f.type, f.itemId, f.name, f.subtitle, false);
+      _reload();
+    } catch (e) {
+      if (mounted) showAccountSnack(context, 'Couldn’t save: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: GradientAppBar(title: const Text('My favourites')),
+        body: FutureBuilder<List<Favorite>>(
+          future: _favorites,
+          builder: (context, snap) {
+            if (snap.hasError) {
+              return StateMessage(
+                icon: Icons.cloud_off,
+                title: 'Couldn’t load your favourites',
+                body: 'Please check your internet connection and try again.',
+                action: 'Try again',
+                onAction: _reload,
+              );
+            }
+            if (snap.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final list = snap.data!;
+            if (list.isEmpty) {
+              return const StateMessage(
+                icon: Icons.favorite_border,
+                title: 'No favourites yet',
+                body: 'Tap the heart on a restaurant page or a rider to save it here.',
+              );
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              itemCount: list.length,
+              itemBuilder: (context, i) {
+                final f = list[i];
+                final kind = f.isRider ? 'Rider' : 'Restaurant';
+                return Card(
+                  margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: AppColors.primaryContainer,
+                      child: Text(f.name.isEmpty ? '?' : f.name[0].toUpperCase(),
+                          style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.bold)),
+                    ),
+                    title: Text(f.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text(f.subtitle.isEmpty ? kind : '$kind · ${f.subtitle}'),
+                    trailing: IconButton(
+                      tooltip: 'Remove from favourites',
+                      icon: const Icon(Icons.favorite, color: Color(0xFFE53950)),
+                      onPressed: () => _remove(f),
+                    ),
+                    onTap: () => _open(f),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      );
+}
