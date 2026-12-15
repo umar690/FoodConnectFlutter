@@ -86,6 +86,18 @@ void main() {
       expect(cart.message(), isNot(contains('Total')));
     });
 
+    test('message adds the pickup code', () {
+      final cart = OrderCarts().forRestaurant('r1')..change(raita, 1);
+      expect(
+          cart.message(customerName: 'Ali', pickupCode: '4821'),
+          contains('Name: Ali\nPickup code: 4821 (please give the food only to the rider who tells you this code)\n'
+              '\nPlease confirm'));
+      expect(cart.message(), isNot(contains('Pickup code')));
+      expect(LastOrder.pickupLineFor('Tandoori House', '4821'),
+          '\n\nMy order from Tandoori House: pickup code 4821 '
+          '(the restaurant gives the food only to the rider who tells this code).');
+    });
+
     test('cart row summary', () {
       expect(cartSummary(1, 2200), '1 item · Rs. 2,200');
       expect(cartSummary(6, 2360), '6 items · Rs. 2,360');

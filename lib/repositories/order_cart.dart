@@ -83,7 +83,10 @@ class OrderCart {
   /// Please confirm availability, final price and delivery time.
   /// ```
   /// [pricesEstimated] is true for sample menus: the total is marked as an estimate.
-  String message({bool pricesEstimated = false, String? note, String? customerName}) {
+  ///
+  /// [pickupCode]: the restaurant hands the food only to the rider who tells it, so nobody else
+  /// can collect the order.
+  String message({bool pricesEstimated = false, String? note, String? customerName, String? pickupCode}) {
     final sb = StringBuffer(tr('Assalam-o-Alaikum, I found your restaurant on City Food Cart. I would like to order:'))
       ..write('\n\n');
     var i = 1;
@@ -103,6 +106,9 @@ class OrderCart {
     }
     if (customerName != null && customerName.trim().isNotEmpty) {
       sb.write('${trf('Name: {name}', {'name': customerName.trim()})}\n');
+    }
+    if (pickupCode != null && pickupCode.isNotEmpty) {
+      sb.write('${trf('Pickup code: {code} (please give the food only to the rider who tells you this code)', {'code': pickupCode})}\n');
     }
     sb
       ..write('\n')

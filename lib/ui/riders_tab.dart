@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../models/user_profile.dart';
 import '../repositories/backend.dart';
 import '../repositories/data_repository.dart';
+import '../repositories/last_order.dart';
 import '../repositories/registration_repository.dart';
 import '../repositories/rider_ratings_repository.dart';
 import '../repositories/selected_city.dart';
@@ -13,12 +14,14 @@ import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/rider_online.dart';
 import '../utils/rider_ratings.dart';
+import '../utils/rider_safety.dart';
 import '../utils/share_text.dart';
 import 'favorite_button.dart';
 import 'location_check.dart';
 import 'rider_dialogs.dart';
 import 'rider_profile_screen.dart';
 import 'rider_registration_screen.dart';
+import 'rider_safety_dialogs.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -214,6 +217,20 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
                   const SizedBox(height: 6),
                   Text(tr('What can riders do? ›'),
                       style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary)),
+                  // Pay on delivery, never in advance; report problems.
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => RiderSafetyDialogs.showTips(context),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 40),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.shield_outlined, color: AppColors.secondary, size: 20),
+                        const SizedBox(width: 6),
+                        Text(tr('Safety tips'),
+                            style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary)),
+                      ]),
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   // Tap to check the phone's location again (the city isn't picked by hand).
                   ListenableBuilder(
@@ -298,13 +315,23 @@ class RiderCard extends StatelessWidget {
     return s.isEmpty ? '?' : s;
   }
 
-  Future<void> _call(BuildContext context) async {
-    await RiderContactMemory.setLastContacted(r);
-    if (context.mounted) await Contact.dial(context, r.phoneNumber);
+  /// "🏍 Motorcycle · LEB-1234" (the plate lets customers check it's the right rider).
+  static String vehicleLine(DeliveryRider r) {
+    final plate = (r.vehicleNumber ?? '').trim();
+    final vehicle = vehicleLabel(r.vehicleType);
+    return plate.isEmpty ? vehicle : '$vehicle · $plate';
   }
 
+  // First contact with any rider: safety tips (pay on delivery, never in advance).
+  Future<void> _call(BuildContext context) => RiderSafetyDialogs.beforeContact(context, () async {
+        await RiderContactMemory.setLastContacted(r);
+        if (context.mounted) await Contact.dial(context, r.phoneNumber);
+      });
+
+  Future<void> _whatsApp(BuildContext context) => RiderSafetyDialogs.beforeContact(context, () => _askThenWhatsApp(context));
+
   /// The WhatsApp message says what is to be delivered and where, so ask both first.
-  Future<void> _whatsApp(BuildContext context) async {
+  Future<void> _askThenWhatsApp(BuildContext context) async {
     final kind = await askDeliveryKind(context);
     if (kind == null || !context.mounted) return;
     final areas = r.serviceAreas;
@@ -326,8 +353,10 @@ class RiderCard extends StatelessWidget {
       area = typed.isNotEmpty ? typed : (SelectedCity.instance.city?.cityName ?? r.cityName ?? '');
     }
     await RiderContactMemory.setLastContacted(r);
+    await LastOrder.instance.load();
     if (!context.mounted) return;
-    await Contact.whatsApp(context, r.whatsappNumber, RiderDeliveryKind.message(kind.phrase, area));
+    await Contact.whatsApp(context, r.whatsappNumber,
+        RiderDeliveryKind.message(kind.phrase, area) + LastOrder.instance.pickupLine(DateTime.now()));
   }
 
   Future<String?> _typeArea(BuildContext context) {
@@ -383,14 +412,15 @@ class RiderCard extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(r.riderName ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                Text(vehicleLabel(r.vehicleType), style: TextStyle(color: AppColors.textSecondary)),
+                Text(vehicleLine(r), style: TextStyle(color: AppColors.textSecondary)),
                 const SizedBox(height: 4),
                 Wrap(spacing: 6, runSpacing: 4, children: [
                   online
                       ? const RiderOnlinePill()
                       : Pill(tr('Available for deliveries'),
                           background: AppColors.secondaryContainer, color: AppColors.secondary),
-                  if (RiderNew.isNew(r.createdAt, now))
+                  // "New" until the rider has a few ratings, so customers know there's little history yet.
+                  if (RiderSafety.isNewRider(rating?.count ?? 0))
                     Pill(tr('New'), background: AppColors.primaryContainer, color: AppColors.primaryDark),
                 ]),
               ]),
@@ -409,11 +439,23 @@ class RiderCard extends StatelessWidget {
                 onPressed: () => ShareText.shareRider(context, r),
               ),
             ),
+            // Report the rider (fraud, no delivery, ...)
+            IconButton(
+              tooltip: tr('Report rider'),
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.outlined_flag, color: AppColors.textSecondary, size: 20),
+              onPressed: () => RiderSafetyDialogs.showReport(context, r),
+            ),
           ]),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
+          // Why customers can trust this rider: verified since, ID checked.
+          Text(riderTrustLine(r),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.secondary)),
+          const SizedBox(height: 2),
           InkWell(
             borderRadius: BorderRadius.circular(8),
-            onTap: onRate,
+            // Tapping the rating line: read the written reviews.
+            onTap: onRate == null ? null : () => RiderSafetyDialogs.showReviews(context, r, onRate!),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Text(rating == null ? tr('☆ No ratings yet · tap to rate') : ratingLine(rating),

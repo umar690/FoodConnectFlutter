@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
 import '../utils/rider_ratings.dart';
+import '../utils/rider_safety.dart';
 import 'backend.dart';
 import 'registration_repository.dart';
 
@@ -35,28 +36,62 @@ class RiderRatingsRepository {
     return {for (final e in stars.entries) e.key: RiderRatings.summarize(e.value)!};
   }
 
-  /// This user's stars for the rider (0 = not rated yet).
-  Future<int> myRating(String riderId) async {
-    if (!Backend.isConfigured) return 0;
+  /// This user's rating of the rider (stars 0 = not rated yet).
+  Future<RiderReview> myRating(String riderId) async {
+    if (!Backend.isConfigured) return RiderReview.none;
     final user = await Backend.withUser();
     final doc = await _ratings.doc(RiderRatings.docId(riderId, user.uid)).get();
-    final s = doc.data()?['stars'];
-    return s is num ? s.toInt() : 0;
+    return RiderReview.fromMap(doc.data());
   }
 
-  /// Saves (or replaces) this user's rating of the rider. The rules accept exactly these fields,
-  /// an int from 1 to 5, and refuse a rider rating their own profile.
-  Future<void> rate(String riderId, int stars) async {
+  /// Ratings of a rider that have a written review, newest first.
+  Future<List<RiderReview>> reviews(String riderId) async {
+    if (!Backend.isConfigured) return const [];
+    final snap = await _ratings.where('riderId', isEqualTo: riderId).get();
+    final out = [
+      for (final d in snap.docs) RiderReview.fromMap(d.data()),
+    ].where((r) => r.stars > 0 && r.comment.isNotEmpty).toList();
+    int ms(RiderReview r) => r.updatedAt?.millisecondsSinceEpoch ?? 0;
+    out.sort((a, b) => ms(b).compareTo(ms(a)));
+    return out;
+  }
+
+  /// Saves (or replaces) this user's rating of the rider, with an optional short review. The
+  /// rules accept only these fields, an int from 1 to 5, and refuse a rider rating their own profile.
+  Future<void> rate(String riderId, int stars, {String? comment}) async {
     if (!RiderRatings.isValidStars(stars)) throw ArgumentError('Stars must be 1 to 5');
     if (!Backend.isConfigured) throw NotConfiguredException();
     final user = await Backend.withUser();
+    var text = (comment ?? '').trim();
+    if (text.length > RiderSafety.maxComment) text = text.substring(0, RiderSafety.maxComment);
     await _ratings.doc(RiderRatings.docId(riderId, user.uid)).set({
       'riderId': riderId,
       'uid': user.uid,
       'stars': stars,
+      if (text.isNotEmpty) 'comment': text,
       'updatedAt': Timestamp.now(),
     });
   }
+}
+
+/// One rating: stars and an optional short review.
+class RiderReview {
+  const RiderReview(this.stars, this.comment, this.updatedAt);
+
+  static const none = RiderReview(0, '', null);
+
+  factory RiderReview.fromMap(Map<String, dynamic>? m) {
+    if (m == null) return none;
+    final s = m['stars'];
+    final c = m['comment'];
+    final at = m['updatedAt'];
+    return RiderReview(s is num ? s.toInt() : 0, c is String ? c.trim() : '',
+        at is Timestamp ? at.toDate() : (at is DateTime ? at : null));
+  }
+
+  final int stars;
+  final String comment;
+  final DateTime? updatedAt;
 }
 
 /// Remembers the rider the customer last called or WhatsApped, to ask for a rating later.

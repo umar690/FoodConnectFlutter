@@ -9,6 +9,7 @@ import '../repositories/last_order.dart';
 import '../repositories/order_cart.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
+import '../utils/rider_safety.dart';
 import 'theme.dart';
 
 /// The "Your order" sheet: change quantities, add a delivery note, send on WhatsApp.
@@ -80,7 +81,10 @@ class _OrderSheetState extends State<_OrderSheet> {
   void _send() {
     final r = widget.restaurant;
     final c = widget.cart;
-    final message = c.message(pricesEstimated: r.menuIsSample, note: _note.text, customerName: _customerName);
+    // Pickup code: the restaurant gives the food only to the rider who tells it.
+    final pickupCode = RiderSafety.newPickupCode();
+    final message = c.message(
+        pricesEstimated: r.menuIsSample, note: _note.text, customerName: _customerName, pickupCode: pickupCode);
     Contact.whatsApp(context, r.whatsappNumber, message);
     // For the order card on Home (this phone, guests too).
     final sentAt = DateTime.now();
@@ -91,6 +95,7 @@ class _OrderSheetState extends State<_OrderSheet> {
       whatsapp: r.whatsappNumber,
       cartLines: c.lines,
       total: c.total,
+      pickupCode: pickupCode,
       now: sentAt,
     );
     // "Did they confirm?" 30 minutes later (replaces the reminder for an earlier order).

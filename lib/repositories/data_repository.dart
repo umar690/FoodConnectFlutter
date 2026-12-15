@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' hide Category;
 
 import '../models/models.dart';
+import '../utils/rider_safety.dart';
 import 'backend.dart';
 import 'google_places.dart';
 import 'map_places.dart';
@@ -250,4 +251,58 @@ class RiderRepository {
     }
     return riders..sort((a, b) => _byName(a.riderName, b.riderName));
   }
+
+  /// A customer reports a rider (once per customer). In the same transaction the rider's report
+  /// count goes up by one; the third different customer's report also takes the verification away,
+  /// which hides the rider until an administrator checks (see firestore.rules).
+  /// Throws [AlreadyReportedException] or [OwnProfileException].
+  Future<void> report(String riderId, String reason, String? note) async {
+    if (!Backend.isConfigured) throw NotConfiguredException();
+    if (!RiderSafety.isValidReason(reason)) throw ArgumentError('Unknown reason');
+    var cleanNote = (note ?? '').trim();
+    if (cleanNote.length > RiderSafety.maxNote) cleanNote = cleanNote.substring(0, RiderSafety.maxNote);
+    final user = await Backend.withUser();
+    final db = Backend.db;
+    final riderDoc = db.collection(Backend.riders).doc(riderId);
+    final reportDoc = db.collection(RiderSafety.collectionReports).doc(RiderSafety.reportId(riderId, user.uid));
+    // The plugin may wrap errors thrown in the handler, so remember why it was refused.
+    final uid = user.uid;
+    Exception? refused;
+    Never refuse(Exception e) => throw refused = e;
+    try {
+      await db.runTransaction<void>((tx) async {
+        final existing = await tx.get(reportDoc);
+        if (existing.exists) refuse(AlreadyReportedException());
+        final r = await tx.get(riderDoc);
+        final data = r.data() ?? const <String, dynamic>{};
+        if (data['ownerUid'] == uid) refuse(OwnProfileException());
+        final before = data['reportCount'];
+        final after = (before is num ? before.toInt() : 0) + 1;
+        tx.set(reportDoc, {
+          'riderId': riderId,
+          'uid': uid,
+          'reason': reason,
+          'note': cleanNote,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        tx.update(riderDoc, {'reportCount': after, if (RiderSafety.hidesRider(after)) 'isVerified': false});
+      });
+    } catch (_) {
+      final why = refused;
+      if (why != null) throw why;
+      rethrow;
+    }
+  }
+}
+
+/// From [RiderRepository.report]: this customer already reported the rider.
+class AlreadyReportedException implements Exception {
+  @override
+  String toString() => 'Already reported';
+}
+
+/// From [RiderRepository.report]: riders can't report their own profile.
+class OwnProfileException implements Exception {
+  @override
+  String toString() => 'Own profile';
 }

@@ -135,8 +135,29 @@ class RegistrationRepository {
   static DocumentReference<Map<String, dynamic>> identityDoc(String riderId) =>
       Backend.db.collection(Backend.riders).doc(riderId).collection('Private').doc('identity');
 
+  /// Optional ID photos: file names in Storage and their keys in the private identity record.
+  static const idPhotoNames = ['cnic_front', 'cnic_back', 'selfie'];
+  static const idPhotoKeys = ['cnicFrontPath', 'cnicBackPath', 'selfiePath'];
+
+  static String idPhotoPath(String uid, String name) => 'rider_ids/$uid/$name.jpg';
+
+  /// Removes the rider's private ID photos (best effort: missing files are fine).
+  static Future<void> deleteIdPhotos(String uid) async {
+    for (final name in idPhotoNames) {
+      try {
+        await FirebaseStorage.instance.ref(idPhotoPath(uid, name)).delete();
+      } catch (_) {
+        // not uploaded
+      }
+    }
+  }
+
   /// [identity]: fatherName, cnic and cnicAddress, saved privately together with the profile.
-  Future<String> registerRider(DeliveryRider rider, Map<String, String> identity, {XFile? photo}) async {
+  /// [idPhotos]: optional CNIC front, CNIC back and selfie (null = not added), uploaded to a private
+  /// folder; if they can't be uploaded the registration goes ahead without them and
+  /// [onIdPhotosFailed] is called.
+  Future<String> registerRider(DeliveryRider rider, Map<String, String> identity,
+      {XFile? photo, List<XFile?> idPhotos = const [], VoidCallback? onIdPhotosFailed}) async {
     if (!Backend.isConfigured) throw NotConfiguredException();
     final user = await Backend.withUser();
     final existing =
@@ -150,12 +171,33 @@ class RegistrationRepository {
       ..isAvailable = true
       ..publicContactConsent = true // the form requires the consent box
       ..deactivatedByAdmin = false
-      ..createdAt = DateTime.now();
+      ..createdAt = DateTime.now()
+      ..reportCount = 0
+      ..verifiedAt = null
+      ..idChecked = false;
     if (photo != null) rider.profileImage = await _upload(photo, 'riders/${user.uid}/${doc.id}.jpg');
+    // Optional CNIC photos and selfie: private folder, only the rider and admins can open them.
+    // If they can't be uploaded the registration still goes ahead without them.
+    final private = <String, Object>{...identity};
+    var idFailed = false;
+    for (var i = 0; i < idPhotos.length && i < idPhotoNames.length; i++) {
+      final file = idPhotos[i];
+      if (file == null) continue;
+      final path = idPhotoPath(user.uid, idPhotoNames[i]);
+      try {
+        final bytes = await file.readAsBytes();
+        await FirebaseStorage.instance.ref(path).putData(bytes, SettableMetadata(contentType: _contentType(file)));
+        private[idPhotoKeys[i]] = path;
+      } catch (e) {
+        debugPrint('ID photo not uploaded: $e');
+        idFailed = true;
+      }
+    }
+    if (idFailed) onIdPhotosFailed?.call();
     // The public profile and the private CNIC record are saved together: both or neither.
     await (Backend.db.batch()
           ..set(doc, rider.toMap())
-          ..set(identityDoc(doc.id), {...identity, 'updatedAt': FieldValue.serverTimestamp()}))
+          ..set(identityDoc(doc.id), {...private, 'updatedAt': FieldValue.serverTimestamp()}))
         .commit();
     await MyRegistrations.instance.setRiderId(doc.id);
     return doc.id;
@@ -216,6 +258,7 @@ class RegistrationRepository {
       debugPrint('CNIC record not deleted: $e');
     }
     await Backend.db.collection(Backend.riders).doc(rider.riderId).delete();
+    await deleteIdPhotos(user.uid);
     await MyRegistrations.instance.setRiderId(null);
     if ((rider.profileImage ?? '').isNotEmpty) {
       try {

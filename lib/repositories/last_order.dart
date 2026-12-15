@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_language.dart';
 import '../utils/formatters.dart';
+import '../utils/rider_safety.dart';
 import 'order_cart.dart';
 
 /// What was sent.
@@ -16,6 +17,7 @@ class LastOrderRecord {
     required this.itemCount,
     required this.total,
     required this.sentAt,
+    this.pickupCode,
   });
 
   final String restaurantId;
@@ -28,6 +30,9 @@ class LastOrderRecord {
   final int itemCount;
   final double total;
   final DateTime sentAt;
+
+  /// 4-digit code the restaurant asks the rider for before handing over the food.
+  final String? pickupCode;
 }
 
 /// The last order sent on WhatsApp from this phone, for the order card on Home. Orders are
@@ -50,6 +55,7 @@ class LastOrder extends ChangeNotifier {
   static const _kTotal = 'last_order.total';
   static const _kSent = 'last_order.sentAt';
   static const _kDismissed = 'last_order.dismissed';
+  static const _kCode = 'last_order.pickupCode';
 
   LastOrderRecord? _record;
   bool _dismissed = false;
@@ -74,6 +80,7 @@ class LastOrder extends ChangeNotifier {
       itemCount: p.getInt(_kCount) ?? list.length,
       total: p.getDouble(_kTotal) ?? 0,
       sentAt: DateTime.fromMillisecondsSinceEpoch(sent),
+      pickupCode: p.getString(_kCode),
     );
     _dismissed = p.getBool(_kDismissed) ?? false;
     notifyListeners();
@@ -94,6 +101,7 @@ class LastOrder extends ChangeNotifier {
     String? whatsapp,
     required List<CartLine> cartLines,
     required double total,
+    String? pickupCode,
     DateTime? now,
   }) async {
     final sentAt = now ?? DateTime.now();
@@ -108,6 +116,7 @@ class LastOrder extends ChangeNotifier {
       itemCount: count,
       total: total,
       sentAt: sentAt,
+      pickupCode: pickupCode,
     );
     _dismissed = false;
     _loaded = true;
@@ -122,8 +131,23 @@ class LastOrder extends ChangeNotifier {
     await p.setDouble(_kTotal, total);
     await p.setInt(_kSent, sentAt.millisecondsSinceEpoch);
     await p.setBool(_kDismissed, false);
+    await _setOrRemove(p, _kCode, pickupCode);
     return sentAt;
   }
+
+  /// For the WhatsApp message to a rider: the pickup code of an order sent in the last day (even
+  /// if its card was dismissed), or '' when there is none. Call after [load].
+  String pickupLine(DateTime now) {
+    final r = _record;
+    if (r == null || !RiderSafety.isValidPickupCode(r.pickupCode) || !isShowable(r.sentAt, false, now)) return '';
+    return pickupLineFor(r.restaurantName, r.pickupCode!);
+  }
+
+  /// "\n\nMy order from Tandoori House: pickup code 4821 (…)".
+  static String pickupLineFor(String restaurantName, String code) => trf(
+      '\n\nMy order from {restaurant}: pickup code {code} '
+      '(the restaurant gives the food only to the rider who tells this code).',
+      {'restaurant': restaurantName.isEmpty ? tr('the restaurant') : restaurantName, 'code': code});
 
   Future<void> dismiss() async {
     _dismissed = true;

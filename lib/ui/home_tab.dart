@@ -14,6 +14,7 @@ import '../repositories/selected_city.dart';
 import '../repositories/user_location.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
+import '../utils/rider_safety.dart';
 import 'location_check.dart';
 import 'map_screen.dart';
 import 'menu_screen.dart';
@@ -442,6 +443,11 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                     const SizedBox(height: 10),
                     Text(o.lines.join('\n'),
                         maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.3)),
+                    if (RiderSafety.isValidPickupCode(o.pickupCode)) ...[
+                      const SizedBox(height: 8),
+                      Text(trf('Pickup code: {code} · tell it only to your rider', {'code': o.pickupCode}),
+                          style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
+                    ],
                     const SizedBox(height: 12),
                     // Progress: sent → restaurant confirms on WhatsApp
                     Row(children: [

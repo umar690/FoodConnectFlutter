@@ -99,8 +99,20 @@ void main() {
 
     test('only the rules-allowed fields are written', () {
       final update = RiderEdits.selfUpdate(rider(), rider()..workingHours = '10-6');
-      expect(update.keys.toSet(), RiderEdits.riderFields.toSet());
+      // No plate before or after: older profiles don't get an empty vehicleNumber field.
+      expect(update.keys.toSet(), RiderEdits.riderFields.toSet()..remove('vehicleNumber'));
       expect(update['workingHours'], '10-6');
+      final withPlate = RiderEdits.selfUpdate(rider(), rider()..vehicleNumber = 'LEB-1234');
+      expect(withPlate.keys.toSet(), RiderEdits.riderFields.toSet());
+    });
+
+    test('a changed plate unverifies, adding the first plate does not', () {
+      expect(RiderEdits.needsReverify(rider(), rider()..vehicleNumber = 'LEB-1234'), isFalse);
+      expect(RiderEdits.needsReverify(rider()..vehicleNumber = 'LEB-1234', rider()..vehicleNumber = 'LEB-1234'),
+          isFalse);
+      expect(RiderEdits.needsReverify(rider()..vehicleNumber = 'LEB-1234', rider()..vehicleNumber = 'LEB-9999'),
+          isTrue);
+      expect(RiderEdits.needsReverify(rider()..vehicleNumber = 'LEB-1234', rider()), isTrue);
     });
 
     test('new name or number unverifies a verified rider', () {
@@ -156,8 +168,27 @@ void main() {
       await tester.pumpWidget(app(RiderCard(r, onRate: () {})));
       expect(find.text('Available for deliveries'), findsOneWidget);
       expect(find.text('● Online today'), findsNothing);
-      expect(find.text('New'), findsNothing);
+      // "New" until 5 ratings (as on Android), whatever the registration date.
+      expect(find.text('New'), findsOneWidget);
       expect(find.text(RiderRatings.noRatings), findsOneWidget);
+      expect(find.text('✔ Verified by City Food Cart'), findsOneWidget);
+    });
+
+    testWidgets('plate, trust line and an established rider', (tester) async {
+      final r = DeliveryRider(
+        riderId: 'r',
+        riderName: 'Ali Khan',
+        phoneNumber: '03001234567',
+        vehicleType: DeliveryRider.vehicleMotorcycle,
+        vehicleNumber: 'LEB-1234',
+        verifiedAt: DateTime(2026, 12, 3),
+        idChecked: true,
+      );
+      await tester.pumpWidget(app(RiderCard(r, rating: const RatingSummary(4.8, 5), onRate: () {})));
+      expect(find.text('🏍 Motorcycle · LEB-1234'), findsOneWidget);
+      expect(find.textContaining('Verified by City Food Cart since'), findsOneWidget);
+      expect(find.textContaining('🪪 ID checked'), findsOneWidget);
+      expect(find.text('New'), findsNothing);
     });
   });
 }

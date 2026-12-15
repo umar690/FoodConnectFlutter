@@ -9,9 +9,11 @@ import '../repositories/registration_repository.dart';
 import '../repositories/selected_city.dart';
 import '../utils/cnic.dart';
 import '../utils/rider_ratings.dart';
+import '../utils/rider_safety.dart';
 import '../utils/validators.dart';
 import 'form_widgets.dart';
 import 'rider_profile_screen.dart';
+import 'rider_safety_dialogs.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -67,6 +69,11 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
   final _cnic = TextEditingController();
   final _address = TextEditingController();
   bool _fatherBad = false, _cnicBad = false, _addressBad = false;
+  // Bike number plate (required for motorcycles).
+  final _plate = TextEditingController();
+  bool _plateBad = false;
+  /// Optional ID photos: CNIC front, CNIC back, selfie (private, for the "ID checked" badge).
+  final List<PickedPhoto?> _idPhotos = [null, null, null];
 
   City? _city = SelectedCity.instance.city;
   bool _whatsappSame = true;
@@ -122,6 +129,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
         _areas.text = r.serviceAreas.join(', ');
         _vehicle = r.vehicleType;
         _hours.text = r.workingHours ?? '';
+        _plate.text = r.vehicleNumber ?? '';
         if (r.deliveryCharges != null) _charges.text = r.deliveryCharges!.round().toString();
         _loading = false;
       });
@@ -179,7 +187,10 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       ..ownerUid = e.ownerUid
       ..deactivatedByAdmin = e.deactivatedByAdmin
       ..createdAt = e.createdAt
-      ..onlineSince = e.onlineSince;
+      ..onlineSince = e.onlineSince
+      ..reportCount = e.reportCount
+      ..verifiedAt = e.verifiedAt
+      ..idChecked = e.idChecked;
     setState(() => _busy = true);
     try {
       await AdminRepository.instance.saveRider(rider);
@@ -195,7 +206,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _whatsapp, _areas, _hours, _charges, _father, _cnic, _address]) {
+    for (final c in [_name, _phone, _whatsapp, _areas, _hours, _charges, _father, _cnic, _address, _plate]) {
       c.dispose();
     }
     super.dispose();
@@ -218,13 +229,17 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       consent: _admin || _consent,
     );
     final cnicNumber = Cnic.normalize(_cnic.text);
+    // Number plate: needed for motorcycles, so customers can check it's the right rider.
+    final plateText = _plate.text.trim();
+    final plateNumber = RiderSafety.normalizePlate(plateText);
     setState(() {
       _errors = errors;
       _fatherBad = !_admin && !Cnic.isValidFatherName(_father.text);
       _cnicBad = !_admin && cnicNumber == null;
       _addressBad = !_admin && !Cnic.isValidAddress(_address.text);
+      _plateBad = plateText.isEmpty ? RiderSafety.plateRequired(_vehicle) : plateNumber == null;
     });
-    if (errors.isNotEmpty || _fatherBad || _cnicBad || _addressBad) {
+    if (errors.isNotEmpty || _fatherBad || _cnicBad || _addressBad || _plateBad) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(fixFieldsMessage))));
       return;
     }
@@ -239,6 +254,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       vehicleType: _vehicle,
       workingHours: _hours.text.trim(),
       deliveryCharges: RiderValidator.parseCharges(_charges.text),
+      vehicleNumber: plateNumber,
     );
     if (_self) return _saveOwnDetails(rider);
     if (_admin) return _saveAsAdmin(rider);
@@ -248,7 +264,14 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       await RegistrationRepository.instance.registerRider(
           rider,
           {'fatherName': _father.text.trim(), 'cnic': cnicNumber!, 'cnicAddress': _address.text.trim()},
-          photo: withoutPhoto ? null : _photo?.file);
+          photo: withoutPhoto ? null : _photo?.file,
+          idPhotos: [for (final p in _idPhotos) p?.file],
+          onIdPhotosFailed: () {
+            if (mounted) {
+              longToast(context, tr('Your ID photos couldn’t be uploaded, so your registration was sent without them. '
+                  'Our team may ask for them on WhatsApp.'));
+            }
+          });
       if (!mounted) return;
       setState(() => _busy = false);
       await showSubmitted(context,
@@ -272,6 +295,37 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       setState(() => _busy = false);
       await showSubmitError(context, e);
     }
+  }
+
+  static List<String> get _idPhotoLabels => [tr('CNIC front'), tr('CNIC back'), tr('Selfie')];
+
+  /// One optional ID photo: thumbnail, name and Add button.
+  Widget _idPhotoRow(int slot) {
+    final picked = _idPhotos[slot];
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(children: [
+        Container(
+          width: 64,
+          height: 44,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(color: AppColors.secondaryContainer, borderRadius: BorderRadius.circular(10)),
+          child: picked == null
+              ? Icon(Icons.badge_outlined, color: AppColors.primary)
+              : Image.memory(picked.bytes, fit: BoxFit.cover),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Text(_idPhotoLabels[slot], style: const TextStyle(fontSize: 15))),
+        OutlinedButton.icon(
+          onPressed: () async {
+            final p = await pickPhoto(context, maxSide: 1280);
+            if (p != null && mounted) setState(() => _idPhotos[slot] = p);
+          },
+          icon: const Icon(Icons.add),
+          label: Text(tr('Add')),
+        ),
+      ]),
+    );
   }
 
   @override
@@ -385,6 +439,13 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
                 maxLines: 3,
                 inputFormatters: [LengthLimitingTextInputFormatter(Cnic.maxAddress)],
                 error: _addressBad ? tr('Enter your complete address as written on your CNIC') : null),
+            // Optional: CNIC photos and a selfie for the "ID checked" badge (private).
+            FormSection(tr('Speed up verification (optional)')),
+            Text(
+                tr('Add clear photos of your CNIC (front and back) and a selfie. Only our team sees them, and they '
+                    'get you the 🪪 ID checked badge.'),
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+            for (var i = 0; i < _idPhotos.length; i++) _idPhotoRow(i),
           ],
 
           FormSection(tr('Where and when you deliver')),
@@ -418,6 +479,13 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
             ),
           const SizedBox(height: 16),
+          FormTextField(
+              controller: _plate,
+              label: tr('Bike number plate'),
+              helper: tr('As on your bike, e.g. LEB-1234. Customers see it to check it’s you.'),
+              capitalization: TextCapitalization.characters,
+              inputFormatters: [LengthLimitingTextInputFormatter(RiderSafety.maxPlate)],
+              error: _plateBad ? tr('Enter your bike’s number plate, e.g. LEB-1234') : null),
           FormTextField(
               controller: _hours,
               label: tr('Working hours'),

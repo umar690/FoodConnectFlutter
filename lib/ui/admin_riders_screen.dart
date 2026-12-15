@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/admin_repository.dart';
+import '../repositories/registration_repository.dart';
 import '../utils/contact.dart';
 import '../utils/phone_utils.dart';
 import 'admin_widgets.dart';
 import 'rider_registration_screen.dart';
+import 'rider_safety_dialogs.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -66,6 +68,11 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
           AdminAction(tr('Reactivate'), Icons.restart_alt, () => _change(() => _repo.setRiderDeactivated(id, false))),
       },
       AdminAction(tr('View CNIC details'), Icons.badge_outlined, () => _showIdentity(r)),
+      if (r.reportCount > 0)
+        AdminAction(trf('View reports ({n})', {'n': r.reportCount}), Icons.outlined_flag, () => _showReports(r)),
+      r.idChecked
+          ? AdminAction(tr('Remove ID checked'), Icons.remove_done, () => _change(() => _repo.setRiderIdChecked(id, false)))
+          : AdminAction(tr('Mark ID checked'), Icons.done_all, () => _change(() => _repo.setRiderIdChecked(id, true))),
       AdminAction(tr('Edit details'), Icons.edit_outlined, () async {
         await RiderRegistrationScreen.openAdminEdit(context, id);
         if (mounted) _load();
@@ -91,9 +98,16 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
     try {
       final id = await _repo.riderIdentity(r.riderId);
       if (!mounted) return;
+      // Buttons for the private ID photos the rider added (if any).
+      final labels = [tr('CNIC front'), tr('CNIC back'), tr('Selfie')];
+      final photos = <(String, String)>[
+        for (var i = 0; i < RegistrationRepository.idPhotoKeys.length; i++)
+          if (id?[RegistrationRepository.idPhotoKeys[i]] case final String path when path.isNotEmpty) (labels[i], path),
+      ];
       await showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
+          scrollable: true,
           title: Text(tr('View CNIC details')),
           content: SelectableText(id == null
               ? tr('No CNIC details: this rider registered before they were asked for. Ask them on WhatsApp before verifying.')
@@ -103,9 +117,58 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
                   'cnic': '${id['cnic'] ?? ''}',
                   'address': '${id['cnicAddress'] ?? ''}',
                 })),
-          actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('OK')))],
+          actions: [
+            for (final (label, path) in photos)
+              TextButton.icon(
+                onPressed: () => _openIdPhoto(label, path),
+                icon: const Icon(Icons.image_outlined),
+                label: Text(label),
+              ),
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('OK'))),
+          ],
         ),
       );
+    } catch (e) {
+      if (mounted) toast(context, trf('Couldn’t do that: {error}', {'error': '$e'}));
+    }
+  }
+
+  /// One of the rider's private ID photos, full screen.
+  Future<void> _openIdPhoto(String label, String path) async {
+    try {
+      final url = await _repo.idPhotoUrl(path);
+      if (mounted) showImage(context, url, label);
+    } catch (e) {
+      if (mounted) toast(context, trf('Couldn’t do that: {error}', {'error': '$e'}));
+    }
+  }
+
+  /// Customers' reports about the rider, with "Clear reports" once checked.
+  Future<void> _showReports(DeliveryRider r) async {
+    try {
+      final reports = await _repo.riderReports(r.riderId);
+      if (!mounted) return;
+      final sb = StringBuffer();
+      for (final rep in reports) {
+        if (sb.isNotEmpty) sb.write('\n\n');
+        sb.write('• ${reportReasonLabel(rep.reason)}');
+        if (rep.createdAt != null) sb.write('  (${dayMonthYear(rep.createdAt!)})');
+        final note = (rep.note ?? '').trim();
+        if (note.isNotEmpty) sb.write('\n$note');
+      }
+      final clear = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          scrollable: true,
+          title: Text(trf('Reports about {name}', {'name': r.riderName ?? ''})),
+          content: SelectableText(sb.isEmpty ? tr('No reports about this rider.') : sb.toString()),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Close'))),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Clear reports'))),
+          ],
+        ),
+      );
+      if (clear == true && mounted) _change(() => _repo.clearRiderReports(r.riderId));
     } catch (e) {
       if (mounted) toast(context, trf('Couldn’t do that: {error}', {'error': '$e'}));
     }
@@ -129,7 +192,12 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
                 .where((s) => s.isNotEmpty)
                 .join(' · '),
             detail: r.serviceAreas.join(', '),
-            badge: tab == RiderTab.verified ? (AdminFilters.isPublic(r) ? tr('Public') : tr('Hidden by rider')) : null,
+            // Reported by customers: check the reports before verifying again.
+            badge: r.reportCount > 0
+                ? trf('Reported {n}×', {'n': r.reportCount})
+                : tab == RiderTab.verified
+                    ? (AdminFilters.isPublic(r) ? tr('Public') : tr('Hidden by rider'))
+                    : null,
             onTap: () => _actions(r),
           ),
       ]),

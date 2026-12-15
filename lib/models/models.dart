@@ -269,6 +269,18 @@ class DeliveryRider {
   /// Pakistan time (see RiderOnline).
   DateTime? onlineSince;
 
+  /// Number plate, e.g. "LEB-1234" (shown on the card so customers can check it's the right person).
+  String? vehicleNumber;
+
+  /// How many different customers reported this rider (3 hides them until an admin checks).
+  int reportCount;
+
+  /// When an administrator verified the rider ("Verified since").
+  DateTime? verifiedAt;
+
+  /// An administrator compared the CNIC photos and selfie with the rider ("ID checked").
+  bool idChecked;
+
   DeliveryRider({
     this.riderId = '',
     this.riderName,
@@ -288,6 +300,10 @@ class DeliveryRider {
     this.deactivatedByAdmin = false,
     this.createdAt,
     this.onlineSince,
+    this.vehicleNumber,
+    this.reportCount = 0,
+    this.verifiedAt,
+    this.idChecked = false,
   }) : serviceAreas = serviceAreas ?? [];
 
   factory DeliveryRider.fromMap(String id, Map<String, dynamic> m) => DeliveryRider(
@@ -311,6 +327,10 @@ class DeliveryRider {
         deactivatedByAdmin: _bool(m['deactivatedByAdmin']),
         createdAt: _date(m['createdAt']),
         onlineSince: _date(m['onlineSince']),
+        vehicleNumber: _str(m['vehicleNumber']),
+        reportCount: m['reportCount'] is num ? (m['reportCount'] as num).toInt() : 0,
+        verifiedAt: _date(m['verifiedAt']),
+        idChecked: _bool(m['idChecked']),
       );
 
   Map<String, dynamic> toMap() => {
@@ -332,6 +352,10 @@ class DeliveryRider {
         'deactivatedByAdmin': deactivatedByAdmin,
         'createdAt': createdAt,
         if (onlineSince != null) 'onlineSince': onlineSince,
+        'vehicleNumber': vehicleNumber,
+        'reportCount': reportCount,
+        'verifiedAt': verifiedAt,
+        'idChecked': idChecked,
       };
 }
 

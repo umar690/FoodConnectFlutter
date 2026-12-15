@@ -73,14 +73,17 @@ class RiderEdits {
   /// Fields a rider may change. Keep in sync with the rules (and the Android RiderEdits).
   static const riderFields = [
     'riderName', 'phoneNumber', 'whatsappNumber', 'cityId', 'cityName', 'serviceAreas',
-    'vehicleType', 'workingHours', 'deliveryCharges',
+    'vehicleType', 'workingHours', 'deliveryCharges', 'vehicleNumber',
   ];
 
   /// True when the change needs the administrator to verify the rider again.
   static bool needsReverify(DeliveryRider before, DeliveryRider after) =>
       !_same(before.riderName, after.riderName) ||
       !_same(before.phoneNumber, after.phoneNumber) ||
-      !_same(before.whatsappNumber, after.whatsappNumber);
+      !_same(before.whatsappNumber, after.whatsappNumber) ||
+      // A changed number plate needs checking again; adding the first one doesn't (older
+      // profiles have none, and motorcycle riders now have to add it).
+      (!_same(before.vehicleNumber, '') && !_same(before.vehicleNumber, after.vehicleNumber));
 
   /// The Firestore update for the rider's own edit.
   static Map<String, dynamic> selfUpdate(DeliveryRider before, DeliveryRider after) => {
@@ -93,6 +96,8 @@ class RiderEdits {
         'vehicleType': after.vehicleType,
         'workingHours': after.workingHours,
         'deliveryCharges': after.deliveryCharges,
+        // Don't add an empty field to older profiles that never had one.
+        if (after.vehicleNumber != null || before.vehicleNumber != null) 'vehicleNumber': after.vehicleNumber,
         if (before.isVerified && needsReverify(before, after)) 'isVerified': false,
       };
 

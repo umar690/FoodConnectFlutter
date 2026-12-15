@@ -7,8 +7,10 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../models/user_profile.dart';
 import '../repositories/backend.dart';
+import '../repositories/last_order.dart';
 import '../utils/contact.dart';
 import 'account_screen.dart';
+import 'rider_safety_dialogs.dart';
 import 'theme.dart';
 
 /// Small pieces shared by the account screens and the Profile tab.
@@ -121,14 +123,21 @@ Future<void> showRiderContact(BuildContext context, String riderId) async {
         TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close'))),
         if (r.phoneNumber != null && r.phoneNumber!.isNotEmpty)
           TextButton.icon(
-            onPressed: () => Contact.dial(context, r.phoneNumber),
+            onPressed: () => RiderSafetyDialogs.beforeContact(context, () => Contact.dial(context, r.phoneNumber)),
             icon: const Icon(Icons.call),
             label: Text(tr('Call')),
           ),
         if (r.whatsappNumber != null && r.whatsappNumber!.isNotEmpty)
           FilledButton.icon(
-            onPressed: () => Contact.whatsApp(context, r.whatsappNumber,
-                Contact.riderMessage(r.serviceAreas.isNotEmpty ? r.serviceAreas.first : (r.cityName ?? ''))),
+            onPressed: () => RiderSafetyDialogs.beforeContact(context, () async {
+              await LastOrder.instance.load();
+              if (!context.mounted) return;
+              await Contact.whatsApp(
+                  context,
+                  r.whatsappNumber,
+                  Contact.riderMessage(r.serviceAreas.isNotEmpty ? r.serviceAreas.first : (r.cityName ?? '')) +
+                      LastOrder.instance.pickupLine(DateTime.now()));
+            }),
             icon: const Icon(Icons.chat),
             label: const Text('WhatsApp'),
           ),

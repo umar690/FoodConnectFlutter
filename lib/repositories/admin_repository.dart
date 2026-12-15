@@ -1,10 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/map_places_parser.dart';
+import '../utils/rider_safety.dart';
 import 'backend.dart';
 import 'places_repository.dart';
 import 'registration_repository.dart';
@@ -324,8 +326,39 @@ class AdminRepository {
   }
 
   /// Verify (shown publicly if the rider also consents and is available) or un-verify.
-  Future<void> setRiderVerified(String id, bool verified) =>
-      _db.collection(Backend.riders).doc(id).update({'isVerified': verified, 'deactivatedByAdmin': false});
+  /// Verifying stamps "Verified since" with the server's time.
+  Future<void> setRiderVerified(String id, bool verified) => _db.collection(Backend.riders).doc(id).update({
+        'isVerified': verified,
+        'deactivatedByAdmin': false,
+        if (verified) 'verifiedAt': FieldValue.serverTimestamp(),
+      });
+
+  /// "ID checked": the administrator compared the CNIC photos and selfie with the rider.
+  Future<void> setRiderIdChecked(String id, bool checked) =>
+      _db.collection(Backend.riders).doc(id).update({'idChecked': checked});
+
+  /// Reports about a rider, newest first.
+  Future<List<RiderReport>> riderReports(String riderId) async {
+    final snap = await _db.collection(RiderSafety.collectionReports).where('riderId', isEqualTo: riderId).get();
+    final out = [for (final d in snap.docs) RiderReport.fromMap(d.data())];
+    int ms(RiderReport r) => r.createdAt?.millisecondsSinceEpoch ?? 0;
+    out.sort((a, b) => ms(b).compareTo(ms(a)));
+    return out;
+  }
+
+  /// Deletes the rider's reports and resets the count (verification stays as the admin sets it).
+  Future<void> clearRiderReports(String riderId) async {
+    final snap = await _db.collection(RiderSafety.collectionReports).where('riderId', isEqualTo: riderId).get();
+    final batch = _db.batch();
+    for (final d in snap.docs) {
+      batch.delete(d.reference);
+    }
+    batch.update(_db.collection(Backend.riders).doc(riderId), {'reportCount': 0});
+    await batch.commit();
+  }
+
+  /// A download link for one of a rider's private ID photos (admins only, by the Storage rules).
+  Future<String> idPhotoUrl(String path) => FirebaseStorage.instance.ref(path).getDownloadURL();
 
   /// Deactivate: un-verified and flagged, so the rider can't switch the profile back on.
   /// Reactivate restores verification.
@@ -343,6 +376,7 @@ class AdminRepository {
 
   /// The private CNIC record first, then the profile.
   Future<void> deleteRider(String id) async {
+    await RegistrationRepository.deleteIdPhotos(id);
     try {
       await RegistrationRepository.identityDoc(id).delete();
     } catch (e) {
@@ -390,4 +424,19 @@ class AdminRepository {
     await _db.collection(Backend.categories).doc(category.categoryId).set(category.toMap());
     CategoryRepository.instance.put(category.copy());
   }
+}
+
+/// One customer report about a rider.
+class RiderReport {
+  const RiderReport(this.reason, this.note, this.createdAt);
+
+  factory RiderReport.fromMap(Map<String, dynamic> m) {
+    final at = m['createdAt'];
+    return RiderReport(m['reason'] is String ? m['reason'] as String : null,
+        m['note'] is String ? m['note'] as String : null, at is Timestamp ? at.toDate() : (at is DateTime ? at : null));
+  }
+
+  final String? reason;
+  final String? note;
+  final DateTime? createdAt;
 }

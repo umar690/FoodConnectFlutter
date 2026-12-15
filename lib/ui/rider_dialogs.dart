@@ -10,6 +10,7 @@ import '../repositories/registration_repository.dart';
 import '../repositories/rider_ratings_repository.dart';
 import '../utils/rider_online.dart';
 import '../utils/rider_ratings.dart';
+import '../utils/rider_safety.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -171,20 +172,29 @@ class _RateRiderDialogState extends State<_RateRiderDialog> {
   /// Null shows "Tap the stars".
   String? _label;
   bool _saving = false;
+  /// Optional short written review, shown to other customers.
+  final _review = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     RiderRatingsRepository.instance.myRating(widget.rider.riderId).then((mine) {
-      if (mounted && _stars == 0 && RiderRatings.isValidStars(mine)) {
+      if (mounted && _stars == 0 && RiderRatings.isValidStars(mine.stars)) {
         setState(() {
-          _stars = mine;
-          _label = trf('Your rating: {rating}', {'rating': tr(RiderRatings.words[mine - 1])});
+          _stars = mine.stars;
+          _label = trf('Your rating: {rating}', {'rating': tr(RiderRatings.words[mine.stars - 1])});
+          if (_review.text.isEmpty) _review.text = mine.comment;
         });
       }
     }).catchError((_) {
       // Not important: the user can still pick stars.
     });
+  }
+
+  @override
+  void dispose() {
+    _review.dispose();
+    super.dispose();
   }
 
   void _pick(int n) => setState(() {
@@ -199,7 +209,7 @@ class _RateRiderDialogState extends State<_RateRiderDialog> {
     }
     setState(() => _saving = true);
     try {
-      await RiderRatingsRepository.instance.rate(widget.rider.riderId, _stars);
+      await RiderRatingsRepository.instance.rate(widget.rider.riderId, _stars, comment: _review.text);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -210,6 +220,7 @@ class _RateRiderDialogState extends State<_RateRiderDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+        scrollable: true,
         title: Text(trf('Rate {name}', {'name': widget.rider.riderName ?? ''})),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -223,6 +234,16 @@ class _RateRiderDialogState extends State<_RateRiderDialog> {
           ]),
           const SizedBox(height: 8),
           Text(_label ?? tr('Tap the stars'), textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _review,
+            enabled: !_saving,
+            minLines: 1,
+            maxLines: 4,
+            maxLength: RiderSafety.maxComment,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(labelText: tr('Write a short review (optional)')),
+          ),
         ]),
         actions: [
           TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
