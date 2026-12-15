@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../l10n/app_language.dart';
 import '../models/user_profile.dart';
 import 'backend.dart';
+import 'registration_repository.dart';
 
 /// Customer accounts: log in / sign up with email or phone number, plus the account's profile
 /// (name, phone, delivery address, photo, bio, interests), saved favourites and WhatsApp order
@@ -198,6 +199,11 @@ class AccountRepository extends ChangeNotifier {
     try {
       if (riderId != null) {
         try {
+          try {
+            await RegistrationRepository.identityDoc(riderId).delete();
+          } catch (_) {
+            // no private CNIC record (older profile) or not this login's
+          }
           await db.collection(Backend.riders).doc(riderId).delete();
         } catch (_) {
           // made on another login: the rules refuse it; it can be deleted from My Rider Profile

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
@@ -6,6 +7,7 @@ import '../repositories/admin_repository.dart';
 import '../repositories/places_repository.dart';
 import '../repositories/registration_repository.dart';
 import '../repositories/selected_city.dart';
+import '../utils/cnic.dart';
 import '../utils/rider_ratings.dart';
 import '../utils/validators.dart';
 import 'form_widgets.dart';
@@ -60,6 +62,11 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
   final _areas = TextEditingController();
   final _hours = TextEditingController();
   final _charges = TextEditingController();
+  // Identity as per CNIC (new registrations only; kept private).
+  final _father = TextEditingController();
+  final _cnic = TextEditingController();
+  final _address = TextEditingController();
+  bool _fatherBad = false, _cnicBad = false, _addressBad = false;
 
   City? _city = SelectedCity.instance.city;
   bool _whatsappSame = true;
@@ -188,7 +195,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _whatsapp, _areas, _hours, _charges]) {
+    for (final c in [_name, _phone, _whatsapp, _areas, _hours, _charges, _father, _cnic, _address]) {
       c.dispose();
     }
     super.dispose();
@@ -210,8 +217,14 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       chargesText: _charges.text,
       consent: _admin || _consent,
     );
-    setState(() => _errors = errors);
-    if (errors.isNotEmpty) {
+    final cnicNumber = Cnic.normalize(_cnic.text);
+    setState(() {
+      _errors = errors;
+      _fatherBad = !_admin && !Cnic.isValidFatherName(_father.text);
+      _cnicBad = !_admin && cnicNumber == null;
+      _addressBad = !_admin && !Cnic.isValidAddress(_address.text);
+    });
+    if (errors.isNotEmpty || _fatherBad || _cnicBad || _addressBad) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(fixFieldsMessage))));
       return;
     }
@@ -232,7 +245,10 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
 
     setState(() => _busy = true);
     try {
-      await RegistrationRepository.instance.registerRider(rider, photo: withoutPhoto ? null : _photo?.file);
+      await RegistrationRepository.instance.registerRider(
+          rider,
+          {'fatherName': _father.text.trim(), 'cnic': cnicNumber!, 'cnicAddress': _address.text.trim()},
+          photo: withoutPhoto ? null : _photo?.file);
       if (!mounted) return;
       setState(() => _busy = false);
       await showSubmitted(context,
@@ -334,6 +350,42 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
                 label: tr('WhatsApp number'),
                 keyboard: TextInputType.phone,
                 error: _err(RiderField.whatsapp, tr(phoneError))),
+
+          if (!_admin) ...[
+            FormSection(tr('Identity (as per CNIC)')),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.lock_outline, size: 18, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                    tr('Kept private: only the City Food Cart team sees this, to verify you. It is never shown to customers.'),
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            FormTextField(
+                controller: _father,
+                label: tr('Father’s name'),
+                keyboard: TextInputType.name,
+                capitalization: TextCapitalization.words,
+                error: _fatherBad ? tr('Enter your father’s name (at least 3 letters)') : null),
+            FormTextField(
+                controller: _cnic,
+                label: tr('CNIC number'),
+                helper: '12345-1234567-1',
+                keyboard: TextInputType.number,
+                inputFormatters: [CnicInputFormatter()],
+                error: _cnicBad ? tr('Enter your 13-digit CNIC number, e.g. 12345-1234567-1') : null),
+            FormTextField(
+                controller: _address,
+                label: tr('Complete address (as per CNIC)'),
+                helper: tr('House no., street, area, city: exactly as written on your CNIC'),
+                keyboard: TextInputType.streetAddress,
+                capitalization: TextCapitalization.words,
+                maxLines: 3,
+                inputFormatters: [LengthLimitingTextInputFormatter(Cnic.maxAddress)],
+                error: _addressBad ? tr('Enter your complete address as written on your CNIC') : null),
+          ],
 
           FormSection(tr('Where and when you deliver')),
           FormDropdown(

@@ -65,6 +65,7 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
         RiderTab.deactivated =>
           AdminAction(tr('Reactivate'), Icons.restart_alt, () => _change(() => _repo.setRiderDeactivated(id, false))),
       },
+      AdminAction(tr('View CNIC details'), Icons.badge_outlined, () => _showIdentity(r)),
       AdminAction(tr('Edit details'), Icons.edit_outlined, () async {
         await RiderRegistrationScreen.openAdminEdit(context, id);
         if (mounted) _load();
@@ -83,6 +84,31 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
         }
       }, destructive: true),
     ]);
+  }
+
+  /// The rider's private identity as per CNIC, to check before verifying them.
+  Future<void> _showIdentity(DeliveryRider r) async {
+    try {
+      final id = await _repo.riderIdentity(r.riderId);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr('View CNIC details')),
+          content: SelectableText(id == null
+              ? tr('No CNIC details: this rider registered before they were asked for. Ask them on WhatsApp before verifying.')
+              : trf('Name: {name}\nFather’s name: {father}\nCNIC: {cnic}\n\nAddress (as per CNIC):\n{address}', {
+                  'name': r.riderName ?? '',
+                  'father': '${id['fatherName'] ?? ''}',
+                  'cnic': '${id['cnic'] ?? ''}',
+                  'address': '${id['cnicAddress'] ?? ''}',
+                })),
+          actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('OK')))],
+        ),
+      );
+    } catch (e) {
+      if (mounted) toast(context, trf('Couldn’t do that: {error}', {'error': '$e'}));
+    }
   }
 
   Widget _list(RiderTab tab) {

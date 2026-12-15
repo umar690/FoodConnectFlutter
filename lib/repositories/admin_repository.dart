@@ -1,11 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/map_places_parser.dart';
 import 'backend.dart';
 import 'places_repository.dart';
+import 'registration_repository.dart';
 
 /// Raised when the account signs in fine but isn't listed in /Admins.
 class NotAdminException implements Exception {
@@ -335,7 +337,19 @@ class AdminRepository {
   Future<void> saveRider(DeliveryRider rider) =>
       _db.collection(Backend.riders).doc(rider.riderId).set(rider.toMap());
 
-  Future<void> deleteRider(String id) => _db.collection(Backend.riders).doc(id).delete();
+  /// A rider's identity as per CNIC (fatherName, cnic, cnicAddress); null if they registered before it was asked.
+  Future<Map<String, dynamic>?> riderIdentity(String id) async =>
+      (await RegistrationRepository.identityDoc(id).get()).data();
+
+  /// The private CNIC record first, then the profile.
+  Future<void> deleteRider(String id) async {
+    try {
+      await RegistrationRepository.identityDoc(id).delete();
+    } catch (e) {
+      debugPrint('CNIC record not deleted: $e');
+    }
+    await _db.collection(Backend.riders).doc(id).delete();
+  }
 
   // ---------------- Cities and categories ----------------
 

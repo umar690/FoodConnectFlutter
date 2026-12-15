@@ -131,4 +131,22 @@ const Map<String, String> urPart4 = {
   'Oct': 'اکتوبر',
   'Nov': 'نومبر',
   'Dec': 'دسمبر',
+
+  // Rider identity as per CNIC
+  'Identity (as per CNIC)': 'شناخت (شناختی کارڈ کے مطابق)',
+  'Kept private: only the City Food Cart team sees this, to verify you. It is never shown to customers.':
+      'یہ معلومات خفیہ رہیں گی: صرف City Food Cart ٹیم آپ کی تصدیق کے لیے دیکھے گی۔ گاہکوں کو کبھی نہیں دکھائی جائیں گی۔',
+  'Father’s name': 'والد کا نام',
+  'CNIC number': 'شناختی کارڈ نمبر',
+  'Complete address (as per CNIC)': 'مکمل پتہ (شناختی کارڈ کے مطابق)',
+  'House no., street, area, city: exactly as written on your CNIC':
+      'مکان نمبر، گلی، علاقہ، شہر: بالکل ویسا جیسا شناختی کارڈ پر لکھا ہے',
+  'Enter your father’s name (at least 3 letters)': 'والد کا نام لکھیں (کم از کم 3 حروف)',
+  'Enter your 13-digit CNIC number, e.g. 12345-1234567-1': '13 ہندسوں کا شناختی کارڈ نمبر لکھیں، مثلاً 12345-1234567-1',
+  'Enter your complete address as written on your CNIC': 'شناختی کارڈ پر لکھا ہوا مکمل پتہ درج کریں',
+  'View CNIC details': 'شناختی کارڈ کی تفصیلات دیکھیں',
+  'No CNIC details: this rider registered before they were asked for. Ask them on WhatsApp before verifying.':
+      'شناختی کارڈ کی تفصیلات نہیں: اس رائیڈر نے یہ سوال شامل ہونے سے پہلے رجسٹریشن کی تھی۔ تصدیق سے پہلے واٹس ایپ پر پوچھ لیں۔',
+  'Name: {name}\nFather’s name: {father}\nCNIC: {cnic}\n\nAddress (as per CNIC):\n{address}':
+      'نام: {name}\nوالد کا نام: {father}\nشناختی کارڈ: {cnic}\n\nپتہ (شناختی کارڈ کے مطابق):\n{address}',
 };

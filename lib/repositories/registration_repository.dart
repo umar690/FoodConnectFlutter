@@ -131,7 +131,12 @@ class RegistrationRepository {
   ///
   /// One rider profile per person: the profile's id is the login's id (the rules refuse any
   /// other), and a login that already has a profile gets an [AlreadyRegisteredException].
-  Future<String> registerRider(DeliveryRider rider, {XFile? photo}) async {
+  /// Private record of a rider: identity as per CNIC. Only the rider and administrators can read it.
+  static DocumentReference<Map<String, dynamic>> identityDoc(String riderId) =>
+      Backend.db.collection(Backend.riders).doc(riderId).collection('Private').doc('identity');
+
+  /// [identity]: fatherName, cnic and cnicAddress, saved privately together with the profile.
+  Future<String> registerRider(DeliveryRider rider, Map<String, String> identity, {XFile? photo}) async {
     if (!Backend.isConfigured) throw NotConfiguredException();
     final user = await Backend.withUser();
     final existing =
@@ -147,7 +152,11 @@ class RegistrationRepository {
       ..deactivatedByAdmin = false
       ..createdAt = DateTime.now();
     if (photo != null) rider.profileImage = await _upload(photo, 'riders/${user.uid}/${doc.id}.jpg');
-    await doc.set(rider.toMap());
+    // The public profile and the private CNIC record are saved together: both or neither.
+    await (Backend.db.batch()
+          ..set(doc, rider.toMap())
+          ..set(identityDoc(doc.id), {...identity, 'updatedAt': FieldValue.serverTimestamp()}))
+        .commit();
     await MyRegistrations.instance.setRiderId(doc.id);
     return doc.id;
   }
@@ -200,6 +209,12 @@ class RegistrationRepository {
   Future<void> deleteRider(DeliveryRider rider) async {
     if (!Backend.isConfigured) throw NotConfiguredException();
     final user = await Backend.withUser();
+    // The private CNIC record first (older profiles have none).
+    try {
+      await identityDoc(rider.riderId).delete();
+    } catch (e) {
+      debugPrint('CNIC record not deleted: $e');
+    }
     await Backend.db.collection(Backend.riders).doc(rider.riderId).delete();
     await MyRegistrations.instance.setRiderId(null);
     if ((rider.profileImage ?? '').isNotEmpty) {
