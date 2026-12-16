@@ -42,9 +42,21 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v4
-      - uses: shorebirdtech/setup-shorebird@v1
+      # Plain Flutter (same version as the releases) for the checks; Shorebird is only needed to patch.
+      - name: Cache Flutter
+        uses: actions/cache@v4
         with:
-          cache: true
+          path: |
+            ~/flutter
+            ~/.pub-cache
+          key: flutter-3.50.1-${{ runner.os }}-${{ runner.arch }}
+      - name: Install Flutter 3.50.1
+        run: |
+          if [ ! -x "$HOME/flutter/bin/flutter" ]; then
+            git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git "$HOME/flutter"
+          fi
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          "$HOME/flutter/bin/flutter" config --no-analytics --no-cli-animations
       # Never ship a patch that fails the checks.
       - name: Analyze and test
         run: |
