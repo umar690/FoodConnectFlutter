@@ -79,12 +79,18 @@ class _ProfileTabState extends State<ProfileTab> {
     setState(() {});
     if (account == null) return;
     await Future.wait([
-      _repo.getProfile().then((p) {
-        if (gen == _generation && mounted) setState(() => _profile = p);
-      }).catchError((Object _) {}), // keep the login name
-      _repo.getOrders().then((o) {
-        if (gen == _generation && mounted) setState(() => _orderCount = o.length);
-      }).catchError((Object _) {}), // leave the dash
+      _repo
+          .getProfile()
+          .then((p) {
+            if (gen == _generation && mounted) setState(() => _profile = p);
+          })
+          .catchError((Object _) {}), // keep the login name
+      _repo
+          .getOrders()
+          .then((o) {
+            if (gen == _generation && mounted) setState(() => _orderCount = o.length);
+          })
+          .catchError((Object _) {}), // leave the dash
       _loadFavorites(gen),
     ]);
   }
@@ -133,7 +139,8 @@ class _ProfileTabState extends State<ProfileTab> {
       builder: (ctx) => AlertDialog(
         title: Text(tr('Log out')),
         content: Text(
-            tr('Log out of your account on this phone? Your favourites and orders stay saved in your account.')),
+          tr('Log out of your account on this phone? Your favourites and orders stay saved in your account.'),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Log out'))),
@@ -150,10 +157,13 @@ class _ProfileTabState extends State<ProfileTab> {
       builder: (ctx) => AlertDialog(
         title: Text(tr('Delete my account')),
         content: SingleChildScrollView(
-          child: Text(tr(
+          child: Text(
+            tr(
               'This permanently deletes your account: your profile, photo, delivery details, favourites, order '
               'history, the rider ratings you gave and your rider profile. It can\'t be undone.\n\nRestaurant '
-              'listings aren\'t removed; owners can ask us to remove one.')),
+              'listings aren\'t removed; owners can ask us to remove one.',
+            ),
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
@@ -173,11 +183,13 @@ class _ProfileTabState extends State<ProfileTab> {
       context: context,
       barrierDismissible: false,
       builder: (_) => AlertDialog(
-        content: Row(children: [
-          const CircularProgressIndicator(),
-          const SizedBox(width: 20),
-          Expanded(child: Text(tr('Deleting your account…'))),
-        ]),
+        content: Row(
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(width: 20),
+            Expanded(child: Text(tr('Deleting your account…'))),
+          ],
+        ),
       ),
     );
     Object? error;
@@ -200,8 +212,11 @@ class _ProfileTabState extends State<ProfileTab> {
         builder: (ctx) => AlertDialog(
           title: Text(tr('Log in again to finish')),
           content: Text(
-              tr('Your data was deleted. For safety, removing the login itself needs a recent sign-in: log in again, '
-                  'then tap Delete my account once more.')),
+            tr(
+              'Your data was deleted. For safety, removing the login itself needs a recent sign-in: log in again, '
+              'then tap Delete my account once more.',
+            ),
+          ),
           actions: [
             FilledButton(
               onPressed: () {
@@ -251,44 +266,55 @@ class _ProfileTabState extends State<ProfileTab> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
-          Row(children: [
-            Semantics(
+          _headerCard(
+            loggedIn: loggedIn,
+            name: name,
+            sub: sub,
+            bio: loggedIn && p != null ? p.bio : '',
+            avatar: Semantics(
               button: true,
               label: loggedIn ? tr('Edit profile') : tr('Log in'),
               child: GestureDetector(
                 onTap: loggedIn ? _openEdit : _openAccount,
-                child: ProfileAvatar(photo: p?.photo, name: avatarName),
+                child: ProfileAvatar(photo: p?.photo, name: avatarName, size: 96),
               ),
             ),
-            const SizedBox(width: 12),
-            if (loggedIn) ...[
-              _stat(_favorites?.length, tr('Favourites'), () => setState(() => _tab = ProfileGrid.tabRestaurants)),
-              _stat(_orderCount, tr('Orders'), () => OrdersScreen.open(context)),
-              _stat(p?.interests.length, tr('Interests'), _openEdit),
-            ],
-          ]),
-          const SizedBox(height: 12),
-          Text(name, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-          if (sub.isNotEmpty) Text(sub, style: TextStyle(color: AppColors.textSecondary)),
-          if (loggedIn && p != null && p.bio.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(p.bio, style: TextStyle(color: AppColors.textPrimary, height: 1.35)),
-            ),
+            stats: loggedIn
+                ? [
+                    _stat(
+                      _favorites?.length,
+                      tr('Favourites'),
+                      () => setState(() => _tab = ProfileGrid.tabRestaurants),
+                    ),
+                    _stat(_orderCount, tr('Orders'), () => OrdersScreen.open(context)),
+                    _stat(p?.interests.length, tr('Interests'), _openEdit),
+                  ]
+                : const [],
+          ),
           const SizedBox(height: 14),
           if (!loggedIn) _loginCard() else ..._accountSection(p),
           if (loggedIn || riderId != null) ...[
             const SizedBox(height: 20),
-            Text(tr('My account'),
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+            Text(
+              tr('My account'),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            ),
             const SizedBox(height: 4),
           ],
           if (loggedIn)
-            _row(Icons.receipt_long_outlined, tr('My orders'), tr('Orders you sent on WhatsApp'),
-                () => OrdersScreen.open(context)),
+            _row(
+              Icons.receipt_long_outlined,
+              tr('My orders'),
+              tr('Orders you sent on WhatsApp'),
+              () => OrdersScreen.open(context),
+            ),
           if (riderId != null)
-            _row(Icons.two_wheeler, tr('My Rider Profile'), tr('Hide, pause or delete your rider profile'),
-                () => RiderProfileScreen.open(context, riderId)),
+            _row(
+              Icons.two_wheeler,
+              tr('My Rider Profile'),
+              tr('Hide, pause or delete your rider profile'),
+              () => RiderProfileScreen.open(context, riderId),
+            ),
           if (loggedIn) ...[
             const SizedBox(height: 16),
             OutlinedButton.icon(
@@ -314,69 +340,166 @@ class _ProfileTabState extends State<ProfileTab> {
     return p.area.isEmpty ? '📍 $city' : '📍 ${p.area}, $city';
   }
 
-  Widget _stat(int? value, String label, VoidCallback onTap) => Expanded(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Column(children: [
-              Text(value == null ? '–' : '$value',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-              Text(label, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-            ]),
-          ),
+  /// Profile card: theme banner, photo over it, name / place / bio centred, then the counts.
+  Widget _headerCard({
+    required bool loggedIn,
+    required String name,
+    required String sub,
+    required String bio,
+    required Widget avatar,
+    required List<Widget> stats,
+  }) {
+    const bannerHeight = 84.0;
+    const avatarSize = 96.0;
+    final divider = Container(width: 1, height: 28, color: AppColors.outline);
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: Column(
+          children: [
+            SizedBox(
+              height: bannerHeight + avatarSize / 2,
+              child: Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  Container(
+                    height: bannerHeight,
+                    decoration: BoxDecoration(gradient: AppGradients.header),
+                  ),
+                  Positioned(top: bannerHeight - avatarSize / 2, child: avatar),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                children: [
+                  Text(
+                    name,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                  ),
+                  if (sub.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        sub,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                      ),
+                    ),
+                  if (bio.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        bio,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textPrimary, height: 1.35),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (stats.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(16)),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < stats.length; i++) ...[if (i > 0) divider, stats[i]],
+                  ],
+                ),
+              ),
+          ],
         ),
-      );
+      ),
+    );
+  }
+
+  Widget _stat(int? value, String label, VoidCallback onTap) => Expanded(
+    child: InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          children: [
+            Text(
+              value == null ? '–' : '$value',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            ),
+            Text(label, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Widget _row(IconData icon, String title, String subtitle, VoidCallback onTap) => Card(
-        margin: const EdgeInsets.symmetric(vertical: 5),
-        child: ListTile(
-          leading: GradientIconCircle(icon),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(subtitle),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: onTap,
-        ),
-      );
+    margin: const EdgeInsets.symmetric(vertical: 5),
+    child: ListTile(
+      leading: GradientIconCircle(icon),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: onTap,
+    ),
+  );
 
   Widget _loginCard() => Card(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(tr('Log in or create an account'),
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-            const SizedBox(height: 8),
-            Text(
-              tr('• Save favourite restaurants and riders\n• Keep your delivery address for WhatsApp orders\n'
-                  '• See the orders you sent\n\nBrowsing and ordering work without an account too.'),
-              style: TextStyle(color: AppColors.textSecondary, height: 1.4),
+    margin: EdgeInsets.zero,
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            tr('Log in or create an account'),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            tr(
+              '• Save favourite restaurants and riders\n• Keep your delivery address for WhatsApp orders\n'
+              '• See the orders you sent\n\nBrowsing and ordering work without an account too.',
             ),
-            const SizedBox(height: 14),
-            FilledButton(
-              style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(46)),
-              onPressed: _openAccount,
-              child: Text(tr('Log in / Sign up')),
-            ),
-          ]),
-        ),
-      );
+            style: TextStyle(color: AppColors.textSecondary, height: 1.4),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(46)),
+            onPressed: _openAccount,
+            child: Text(tr('Log in / Sign up')),
+          ),
+        ],
+      ),
+    ),
+  );
 
   List<Widget> _accountSection(UserProfile? p) {
     final interests = p?.interests ?? const <String>[];
     final favorites = _favorites;
     final tiles = favorites == null ? const <ProfileTile>[] : ProfileGrid.tiles(favorites, _restaurantsById, _tab);
     return [
-      Row(children: [
-        Expanded(
-          child: OutlinedButton(onPressed: _openEdit, child: Text(tr('Edit profile'))),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: OutlinedButton(onPressed: _openAccount, child: Text(tr('Delivery details'))),
-        ),
-      ]),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(onPressed: _openEdit, child: Text(tr('Edit profile'))),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton(onPressed: _openAccount, child: Text(tr('Delivery details'))),
+          ),
+        ],
+      ),
       const SizedBox(height: 10),
       if (interests.isEmpty && p != null)
         Align(
@@ -390,29 +513,35 @@ class _ProfileTabState extends State<ProfileTab> {
       else if (interests.isNotEmpty)
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            for (final s in interests)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8),
-                child: Chip(
-                  label: Text('${CategoryIcons.forCategory(s)} $s'),
-                  backgroundColor: AppColors.primaryContainer,
-                  side: BorderSide.none,
-                  visualDensity: VisualDensity.compact,
+          child: Row(
+            children: [
+              for (final s in interests)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: Chip(
+                    label: Text('${CategoryIcons.forCategory(s)} $s'),
+                    backgroundColor: AppColors.primaryContainer,
+                    side: BorderSide.none,
+                    visualDensity: VisualDensity.compact,
+                  ),
                 ),
-              ),
-          ]),
+            ],
+          ),
         ),
       const SizedBox(height: 12),
       SegmentedButton<int>(
         showSelectedIcon: false,
         segments: [
           ButtonSegment(
-              value: ProfileGrid.tabRestaurants,
-              icon: const Icon(Icons.storefront_outlined),
-              label: Text(tr('Restaurants'))),
+            value: ProfileGrid.tabRestaurants,
+            icon: const Icon(Icons.storefront_outlined),
+            label: Text(tr('Restaurants')),
+          ),
           ButtonSegment(
-              value: ProfileGrid.tabBakeries, icon: const Icon(Icons.cake_outlined), label: Text(tr('Bakeries'))),
+            value: ProfileGrid.tabBakeries,
+            icon: const Icon(Icons.cake_outlined),
+            label: Text(tr('Bakeries')),
+          ),
           ButtonSegment(value: ProfileGrid.tabRiders, icon: const Icon(Icons.two_wheeler), label: Text(tr('Riders'))),
         ],
         selected: {_tab},
@@ -420,7 +549,10 @@ class _ProfileTabState extends State<ProfileTab> {
       ),
       const SizedBox(height: 12),
       if (favorites == null)
-        const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+        const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator()),
+        )
       else if (tiles.isEmpty)
         _emptyGrid()
       else
@@ -443,14 +575,22 @@ class _ProfileTabState extends State<ProfileTab> {
     };
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
-      child: Column(children: [
-        Text(emoji, style: const TextStyle(fontSize: 40)),
-        const SizedBox(height: 8),
-        Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-        const SizedBox(height: 4),
-        Text(tr('Tap the ♡ on a restaurant, bakery or rider to show it here.'),
-            textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
-      ]),
+      child: Column(
+        children: [
+          Text(emoji, style: const TextStyle(fontSize: 40)),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tr('Tap the ♡ on a restaurant, bakery or rider to show it here.'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+        ],
+      ),
     );
   }
 
@@ -459,14 +599,14 @@ class _ProfileTabState extends State<ProfileTab> {
     final url = r == null
         ? null
         : (r.coverImageUrl?.isNotEmpty ?? false)
-            ? r.coverImageUrl
-            : ((r.logoUrl?.isNotEmpty ?? false) ? r.logoUrl : null);
+        ? r.coverImageUrl
+        : ((r.logoUrl?.isNotEmpty ?? false) ? r.logoUrl : null);
     final emoji = t.favorite.isRider ? '🛵' : CategoryIcons.forRestaurant(r?.category);
     Widget fallback() => Container(
-          decoration: BoxDecoration(gradient: AppGradients.soft),
-          alignment: Alignment.center,
-          child: Text(emoji, style: const TextStyle(fontSize: 34)),
-        );
+      decoration: BoxDecoration(gradient: AppGradients.soft),
+      alignment: Alignment.center,
+      child: Text(emoji, style: const TextStyle(fontSize: 34)),
+    );
     final sub = t.subtitle;
     return Semantics(
       button: true,
@@ -476,38 +616,49 @@ class _ProfileTabState extends State<ProfileTab> {
         onTap: () => _openTile(t),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(6),
-          child: Stack(fit: StackFit.expand, children: [
-            if (url != null)
-              Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback())
-            else
-              fallback(),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(6, 12, 6, 5),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x00000000), Color(0xB3000000)],
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (url != null)
+                Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback())
+              else
+                fallback(),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(6, 12, 6, 5),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x00000000), Color(0xB3000000)],
+                    ),
                   ),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(t.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-                  if (sub.isNotEmpty)
-                    Text(sub,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        t.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Color(0xDDFFFFFF), fontSize: 10)),
-                ]),
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                      if (sub.isNotEmpty)
+                        Text(
+                          sub,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Color(0xDDFFFFFF), fontSize: 10),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ]),
+            ],
+          ),
         ),
       ),
     );
