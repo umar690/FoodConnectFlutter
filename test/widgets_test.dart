@@ -28,7 +28,7 @@ void main() {
     expect(find.text('Closed'), findsNothing);
     expect(find.text('🍛'), findsOneWidget); // no photo -> category emoji
 
-    await tester.tap(find.text('View Menu'));
+    await tester.tap(find.text('View menu'));
     expect(menuTaps, 1);
   });
 
@@ -37,7 +37,7 @@ void main() {
     await tester.pumpWidget(host(RestaurantCard(r, onTap: () {})));
     expect(find.text('Delivery available'), findsOneWidget);
     expect(find.text('WhatsApp'), findsNothing);
-    expect(find.text('View Menu'), findsNothing);
+    expect(find.text('View menu'), findsNothing);
   });
 
   testWidgets('menu row: price, availability only for confirmed menus, ask button', (tester) async {

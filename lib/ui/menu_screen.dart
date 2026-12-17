@@ -201,7 +201,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           style: gradientButtonStyle(AppGradients.rider),
                           onPressed: () => Contact.whatsApp(context, r.whatsappNumber, Contact.restaurantMessage),
                           icon: const Icon(Icons.chat),
-                          label: Text(tr('Order Through WhatsApp')),
+                          label: Text(tr('Order on WhatsApp')),
                         ),
                       ),
                   ]),

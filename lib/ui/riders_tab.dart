@@ -264,7 +264,7 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
           child: OutlinedButton.icon(
             onPressed: () => _openThenRefresh(RiderRegistrationScreen.open(context)),
             icon: const Icon(Icons.two_wheeler),
-            label: Text(tr('Register as a Delivery Rider')),
+            label: Text(tr('Register as a rider')),
           ),
         ),
         // Riders who registered on this phone can manage their profile from here too.
@@ -278,7 +278,7 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
               child: TextButton.icon(
                 onPressed: () => _openThenRefresh(RiderProfileScreen.open(context, riderId)),
                 icon: const Icon(Icons.manage_accounts_outlined),
-                label: Text(tr('Manage my rider profile')),
+                label: Text(tr('My rider profile')),
               ),
             );
           },

@@ -231,7 +231,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          OutlinedButton.icon(onPressed: _signOut, icon: const Icon(Icons.logout), label: Text(tr('Sign out'))),
+          OutlinedButton.icon(onPressed: _signOut, icon: const Icon(Icons.logout), label: Text(tr('Log out'))),
         ]),
       ),
     );

@@ -170,7 +170,7 @@ class _ProfileTabState extends State<ProfileTab> {
           FilledButton(
             style: plainButtonStyle(AppColors.danger, foreground: Colors.white),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('Delete for ever')),
+            child: Text(tr('Delete forever')),
           ),
         ],
       ),
@@ -507,7 +507,7 @@ class _ProfileTabState extends State<ProfileTab> {
           child: TextButton.icon(
             onPressed: _openEdit,
             icon: const Icon(Icons.add),
-            label: Text(tr('Add your food interests')),
+            label: Text(tr('Add food interests')),
           ),
         )
       else if (interests.isNotEmpty)

@@ -447,7 +447,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
               icon: _locating
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.my_location),
-              label: Text(_locating ? tr('Finding your location…') : tr('Use my current location')),
+              label: Text(_locating ? tr('Finding your location…') : tr('Use my location')),
             ),
           ),
 

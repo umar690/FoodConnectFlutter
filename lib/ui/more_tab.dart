@@ -78,7 +78,7 @@ class MoreTab extends StatelessWidget {
           if (restaurantId != null)
             option(Icons.fact_check_outlined, tr('My Restaurant Registration'), tr('Check your registration status'),
                 () => _myRestaurantStatus(context, restaurantId)),
-          option(Icons.two_wheeler, tr('Register as a Delivery Rider'), tr('Offer delivery services in your city'),
+          option(Icons.two_wheeler, tr('Register as a rider'), tr('Offer delivery services in your city'),
               () => RiderRegistrationScreen.open(context)),
           if (riderId != null)
             option(Icons.manage_accounts_outlined, tr('My Rider Profile'), tr('Go online, edit, hide or delete your profile'),

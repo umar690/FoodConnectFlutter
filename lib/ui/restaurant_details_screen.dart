@@ -176,7 +176,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                 Text(tr('Contact number not available yet.'), style: TextStyle(color: AppColors.textSecondary)),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 if (canCall)
-                  FilledButton.icon(onPressed: call, icon: const Icon(Icons.call), label: Text(tr('Call Restaurant'))),
+                  FilledButton.icon(onPressed: call, icon: const Icon(Icons.call), label: Text(tr('Call restaurant'))),
                 if (canChat)
                   FilledButton.icon(
                     style: gradientButtonStyle(AppGradients.rider),

@@ -72,7 +72,7 @@ const Map<String, String> urPart3 = {
   'Paste a Google Maps link with coordinates, type the coordinates, or use your current location':
       'کوآرڈینیٹس والا Google Maps لنک پیسٹ کریں، کوآرڈینیٹس لکھیں، یا موجودہ لوکیشن استعمال کریں',
   'Finding your location…': 'آپ کی لوکیشن تلاش کی جا رہی ہے…',
-  'Use my current location': 'میری موجودہ لوکیشن استعمال کریں',
+  'Use my location': 'میری لوکیشن استعمال کریں',
   'Opening hours': 'کھلنے کے اوقات',
   'Choose a time': 'وقت منتخب کریں',
   'Hours not known — clear': 'اوقات معلوم نہیں — صاف کریں',
@@ -115,7 +115,7 @@ const Map<String, String> urPart3 = {
   'We sent a confirmation link to {email}.\n\nOpen that email (check Spam too), tap the link, then come back and tap “I’ve confirmed my email”.':
       'ہم نے {email} پر تصدیقی لنک بھیجا ہے۔\n\nوہ email کھولیں (Spam بھی دیکھیں)، لنک پر ٹیپ کریں، پھر واپس آ کر “میں نے email کی تصدیق کر دی” پر ٹیپ کریں۔',
   'I’ve confirmed my email': 'میں نے email کی تصدیق کر دی',
-  'Send the link again': 'لنک دوبارہ بھیجیں',
+  'Resend link': 'لنک دوبارہ بھیجیں',
   'Signed in as {email}': 'بطور {email} سائن اِن',
   'My restaurants': 'میرے ریسٹورنٹس',
   'No restaurant is linked to this email yet. Register your restaurant with this email (More → Register your restaurant), or ask City Food Cart to add this email to your listing.':
@@ -239,7 +239,6 @@ const Map<String, String> urPart3 = {
       'ایپ میں موجود شہر، کیٹیگریز، حاصل پور کے ریسٹورنٹس اور ان کے نمونہ مینو Firestore میں کاپی کریں۔ دوبارہ چلانے سے وہی اندراجات اپ ڈیٹ ہوتے ہیں (کوئی ڈپلیکیٹ نہیں) — لیکن ان ریسٹورنٹس اور کھانوں میں کی گئی تبدیلیاں بھی ختم ہو جاتی ہیں۔',
   'Importing…': 'امپورٹ ہو رہا ہے…',
   'Import starter data': 'ابتدائی ڈیٹا امپورٹ کریں',
-  'Sign out': 'سائن آؤٹ',
 
   // ---- Administrator: login ----
   'Wrong email or password.': 'غلط email یا پاس ورڈ۔',
@@ -254,7 +253,6 @@ const Map<String, String> urPart3 = {
   'Show password': 'پاس ورڈ دکھائیں',
   'Hide password': 'پاس ورڈ چھپائیں',
   'Signing in…': 'سائن اِن ہو رہا ہے…',
-  'Sign in': 'سائن اِن',
 
   // ---- Administrator: news ----
   'Post saved': 'پوسٹ محفوظ ہو گئی',

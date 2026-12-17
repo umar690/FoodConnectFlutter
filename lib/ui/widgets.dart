@@ -138,7 +138,7 @@ class RestaurantCard extends StatelessWidget {
                       child: OutlinedButton.icon(
                         onPressed: onMenu,
                         icon: const Icon(Icons.menu_book_outlined, size: 18),
-                        label: Text(tr('View Menu')),
+                        label: Text(tr('View menu')),
                       ),
                     ),
                   ],

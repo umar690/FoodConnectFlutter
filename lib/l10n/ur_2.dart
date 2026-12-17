@@ -43,8 +43,8 @@ const Map<String, String> urPart2 = {
   'No riders in {city} have gone online today yet. Tap All riders to call someone anyway.':
       '{city} میں آج ابھی تک کوئی رائیڈر آن لائن نہیں ہوا۔ پھر بھی کسی کو کال کرنے کے لیے تمام رائیڈرز پر ٹیپ کریں۔',
   'No verified riders listed in {city} yet.': '{city} میں ابھی کوئی تصدیق شدہ رائیڈر موجود نہیں۔',
-  'Register as a Delivery Rider': 'بطور ڈیلیوری رائیڈر رجسٹر ہوں',
-  'Manage my rider profile': 'میری رائیڈر پروفائل',
+  'Register as a rider': 'بطور رائیڈر رجسٹر ہوں',
+  'My rider profile': 'میری رائیڈر پروفائل',
   'Did {name} deliver for you? Rate them': 'کیا {name} نے آپ کو ڈیلیوری دی؟ ریٹ کریں',
   'Rate this rider': 'اس رائیڈر کو ریٹ کریں',
 
@@ -214,7 +214,7 @@ const Map<String, String> urPart2 = {
   'If {email} has a login, a password reset link has been sent to it.':
       'اگر {email} کا لاگ ان موجود ہے تو اس پر پاس ورڈ ری سیٹ کا لنک بھیج دیا گیا ہے۔',
   'Confirmation email sent': 'تصدیقی email بھیج دی گئی',
-  'Continue with phone number': 'فون نمبر کے ساتھ جاری رکھیں',
+  'Continue with phone': 'فون نمبر سے جاری رکھیں',
   'We’ll send a 6-digit code by SMS to this number.': 'ہم اس نمبر پر SMS کے ذریعے 6 ہندسوں کا کوڈ بھیجیں گے۔',
   'Send code': 'کوڈ بھیجیں',
   'Enter the code': 'کوڈ درج کریں',
@@ -274,7 +274,7 @@ const Map<String, String> urPart2 = {
       'اس سے آپ کا اکاؤنٹ ہمیشہ کے لیے ڈیلیٹ ہو جائے گا: پروفائل، تصویر، ڈیلیوری کی تفصیل، پسندیدہ، آرڈرز کی تاریخ، '
           'آپ کی دی گئی رائیڈر ریٹنگز اور آپ کا رائیڈر پروفائل۔ یہ واپس نہیں ہو سکتا۔\n\n'
           'ریسٹورنٹ لسٹنگز نہیں ہٹیں گی؛ مالکان ہٹانے کے لیے ہم سے کہہ سکتے ہیں۔',
-  'Delete for ever': 'ہمیشہ کے لیے ڈیلیٹ کریں',
+  'Delete forever': 'ہمیشہ کے لیے ڈیلیٹ کریں',
   'Deleting your account…': 'آپ کا اکاؤنٹ ڈیلیٹ ہو رہا ہے…',
   'Your account and its data were deleted.': 'آپ کا اکاؤنٹ اور اس کا ڈیٹا ڈیلیٹ ہو گیا۔',
   'Log in again to finish': 'مکمل کرنے کے لیے دوبارہ لاگ ان کریں',
@@ -298,7 +298,7 @@ const Map<String, String> urPart2 = {
       '• پسندیدہ ریسٹورنٹس اور رائیڈرز محفوظ کریں\n• WhatsApp آرڈرز کے لیے اپنا ڈیلیوری ایڈریس محفوظ رکھیں\n'
           '• اپنے بھیجے گئے آرڈرز دیکھیں\n\nبغیر اکاؤنٹ کے بھی دیکھنا اور آرڈر کرنا ممکن ہے۔',
   'Log in / Sign up': 'لاگ ان / سائن اپ',
-  'Add your food interests': 'اپنی کھانے کی پسند شامل کریں',
+  'Add food interests': 'کھانے کی پسند شامل کریں',
   'Restaurants': 'ریسٹورنٹس',
   'Bakeries': 'بیکریاں',
   'Riders': 'رائیڈرز',

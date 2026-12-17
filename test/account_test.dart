@@ -180,7 +180,7 @@ void main() {
 
     testWidgets('account screen checks the email form', (tester) async {
       await tester.pumpWidget(app(const AccountScreen()));
-      expect(find.text('Continue with phone number'), findsOneWidget);
+      expect(find.text('Continue with phone'), findsOneWidget);
       await tester.tap(find.text('Log in'));
       await tester.pump();
       expect(find.text('Enter a valid email address'), findsOneWidget);

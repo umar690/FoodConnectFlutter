@@ -172,7 +172,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
     final number = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(tr('Continue with phone number')),
+        title: Text(tr('Continue with phone')),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(tr('We’ll send a 6-digit code by SMS to this number.')),
           TextField(
@@ -402,7 +402,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
       OutlinedButton.icon(
         onPressed: _busy ? null : _askPhoneNumber,
         icon: const Icon(Icons.phone_iphone),
-        label: Text(tr('Continue with phone number')),
+        label: Text(tr('Continue with phone')),
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
       ),
       const SizedBox(height: 20),

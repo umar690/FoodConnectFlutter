@@ -209,7 +209,7 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
         const SizedBox(height: 16),
         FilledButton(
             onPressed: _busy ? null : () => _checkVerified(true), child: Text(tr('I’ve confirmed my email'))),
-        TextButton(onPressed: _busy ? null : _resend, child: Text(tr('Send the link again'))),
+        TextButton(onPressed: _busy ? null : _resend, child: Text(tr('Resend link'))),
       ]);
 
   Widget _list() {
