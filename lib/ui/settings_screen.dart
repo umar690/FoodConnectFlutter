@@ -240,7 +240,7 @@ class _NotificationSwitchesState extends State<_NotificationSwitches> {
           if (_isAdmin)
             (
               AppNotifications.typeAdmin,
-              Icons.notifications_active_outlined,
+              Icons.notifications_none,
               tr('Admin alerts'),
               tr('new riders, restaurants, owner deals and reports'),
             ),
