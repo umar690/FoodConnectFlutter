@@ -112,8 +112,7 @@ const Map<String, String> urPart1 = {
   'Area': 'علاقہ',
   'Food': 'کھانا',
   'No results for “{query}”.': '“{query}” کے لیے کوئی نتیجہ نہیں ملا۔',
-  'No results for “{query}”.\n\nRestaurant, food and area results will appear here once restaurants are loaded.':
-      '“{query}” کے لیے کوئی نتیجہ نہیں ملا۔\n\nریسٹورنٹ لوڈ ہونے کے بعد ریسٹورنٹ، کھانے اور علاقے کے نتائج یہاں نظر آئیں گے۔',
+  'No results for “{query}”.\n\nRestaurant, food and area results will appear here once restaurants are loaded.': '“{query}” کے لیے کوئی نتیجہ نہیں ملا۔\n\nریسٹورنٹ لوڈ ہونے کے بعد ریسٹورنٹ، کھانے اور علاقے کے نتائج یہاں نظر آئیں گے۔',
 
   // Restaurant list
   'Select category': 'کیٹیگری منتخب کریں',
@@ -175,8 +174,7 @@ const Map<String, String> urPart1 = {
   '{restaurants} · {pinned} pinned': '{restaurants} · {pinned} نقشے پر',
   'Google Maps': 'Google Maps',
   '© OpenStreetMap contributors': '© OpenStreetMap contributors',
-  'Exact locations haven’t been added for some restaurants. Tap one and use Location to find it on Google Maps.':
-      'کچھ ریسٹورنٹس کی درست لوکیشن ابھی شامل نہیں کی گئی۔ کسی ریسٹورنٹ پر ٹیپ کریں اور Google Maps پر ڈھونڈنے کے لیے لوکیشن استعمال کریں۔',
+  'Exact locations haven’t been added for some restaurants. Tap one and use Location to find it on Google Maps.': 'کچھ ریسٹورنٹس کی درست لوکیشن ابھی شامل نہیں کی گئی۔ کسی ریسٹورنٹ پر ٹیپ کریں اور Google Maps پر ڈھونڈنے کے لیے لوکیشن استعمال کریں۔',
 
   // Cart tab and order sheet
   'Your cart is empty': 'آپ کی کارٹ خالی ہے',
@@ -236,9 +234,9 @@ const Map<String, String> urPart1 = {
           'order, price and delivery. Prices and availability are provided by restaurants; please '
           'confirm with the restaurant before ordering.':
       'City Food Cart ریسٹورنٹس کی ڈائریکٹری اور ڈیلیوری رابطے کا پلیٹ فارم ہے۔\n\n'
-          'ریسٹورنٹس تلاش کریں ← مینو دیکھیں ← ڈشز کارٹ میں ڈالیں ← آرڈر WhatsApp پر ریسٹورنٹ کو بھیجیں، یا انہیں کال کریں۔\n\n'
-          'ایپ خود آرڈر، ادائیگی یا بکنگ نہیں لیتی: ریسٹورنٹ ہی آپ کا آرڈر، قیمت اور ڈیلیوری کنفرم کرتا ہے۔ '
-          'قیمتیں اور دستیابی ریسٹورنٹس فراہم کرتے ہیں؛ آرڈر سے پہلے ریسٹورنٹ سے تصدیق کر لیں۔',
+      'ریسٹورنٹس تلاش کریں ← مینو دیکھیں ← ڈشز کارٹ میں ڈالیں ← آرڈر WhatsApp پر ریسٹورنٹ کو بھیجیں، یا انہیں کال کریں۔\n\n'
+      'ایپ خود آرڈر، ادائیگی یا بکنگ نہیں لیتی: ریسٹورنٹ ہی آپ کا آرڈر، قیمت اور ڈیلیوری کنفرم کرتا ہے۔ '
+      'قیمتیں اور دستیابی ریسٹورنٹس فراہم کرتے ہیں؛ آرڈر سے پہلے ریسٹورنٹ سے تصدیق کر لیں۔',
   'Appearance': 'ظاہری شکل',
   'System': 'سسٹم',
   'Light': 'لائٹ',
@@ -311,4 +309,18 @@ const Map<String, String> urPart1 = {
   '✅ Your rider profile is approved': '✅ آپ کا رائیڈر پروفائل منظور ہو گیا',
   'Customers can now find and call you in the Riders tab. Tap “Go online for today” when you’re working.':
       'اب کسٹمرز رائیڈرز ٹیب میں آپ کو ڈھونڈ کر کال کر سکتے ہیں۔ کام کے وقت “آج آن لائن ہوں” دبائیں۔',
+
+  // Admin alerts (notifications/admin_alerts.dart, Settings)
+  'Admin: waiting for approval': 'ایڈمن: منظوری کے منتظر',
+  'Admin alerts': 'ایڈمن الرٹس',
+  'new riders, restaurants, owner deals and reports': 'نئے رائیڈرز، ریسٹورنٹس، مالکان کی ڈیلز اور رپورٹس',
+  'Tap to open the admin screen.': 'ایڈمن اسکرین کھولنے کے لیے ٹیپ کریں۔',
+  '🛵 New rider profile to approve': '🛵 نئی رائیڈر پروفائل منظوری کے لیے',
+  '🛵 {n} new rider profiles to approve': '🛵 {n} نئی رائیڈر پروفائلز منظوری کے لیے',
+  '🍽️ New restaurant waiting for approval': '🍽️ نیا ریسٹورنٹ منظوری کا منتظر',
+  '🍽️ {n} new restaurants waiting for approval': '🍽️ {n} نئے ریسٹورنٹس منظوری کے منتظر',
+  '🏷️ A restaurant sent a deal to publish': '🏷️ ایک ریسٹورنٹ نے شائع کرنے کے لیے ڈیل بھیجی',
+  '🏷️ {n} restaurant deals to publish': '🏷️ شائع کرنے کے لیے {n} ریسٹورنٹ ڈیلز',
+  '🚩 A rider was reported': '🚩 ایک رائیڈر کی رپورٹ کی گئی',
+  '🚩 {n} new rider reports': '🚩 {n} نئی رائیڈر رپورٹس',
 };

@@ -83,32 +83,37 @@ class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsB
       ),
       body: items == null
           ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-                child: Text(tr('News, rider approval and order reminders'),
-                    style: TextStyle(color: AppColors.textSecondary)),
-              ),
-              if (!_allowed)
-                Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: ListTile(
-                    leading: const Icon(Icons.notifications_off_outlined),
-                    title: Text(tr('Notifications are turned off for this app on your phone.')),
-                    trailing: TextButton(onPressed: _n.openPhoneSettings, child: Text(tr('Allow'))),
-                  ),
-                ),
-              if (items.isEmpty)
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+              children: [
                 Padding(
-                  padding: const EdgeInsets.only(top: 48),
-                  child: StateMessage(
-                    icon: Icons.notifications_none,
-                    title: tr('No notifications yet'),
-                    body: tr('New deals for your city, your rider approval and order reminders will show here.'),
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+                  child: Text(
+                    tr('News, rider approval and order reminders'),
+                    style: TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
-              for (final i in items) _row(context, i),
-            ]),
+                if (!_allowed)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: ListTile(
+                      leading: const Icon(Icons.notifications_off_outlined),
+                      title: Text(tr('Notifications are turned off for this app on your phone.')),
+                      trailing: TextButton(onPressed: _n.openPhoneSettings, child: Text(tr('Allow'))),
+                    ),
+                  ),
+                if (items.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 48),
+                    child: StateMessage(
+                      icon: Icons.notifications_none,
+                      title: tr('No notifications yet'),
+                      body: tr('New deals for your city, your rider approval and order reminders will show here.'),
+                    ),
+                  ),
+                for (final i in items) _row(context, i),
+              ],
+            ),
     );
   }
 
@@ -116,6 +121,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsB
     final emoji = switch (i.type) {
       AppNotifications.typeRider => '🛵',
       AppNotifications.typeOrder => '🧾',
+      AppNotifications.typeAdmin => '🔔',
       _ => '📰',
     };
     return Card(
@@ -123,11 +129,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsB
       child: ListTile(
         leading: ExcludeSemantics(child: Text(emoji, style: const TextStyle(fontSize: 26))),
         title: Text(i.title, style: TextStyle(fontWeight: i.read ? FontWeight.normal : FontWeight.bold)),
-        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(i.body),
-          const SizedBox(height: 2),
-          Text(NewsFeed.when(i.at), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-        ]),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(i.body),
+            const SizedBox(height: 2),
+            Text(NewsFeed.when(i.at), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          ],
+        ),
         trailing: i.read
             ? null
             : Semantics(

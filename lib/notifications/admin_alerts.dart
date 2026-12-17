@@ -1,0 +1,175 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../l10n/app_language.dart';
+import '../models/models.dart';
+import '../repositories/admin_repository.dart';
+import '../repositories/backend.dart';
+import '../repositories/news_repository.dart';
+import '../utils/rider_safety.dart';
+import 'app_notifications.dart';
+
+/// One waiting item: its id and a name to show (may be empty).
+class AdminAlertItem {
+  AdminAlertItem(this.id, String? name) : name = name?.trim() ?? '';
+
+  final String id;
+  final String name;
+}
+
+/// Administrator alerts, as on Android: new rider profiles and restaurant sign-ups waiting for
+/// approval, deals owners sent, and rider reports. Each item is announced once (tracked by id);
+/// the first check on a phone only remembers what is already there. Flutter has no background
+/// job, so this runs with the other [UpdateChecks] (app start and return, at most every 15 min).
+class AdminAlerts {
+  AdminAlerts._();
+
+  static const kindRiders = 'riders';
+  static const kindRestaurants = 'restaurants';
+  static const kindDeals = 'deals';
+  static const kindReports = 'reports';
+
+  /// Most ids kept per kind.
+  static const maxIds = 500;
+
+  static const _kKnown = 'admin_alerts.known_';
+
+  /// Whether to check at all: only when an email account is signed in (admins use one).
+  static bool mayBeAdmin() => AdminRepository.instance.currentEmailUser != null;
+
+  /// Runs the check; never throws.
+  static Future<void> check() async {
+    try {
+      final n = AppNotifications.instance;
+      await n.load();
+      if (!mayBeAdmin() || !n.isEnabled(AppNotifications.typeAdmin)) return;
+      if (!await AdminRepository.instance.isCurrentAdmin()) return;
+      await _load();
+    } catch (e) {
+      debugPrint('Admin alerts: $e');
+    }
+  }
+
+  static Future<void> _load() async {
+    final db = Backend.db;
+    // Each kind on its own: a failing query just skips that kind.
+    await Future.wait([
+      _kind(kindRiders, () async {
+        final q = await db.collection(Backend.riders).get();
+        return [
+          for (final d in q.docs)
+            if (d.data()['deactivatedByAdmin'] != true && d.data()['isVerified'] != true)
+              AdminAlertItem(d.id, withCity(_s(d, 'riderName'), _s(d, 'cityName'))),
+        ];
+      }),
+      _kind(kindRestaurants, () async {
+        final q = await db.collection(Backend.restaurants).get();
+        return [
+          for (final d in q.docs)
+            if (_s(d, 'approvalStatus') != Restaurant.statusApproved &&
+                _s(d, 'approvalStatus') != Restaurant.statusRejected)
+              AdminAlertItem(d.id, withCity(_s(d, 'restaurantName'), _s(d, 'cityName'))),
+        ];
+      }),
+      _kind(kindDeals, () async {
+        final q = await db.collection(NewsRepository.collection).where('isPublished', isEqualTo: false).get();
+        return [
+          for (final d in q.docs)
+            if (d.data()['fromOwner'] == true) AdminAlertItem(d.id, dealName(_s(d, 'restaurantName'), _s(d, 'title'))),
+        ];
+      }),
+      _kind(kindReports, () async {
+        final q = await db.collection(RiderSafety.collectionReports).get();
+        return [for (final d in q.docs) AdminAlertItem(d.id, _s(d, 'reason'))];
+      }),
+    ]);
+  }
+
+  static String? _s(DocumentSnapshot<Map<String, dynamic>> d, String field) {
+    final v = d.data()?[field];
+    return v is String ? v : null;
+  }
+
+  static Future<void> _kind(String kind, Future<List<AdminAlertItem>> Function() query) async {
+    try {
+      await _announce(kind, await query());
+    } catch (e) {
+      debugPrint('Admin alerts ($kind): $e');
+    }
+  }
+
+  static Future<void> _announce(String kind, List<AdminAlertItem> waiting) async {
+    final p = await SharedPreferences.getInstance();
+    final key = '$_kKnown$kind';
+    final baseline = p.containsKey(key);
+    final known = split(p.getString(key));
+    final fresh = baseline ? unknown(waiting, known) : <AdminAlertItem>[];
+    if (fresh.isNotEmpty) {
+      var body = names(fresh);
+      if (body.isEmpty) body = tr('Tap to open the admin screen.');
+      await AppNotifications.instance.post(AppNotifications.typeAdmin, title(kind, fresh.length), body, target: kind);
+    }
+    // Remember everything waiting now (also on the first check, so old items stay quiet).
+    await p.setString(key, merge(known, [for (final e in waiting) e.id], maxIds).join(','));
+  }
+
+  /// The notification title for [n] new items of [kind].
+  static String title(String kind, int n) => switch (kind) {
+    kindRiders => trn(n, '🛵 New rider profile to approve', '🛵 {n} new rider profiles to approve'),
+    kindRestaurants => trn(
+      n,
+      '🍽️ New restaurant waiting for approval',
+      '🍽️ {n} new restaurants waiting for approval',
+    ),
+    kindDeals => trn(n, '🏷️ A restaurant sent a deal to publish', '🏷️ {n} restaurant deals to publish'),
+    _ => trn(n, '🚩 A rider was reported', '🚩 {n} new rider reports'),
+  };
+
+  // ---------------------------------------------------------------- pure helpers (unit tested)
+
+  /// Items not announced before, in their order.
+  static List<AdminAlertItem> unknown(List<AdminAlertItem> waiting, Set<String> known) => [
+    for (final e in waiting)
+      if (e.id.isNotEmpty && !known.contains(e.id)) e,
+  ];
+
+  /// Known ids plus new ones, keeping the newest [max].
+  static List<String> merge(Iterable<String> known, Iterable<String> add, int max) {
+    final added = add.toSet();
+    final all = <String>{...known.where((id) => !added.contains(id)), ...added}.toList();
+    return all.length <= max ? all : all.sublist(all.length - max);
+  }
+
+  /// Up to three names joined, then "+N" for the other named ones.
+  static String names(List<AdminAlertItem> fresh) {
+    final named = [
+      for (final e in fresh)
+        if (e.name.isNotEmpty) e.name,
+    ];
+    final shown = named.take(3).toList();
+    final s = shown.join(' · ');
+    final more = named.length - shown.length;
+    return more > 0 ? '$s +$more' : s;
+  }
+
+  /// "Name (City)", or whichever of the two is there.
+  static String withCity(String? name, String? city) {
+    final n = name?.trim() ?? '';
+    final c = city?.trim() ?? '';
+    if (n.isEmpty) return c;
+    return c.isEmpty ? n : '$n ($c)';
+  }
+
+  /// "Restaurant: title" for an owner's deal.
+  static String dealName(String? restaurant, String? title) {
+    final who = restaurant?.trim() ?? '';
+    final t = title?.trim() ?? '';
+    if (who.isEmpty) return t;
+    return t.isEmpty ? who : '$who: $t';
+  }
+
+  /// The saved "a,b,c" ids.
+  static Set<String> split(String? raw) =>
+      raw == null || raw.isEmpty ? <String>{} : raw.split(',').where((s) => s.isNotEmpty).toSet();
+}

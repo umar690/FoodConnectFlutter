@@ -6,6 +6,7 @@ import '../models/news_post.dart';
 import '../repositories/news_repository.dart';
 import '../repositories/registration_repository.dart';
 import '../repositories/selected_city.dart';
+import 'admin_alerts.dart';
 import 'app_notifications.dart';
 
 /// Which News posts this phone already knows about (shown in a notification or seen in the News
@@ -28,14 +29,20 @@ class NewsSeen {
 
   /// Remembers these posts as known (nothing to announce for them).
   static Future<void> markKnown(Iterable<NewsPost> posts) async {
-    final ids = [for (final p in posts) if (p.newsId.isNotEmpty) p.newsId];
+    final ids = [
+      for (final p in posts)
+        if (p.newsId.isNotEmpty) p.newsId,
+    ];
     final merged = merge(await known(), ids, maxIds);
     await (await SharedPreferences.getInstance()).setString(_kIds, merged.join(','));
   }
 
   /// Posts not known yet, newest first.
   static List<NewsPost> unknown(List<NewsPost> posts, Set<String> known) {
-    final out = [for (final p in posts) if (p.newsId.isNotEmpty && !known.contains(p.newsId)) p];
+    final out = [
+      for (final p in posts)
+        if (p.newsId.isNotEmpty && !known.contains(p.newsId)) p,
+    ];
     int t(NewsPost p) => p.createdAt?.millisecondsSinceEpoch ?? 0;
     out.sort((a, b) => t(b).compareTo(t(a)));
     return out;
@@ -93,7 +100,7 @@ class UpdateChecks with WidgetsBindingObserver {
     _running = true;
     _lastRun = now;
     try {
-      await Future.wait([_checkNews(), _checkRider()]);
+      await Future.wait([_checkNews(), _checkRider(), AdminAlerts.check()]);
     } finally {
       _running = false;
     }
@@ -128,7 +135,12 @@ class UpdateChecks with WidgetsBindingObserver {
   static List<({String title, String body, String? target})> newsMessages(List<NewsPost> fresh, String place) {
     if (fresh.length <= maxNewsEach) {
       return [
-        for (final p in fresh) (title: trf('📰 {title}', {'title': p.title}), body: trf('{place} · {text}', {'place': place, 'text': excerpt(p.body)}), target: p.newsId),
+        for (final p in fresh)
+          (
+            title: trf('📰 {title}', {'title': p.title}),
+            body: trf('{place} · {text}', {'place': place, 'text': excerpt(p.body)}),
+            target: p.newsId,
+          ),
       ];
     }
     final n = fresh.length;

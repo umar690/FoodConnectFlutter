@@ -10,10 +10,15 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../l10n/app_language.dart';
 import '../repositories/last_order.dart';
+import '../ui/admin_dashboard_screen.dart';
+import '../ui/admin_news_screen.dart';
+import '../ui/admin_restaurants_screen.dart';
+import '../ui/admin_riders_screen.dart';
 import '../ui/news_screen.dart';
 import '../ui/rider_profile_screen.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
+import 'admin_alerts.dart';
 
 /// One notification in the in-app list (the Home bell).
 class AppNotification {
@@ -31,18 +36,19 @@ class AppNotification {
   final String body;
   final DateTime at;
 
-  /// News: unused; rider: the rider id; order: unused.
+  /// News: unused; rider: the rider id; order: unused; admin: the kind (riders, restaurants,
+  /// deals or reports).
   final String? target;
   bool read;
 
   Map<String, dynamic> toMap() => {
-        'type': type,
-        'title': title,
-        'body': body,
-        'at': at.millisecondsSinceEpoch,
-        if (target != null) 'target': target,
-        'read': read,
-      };
+    'type': type,
+    'title': title,
+    'body': body,
+    'at': at.millisecondsSinceEpoch,
+    if (target != null) 'target': target,
+    'read': read,
+  };
 
   static AppNotification? fromMap(Object? o) {
     if (o is! Map) return null;
@@ -70,7 +76,10 @@ class AppNotifications extends ChangeNotifier {
   static const typeNews = 'news';
   static const typeRider = 'rider';
   static const typeOrder = 'order';
-  static const types = [typeNews, typeRider, typeOrder];
+
+  /// Administrator: new riders / restaurants / deals / reports waiting (target = the kind).
+  static const typeAdmin = 'admin';
+  static const types = [typeNews, typeRider, typeOrder, typeAdmin];
 
   static const maxItems = 30;
 
@@ -142,10 +151,16 @@ class AppNotifications extends ChangeNotifier {
             requestBadgePermission: false,
             requestSoundPermission: false,
             notificationCategories: [
-              DarwinNotificationCategory(typeOrder, actions: [
-                DarwinNotificationAction.plain(_askAction, tr('Ask for update'),
-                    options: {DarwinNotificationActionOption.foreground}),
-              ]),
+              DarwinNotificationCategory(
+                typeOrder,
+                actions: [
+                  DarwinNotificationAction.plain(
+                    _askAction,
+                    tr('Ask for update'),
+                    options: {DarwinNotificationActionOption.foreground},
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -159,6 +174,9 @@ class AppNotifications extends ChangeNotifier {
       ]) {
         await android?.createNotificationChannel(AndroidNotificationChannel(id, name));
       }
+      await android?.createNotificationChannel(
+        AndroidNotificationChannel(typeAdmin, tr('Admin: waiting for approval'), importance: Importance.high),
+      );
       _plugin = plugin;
       // Opened by tapping a notification while the app was closed.
       final launch = await plugin.getNotificationAppLaunchDetails();
@@ -186,9 +204,11 @@ class AppNotifications extends ChangeNotifier {
       await plugin
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
           ?.requestNotificationsPermission();
-      await plugin
-          .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
-          ?.requestPermissions(alert: true, badge: true, sound: true);
+      await plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
     } catch (e) {
       debugPrint('Notifications permission: $e');
     }
@@ -214,9 +234,11 @@ class AppNotifications extends ChangeNotifier {
     final plugin = _plugin;
     if (plugin == null) return;
     try {
-      await (plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+      await (plugin
+              .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
               ?.openAppNotificationSettings() ??
-          plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
+          plugin
+              .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
               ?.openAppNotificationSettings());
     } catch (_) {
       // nothing to open
@@ -261,11 +283,19 @@ class AppNotifications extends ChangeNotifier {
   }
 
   static NotificationDetails _details(String type, {bool askAction = false}) {
-    final names = {typeNews: tr('News and deals'), typeRider: tr('Rider profile'), typeOrder: tr('Order reminders')};
+    final names = {
+      typeNews: tr('News and deals'),
+      typeRider: tr('Rider profile'),
+      typeOrder: tr('Order reminders'),
+      typeAdmin: tr('Admin: waiting for approval'),
+    };
+    final admin = type == typeAdmin;
     return NotificationDetails(
       android: AndroidNotificationDetails(
         type,
         names[type] ?? type,
+        importance: admin ? Importance.high : Importance.defaultImportance,
+        priority: admin ? Priority.high : Priority.defaultPriority,
         styleInformation: const BigTextStyleInformation(''),
         actions: askAction
             ? [AndroidNotificationAction(_askAction, tr('Ask for update'), showsUserInterface: true)]
@@ -304,8 +334,7 @@ class AppNotifications extends ChangeNotifier {
     final body = orderBody(time, total);
     final fireAt = sentAt.add(orderReminderDelay);
     final p = await SharedPreferences.getInstance();
-    await p.setString(
-        _kPendingOrder, jsonEncode({'at': fireAt.millisecondsSinceEpoch, 'title': title, 'body': body}));
+    await p.setString(_kPendingOrder, jsonEncode({'at': fireAt.millisecondsSinceEpoch, 'title': title, 'body': body}));
     _armOrderTimer(fireAt);
     final plugin = _plugin;
     if (plugin == null) return;
@@ -340,9 +369,10 @@ class AppNotifications extends ChangeNotifier {
   static String orderTitle(String restaurantName) =>
       trf('Did {restaurant} confirm your order?', {'restaurant': restaurantName});
 
-  static String orderBody(String time, double total) =>
-      trf('Sent at {time} · {total}. If they haven’t replied, ask for an update on WhatsApp.',
-          {'time': time, 'total': Formatters.pkr(total)});
+  static String orderBody(String time, double total) => trf(
+    'Sent at {time} · {total}. If they haven’t replied, ask for an update on WhatsApp.',
+    {'time': time, 'total': Formatters.pkr(total)},
+  );
 
   /// The phone showed the reminder by itself; put it in the in-app list once it is due
   /// (called on start, on return to the app, and by a timer while the app is open).
@@ -404,6 +434,15 @@ class AppNotifications extends ChangeNotifier {
       NewsScreen.open(context);
     } else if (type == typeRider && target != null) {
       RiderProfileScreen.open(context, target);
+    } else if (type == typeAdmin) {
+      final Widget screen = switch (target) {
+        AdminAlerts.kindRestaurants => const AdminRestaurantsScreen(initialTab: 0),
+        // Owners' deals wait on the Hidden tab.
+        AdminAlerts.kindDeals => const AdminNewsScreen(initialTab: 1),
+        AdminAlerts.kindRiders => const AdminRidersScreen(initialTab: 0),
+        _ => const AdminDashboardScreen(),
+      };
+      Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
     } else {
       // Order reminder: Home shows the order card with "Ask for update".
       _openHome?.call();
@@ -415,8 +454,10 @@ class AppNotifications extends ChangeNotifier {
     await LastOrder.instance.load();
     final o = LastOrder.instance.current(DateTime.now());
     if (o == null || !context.mounted) return;
-    final time = MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(o.sentAt),
-        alwaysUse24HourFormat: MediaQuery.maybeAlwaysUse24HourFormatOf(context) ?? false);
+    final time = MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(o.sentAt),
+      alwaysUse24HourFormat: MediaQuery.maybeAlwaysUse24HourFormatOf(context) ?? false,
+    );
     await Contact.whatsApp(context, o.whatsapp, LastOrder.askMessage(time));
   }
 
