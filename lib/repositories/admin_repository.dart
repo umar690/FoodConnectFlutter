@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -51,8 +53,8 @@ class AdminFilters {
   /// A missing or unknown status counts as pending.
   static String normalizedStatus(Restaurant r) =>
       r.approvalStatus == Restaurant.statusApproved || r.approvalStatus == Restaurant.statusRejected
-          ? r.approvalStatus
-          : Restaurant.statusPending;
+      ? r.approvalStatus
+      : Restaurant.statusPending;
 
   static List<Restaurant> withStatus(List<Restaurant> all, String status) =>
       all.where((r) => normalizedStatus(r) == status).toList();
@@ -70,8 +72,25 @@ class AdminFilters {
 
   /// "Rahim Yar Khan" → "rahim_yar_khan" (document id for new cities and categories).
   static String slug(String name) {
-    const accents = {'á': 'a', 'à': 'a', 'â': 'a', 'ä': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', 'í': 'i',
-        'ï': 'i', 'ó': 'o', 'ô': 'o', 'ö': 'o', 'ú': 'u', 'ü': 'u', 'ç': 'c', 'ñ': 'n'};
+    const accents = {
+      'á': 'a',
+      'à': 'a',
+      'â': 'a',
+      'ä': 'a',
+      'é': 'e',
+      'è': 'e',
+      'ê': 'e',
+      'ë': 'e',
+      'í': 'i',
+      'ï': 'i',
+      'ó': 'o',
+      'ô': 'o',
+      'ö': 'o',
+      'ú': 'u',
+      'ü': 'u',
+      'ç': 'c',
+      'ñ': 'n',
+    };
     final plain = name.trim().toLowerCase().split('').map((c) => accents[c] ?? c).join();
     return plain.replaceAll(RegExp('[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_|_$'), '');
   }
@@ -127,8 +146,7 @@ class AdminRepository {
 
   Future<void> signOut() => FirebaseAuth.instance.signOut();
 
-  DocumentReference<Map<String, dynamic>> get _configDoc =>
-      _db.collection(Backend.config).doc(Backend.appConfigDoc);
+  DocumentReference<Map<String, dynamic>> get _configDoc => _db.collection(Backend.config).doc(Backend.appConfigDoc);
 
   // ---------------- Starter data ----------------
 
@@ -174,12 +192,21 @@ class AdminRepository {
   // ---------------- Statistics ----------------
 
   Future<AdminStats> loadStats() async {
-    final results = await Future.wait([
-      _db.collection(Backend.restaurants).get(),
-      _db.collection(Backend.riders).get(),
-      _db.collection(Backend.menuItems).count().get(),
-      _db.collection(Backend.cities).get(),
-      _db.collection(Backend.categories).get(),
+    // Server-side counts: about one read per 1,000 documents, instead of reading every
+    // restaurant and rider each time the dashboard opens (as on Android).
+    final rest = _db.collection(Backend.restaurants);
+    final riders = _db.collection(Backend.riders);
+    Future<int> count(Query<Map<String, dynamic>> q) async => (await q.count().get()).count ?? 0;
+    final c = await Future.wait([
+      count(rest),
+      count(rest.where('approvalStatus', isEqualTo: Restaurant.statusApproved)),
+      count(rest.where('approvalStatus', isEqualTo: Restaurant.statusRejected)),
+      count(riders),
+      count(riders.where('isVerified', isEqualTo: true)),
+      count(riders.where('deactivatedByAdmin', isEqualTo: true)),
+      count(_db.collection(Backend.menuItems)),
+      count(_db.collection(Backend.cities)),
+      count(_db.collection(Backend.categories)),
     ]);
     // Config is optional: a failure means "not imported".
     DocumentSnapshot<Map<String, dynamic>>? config;
@@ -188,32 +215,20 @@ class AdminRepository {
     } catch (_) {}
 
     final s = AdminStats();
-    final restaurants = results[0] as QuerySnapshot<Map<String, dynamic>>;
-    for (final d in restaurants.docs) {
-      final status = d.data()['approvalStatus'];
-      if (status == Restaurant.statusApproved) {
-        s.restaurantsApproved++;
-      } else if (status == Restaurant.statusRejected) {
-        s.restaurantsRejected++;
-      } else {
-        s.restaurantsPending++;
-      }
-    }
-    for (final d in (results[1] as QuerySnapshot<Map<String, dynamic>>).docs) {
-      if (d.data()['deactivatedByAdmin'] == true) {
-        s.ridersDeactivated++;
-      } else if (d.data()['isVerified'] == true) {
-        s.ridersVerified++;
-      } else {
-        s.ridersPending++;
-      }
-    }
-    s.menuItems = (results[2] as AggregateQuerySnapshot).count ?? 0;
-    s.cities = (results[3] as QuerySnapshot).size;
-    s.categories = (results[4] as QuerySnapshot).size;
+    s.restaurantsApproved = c[1];
+    s.restaurantsRejected = c[2];
+    // Anything else (normally "pending") is waiting, as before.
+    s.restaurantsPending = max(0, c[0] - c[1] - c[2]);
+    // Deactivating also clears isVerified, so the three groups don't overlap.
+    s.ridersVerified = c[4];
+    s.ridersDeactivated = c[5];
+    s.ridersPending = max(0, c[3] - c[4] - c[5]);
+    s.menuItems = c[6];
+    s.cities = c[7];
+    s.categories = c[8];
     s.starterImported = config?.data()?[Backend.starterImportedField] == true;
     // Without the Config flag, restaurants already in Firestore mean an import ran before.
-    if (!s.starterImported && config == null) s.starterImported = restaurants.docs.isNotEmpty;
+    if (!s.starterImported && config == null) s.starterImported = c[0] > 0;
     return s;
   }
 
@@ -258,7 +273,9 @@ class AdminRepository {
   /// Adds (no id yet → approved immediately) or replaces a restaurant. Returns its id.
   Future<String> saveRestaurant(Restaurant r) async {
     final isNew = r.restaurantId.isEmpty;
-    final doc = isNew ? _db.collection(Backend.restaurants).doc() : _db.collection(Backend.restaurants).doc(r.restaurantId);
+    final doc = isNew
+        ? _db.collection(Backend.restaurants).doc()
+        : _db.collection(Backend.restaurants).doc(r.restaurantId);
     if (isNew) {
       r
         ..approvalStatus = Restaurant.statusApproved
@@ -294,8 +311,9 @@ class AdminRepository {
 
   /// Adds (no id yet) or replaces a dish.
   Future<void> saveMenuItem(MenuItem item) async {
-    final doc =
-        item.itemId.isEmpty ? _db.collection(Backend.menuItems).doc() : _db.collection(Backend.menuItems).doc(item.itemId);
+    final doc = item.itemId.isEmpty
+        ? _db.collection(Backend.menuItems).doc()
+        : _db.collection(Backend.menuItems).doc(item.itemId);
     item.itemId = doc.id;
     await doc.set(item.toMap());
   }
@@ -328,10 +346,10 @@ class AdminRepository {
   /// Verify (shown publicly if the rider also consents and is available) or un-verify.
   /// Verifying stamps "Verified since" with the server's time.
   Future<void> setRiderVerified(String id, bool verified) => _db.collection(Backend.riders).doc(id).update({
-        'isVerified': verified,
-        'deactivatedByAdmin': false,
-        if (verified) 'verifiedAt': FieldValue.serverTimestamp(),
-      });
+    'isVerified': verified,
+    'deactivatedByAdmin': false,
+    if (verified) 'verifiedAt': FieldValue.serverTimestamp(),
+  });
 
   /// "ID checked": the administrator compared the CNIC photos and selfie with the rider.
   Future<void> setRiderIdChecked(String id, bool checked) =>
@@ -362,13 +380,10 @@ class AdminRepository {
 
   /// Deactivate: un-verified and flagged, so the rider can't switch the profile back on.
   /// Reactivate restores verification.
-  Future<void> setRiderDeactivated(String id, bool deactivated) => _db
-      .collection(Backend.riders)
-      .doc(id)
-      .update({'deactivatedByAdmin': deactivated, 'isVerified': !deactivated});
+  Future<void> setRiderDeactivated(String id, bool deactivated) =>
+      _db.collection(Backend.riders).doc(id).update({'deactivatedByAdmin': deactivated, 'isVerified': !deactivated});
 
-  Future<void> saveRider(DeliveryRider rider) =>
-      _db.collection(Backend.riders).doc(rider.riderId).set(rider.toMap());
+  Future<void> saveRider(DeliveryRider rider) => _db.collection(Backend.riders).doc(rider.riderId).set(rider.toMap());
 
   /// A rider's identity as per CNIC (fatherName, cnic, cnicAddress); null if they registered before it was asked.
   Future<Map<String, dynamic>?> riderIdentity(String id) async =>
@@ -432,8 +447,11 @@ class RiderReport {
 
   factory RiderReport.fromMap(Map<String, dynamic> m) {
     final at = m['createdAt'];
-    return RiderReport(m['reason'] is String ? m['reason'] as String : null,
-        m['note'] is String ? m['note'] as String : null, at is Timestamp ? at.toDate() : (at is DateTime ? at : null));
+    return RiderReport(
+      m['reason'] is String ? m['reason'] as String : null,
+      m['note'] is String ? m['note'] as String : null,
+      at is Timestamp ? at.toDate() : (at is DateTime ? at : null),
+    );
   }
 
   final String? reason;

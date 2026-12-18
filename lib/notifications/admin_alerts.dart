@@ -56,7 +56,9 @@ class AdminAlerts {
     // Each kind on its own: a failing query just skips that kind.
     await Future.wait([
       _kind(kindRiders, () async {
-        final q = await db.collection(Backend.riders).get();
+        // Only what is waiting (new riders start unverified, new restaurants "pending"), so a
+        // check reads a few documents, not the whole collections.
+        final q = await db.collection(Backend.riders).where('isVerified', isEqualTo: false).get();
         return [
           for (final d in q.docs)
             if (d.data()['deactivatedByAdmin'] != true && d.data()['isVerified'] != true)
@@ -64,7 +66,10 @@ class AdminAlerts {
         ];
       }),
       _kind(kindRestaurants, () async {
-        final q = await db.collection(Backend.restaurants).get();
+        final q = await db
+            .collection(Backend.restaurants)
+            .where('approvalStatus', isEqualTo: Restaurant.statusPending)
+            .get();
         return [
           for (final d in q.docs)
             if (_s(d, 'approvalStatus') != Restaurant.statusApproved &&
