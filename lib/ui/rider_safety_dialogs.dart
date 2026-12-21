@@ -12,13 +12,13 @@ import 'widgets.dart';
 
 /// Labels for [RiderSafety.reasons], same order, in the app's language.
 List<String> get reportReasonLabels => [
-      tr('Asked for money in advance'),
-      tr('Took the order but didn’t deliver'),
-      tr('Fake profile or a different person came'),
-      tr('Charged more than agreed'),
-      tr('Rude or unsafe behaviour'),
-      tr('Something else'),
-    ];
+  tr('Asked for money in advance'),
+  tr('Took the order but didn’t deliver'),
+  tr('Fake profile or a different person came'),
+  tr('Charged more than agreed'),
+  tr('Rude or unsafe behaviour'),
+  tr('Something else'),
+];
 
 /// The label of a saved report reason (the raw value if unknown).
 String reportReasonLabel(String? reason) {
@@ -58,12 +58,16 @@ class RiderSafetyDialogs {
         scrollable: true,
         icon: Icon(Icons.shield_outlined, color: AppColors.primary),
         title: Text(tr('Stay safe with riders')),
-        content: Text(tr('• Pay only when your food or parcel arrives (cash on delivery).\n'
+        content: Text(
+          tr(
+            '• Pay only when your food or parcel arrives (cash on delivery).\n'
             '• Never send JazzCash, Easypaisa or bank money in advance.\n'
             '• Check that the rider’s name, photo and bike number match the app.\n'
             '• Give the restaurant’s pickup code only to the rider you chose.\n'
             '• Something wrong? Tap the flag on the rider’s card to report them.\n\n'
-            'City Food Cart lists independent riders checked by our team. We don’t employ riders or take any payments.')),
+            'City Food Cart lists independent riders checked by our team. We don’t employ riders or take any payments.',
+          ),
+        ),
         actions: [
           if (withCancel) TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('I understand'))),
@@ -95,13 +99,18 @@ class RiderSafetyDialogs {
     if (message != null && context.mounted) longToast(context, message);
   }
 
-  /// Written reviews of a rider, with a button to rate them ([rate]).
-  static Future<void> showReviews(BuildContext context, DeliveryRider rider, VoidCallback rate) async {
+  /// Written reviews of a rider, with a button to rate them ([rate]; none when null: own profile).
+  static Future<void> showReviews(BuildContext context, DeliveryRider rider, VoidCallback? rate) async {
     List<RiderReview> reviews;
     try {
       reviews = await RiderRatingsRepository.instance.reviews(rider.riderId);
     } catch (_) {
-      rate(); // reviews are extra: still let the customer rate
+      if (rate != null) {
+        rate(); // reviews are extra: still let the customer rate
+      } else if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(tr('Please check your internet connection and try again.'))));
+      }
       return;
     }
     if (!context.mounted) return;
@@ -122,11 +131,11 @@ class RiderSafetyDialogs {
         content: Text(sb.isEmpty ? tr('No written reviews yet.') : sb.toString()),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Close'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Rate this rider'))),
+          if (rate != null) FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Rate this rider'))),
         ],
       ),
     );
-    if (wantsRate == true) rate();
+    if (wantsRate == true) rate?.call();
   }
 }
 
@@ -184,46 +193,50 @@ class _ReportDialogState extends State<_ReportDialog> {
     return AlertDialog(
       scrollable: true,
       title: Text(trf('Report {name}', {'name': widget.rider.riderName ?? ''})),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        RadioGroup<int>(
-          groupValue: _chosen < 0 ? null : _chosen,
-          onChanged: (v) {
-            if (_sending || v == null) return;
-            setState(() {
-              _chosen = v;
-              _pickError = false;
-            });
-          },
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i < labels.length; i++)
-              RadioListTile<int>(
-                value: i,
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(labels[i]),
-              ),
-          ]),
-        ),
-        if (_pickError)
-          Text(tr('Choose what happened'),
-              style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _note,
-          enabled: !_sending,
-          minLines: 1,
-          maxLines: 4,
-          maxLength: RiderSafety.maxNote,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(labelText: tr('What happened? (optional)')),
-        ),
-        TextButton.icon(
-          style: TextButton.styleFrom(padding: EdgeInsets.zero),
-          onPressed: () => RiderSafetyDialogs.showTips(context),
-          icon: const Icon(Icons.shield_outlined, size: 18),
-          label: Text(tr('Safety tips')),
-        ),
-      ]),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RadioGroup<int>(
+            groupValue: _chosen < 0 ? null : _chosen,
+            onChanged: (v) {
+              if (_sending || v == null) return;
+              setState(() {
+                _chosen = v;
+                _pickError = false;
+              });
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < labels.length; i++)
+                  RadioListTile<int>(value: i, dense: true, contentPadding: EdgeInsets.zero, title: Text(labels[i])),
+              ],
+            ),
+          ),
+          if (_pickError)
+            Text(
+              tr('Choose what happened'),
+              style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12),
+            ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _note,
+            enabled: !_sending,
+            minLines: 1,
+            maxLines: 4,
+            maxLength: RiderSafety.maxNote,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(labelText: tr('What happened? (optional)')),
+          ),
+          TextButton.icon(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: () => RiderSafetyDialogs.showTips(context),
+            icon: const Icon(Icons.shield_outlined, size: 18),
+            label: Text(tr('Safety tips')),
+          ),
+        ],
+      ),
       actions: [
         TextButton(onPressed: _sending ? null : () => Navigator.pop(context), child: Text(tr('Cancel'))),
         FilledButton(onPressed: _sending ? null : _send, child: Text(tr('Send report'))),

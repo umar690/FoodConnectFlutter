@@ -163,6 +163,33 @@ void main() {
       expect(find.text('Rate this rider'), findsOneWidget);
     });
 
+    testWidgets('own card: You, tip, Manage my profile, no customer actions', (tester) async {
+      final r = DeliveryRider(
+        riderId: 'me',
+        riderName: 'Ali Khan',
+        phoneNumber: '03001234567',
+        whatsappNumber: '03001234567',
+      );
+      var managed = false;
+      await tester.pumpWidget(app(RiderCard(r, mine: true, onManage: () => managed = true)));
+      expect(find.text('You'), findsOneWidget);
+      expect(find.text(RiderCard.youHint(false)), findsOneWidget);
+      expect(find.text('☆ No ratings yet. They show here after customers rate you.'), findsOneWidget);
+      expect(find.text('Call Rider'), findsNothing);
+      expect(find.text('WhatsApp'), findsNothing);
+      expect(find.text('Rate this rider'), findsNothing);
+      expect(find.byTooltip('Report rider'), findsNothing);
+      await tester.tap(find.text('Manage my profile'));
+      expect(managed, isTrue);
+    });
+
+    test('own profile is pinned first, others keep their order', () {
+      final list = [DeliveryRider(riderId: 'a'), DeliveryRider(riderId: 'b'), DeliveryRider(riderId: 'me')];
+      expect(RiderCard.mineFirst(list, 'me').map((r) => r.riderId), ['me', 'a', 'b']);
+      expect(RiderCard.mineFirst(list, null).map((r) => r.riderId), ['a', 'b', 'me']);
+      expect(RiderCard.mineFirst(list, 'zz').map((r) => r.riderId), ['a', 'b', 'me']);
+    });
+
     testWidgets('offline rider without ratings', (tester) async {
       final r = DeliveryRider(riderId: 'r', riderName: 'Ali Khan', phoneNumber: '03001234567');
       await tester.pumpWidget(app(RiderCard(r, onRate: () {})));

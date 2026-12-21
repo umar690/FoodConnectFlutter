@@ -359,4 +359,12 @@ const Map<String, String> urPart3 = {
   'Delete {name}': '{name} ڈیلیٹ کریں',
   'Delete': 'ڈیلیٹ',
   'Done': 'ہو گیا',
+  // Riders tab: the rider's own card
+  'You': 'آپ',
+  '👋 This is your profile. Customers see it like this.': '👋 یہ آپ کی پروفائل ہے۔ کسٹمرز اسے ایسے ہی دیکھتے ہیں۔',
+  '🟢 You’re online today, so customers know they can call you now.': '🟢 آپ آج آن لائن ہیں، کسٹمرز جانتے ہیں کہ ابھی آپ کو کال کر سکتے ہیں۔',
+  '💡 Working today? Tap Manage my profile, then Go online for today, so customers see you first.': '💡 آج کام کر رہے ہیں؟ میری پروفائل سنبھالیں پر ٹیپ کریں، پھر آج کے لیے آن لائن ہوں، تاکہ کسٹمرز آپ کو پہلے دیکھیں۔',
+  'Manage my profile': 'میری پروفائل سنبھالیں',
+  '☆ No ratings yet. They show here after customers rate you.': '☆ ابھی کوئی ریٹنگ نہیں۔ کسٹمرز کے ریٹ کرنے کے بعد یہاں نظر آئے گی۔',
+  'Your profile isn’t in this list yet. It shows here once it’s approved and not paused, in its own city. Tap My rider profile to see its status.': 'آپ کی پروفائل ابھی اس فہرست میں نہیں ہے۔ منظوری کے بعد اور روکی نہ ہو تو یہ اپنے شہر میں یہاں نظر آئے گی۔ اسٹیٹس دیکھنے کے لیے میری رائیڈر پروفائل پر ٹیپ کریں۔',
 };

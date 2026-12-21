@@ -135,8 +135,8 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
     if (await RidersGuide.shouldShow() && mounted) _showGuide();
   }
 
-  void _showGuide() => RidersGuide.show(context,
-      onRegister: () => _openThenRefresh(RiderRegistrationScreen.open(context)));
+  void _showGuide() =>
+      RidersGuide.show(context, onRegister: () => _openThenRefresh(RiderRegistrationScreen.open(context)));
 
   /// Back on the Riders tab a while after calling or WhatsApping a rider: offer to rate them
   /// (once per contact).
@@ -145,11 +145,13 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
     if (rider == null || !mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(trf('Did {name} deliver for you? Rate them', {'name': rider.riderName ?? ''})),
-        duration: const Duration(seconds: 8),
-        action: SnackBarAction(label: tr('Rate this rider'), onPressed: () => _rate(rider)),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(trf('Did {name} deliver for you? Rate them', {'name': rider.riderName ?? ''})),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(label: tr('Rate this rider'), onPressed: () => _rate(rider)),
+        ),
+      );
   }
 
   @override
@@ -158,132 +160,200 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
     final now = DateTime.now();
     final onlineCount = RiderOnline.onlineOnly(_all, now).length;
     final shown = _onlineOnly ? RiderOnline.onlineOnly(_all, now) : RiderOnline.onlineFirst(_all, now);
+    final myId = MyRegistrations.instance.riderId;
 
     Widget list;
     if (_loading) {
-      list = const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+      list = const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      );
     } else if (_error != null) {
-      list = EmptyCard(_error is NotConfiguredException
-          ? tr('The rider directory needs the Firebase connection. Riders appear here once they register and are verified.')
-          : tr('Please check your internet connection and try again.'));
+      list = EmptyCard(
+        _error is NotConfiguredException
+            ? tr(
+                'The rider directory needs the Firebase connection. Riders appear here once they register and are verified.',
+              )
+            : tr('Please check your internet connection and try again.'),
+      );
     } else {
-      list = Column(children: [
-        if (_all.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-            child: Wrap(spacing: 8, children: [
-              ChoiceChip(
-                label: Text(tr('All riders')),
-                selected: !_onlineOnly,
-                onSelected: (_) => setState(() => _onlineOnly = false),
+      list = Column(
+        children: [
+          if (_all.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: Text(tr('All riders')),
+                    selected: !_onlineOnly,
+                    onSelected: (_) => setState(() => _onlineOnly = false),
+                  ),
+                  ChoiceChip(
+                    label: Text(trf('🟢 Online today ({n})', {'n': onlineCount})),
+                    selected: _onlineOnly,
+                    onSelected: (_) => setState(() => _onlineOnly = true),
+                  ),
+                ],
               ),
-              ChoiceChip(
-                label: Text(trf('🟢 Online today ({n})', {'n': onlineCount})),
-                selected: _onlineOnly,
-                onSelected: (_) => setState(() => _onlineOnly = true),
+            ),
+          if (shown.isEmpty)
+            EmptyCard(
+              _onlineOnly && _all.isNotEmpty
+                  ? trf('No riders in {city} have gone online today yet. Tap All riders to call someone anyway.', {
+                      'city': label,
+                    })
+                  : trf('No verified riders listed in {city} yet.', {'city': label}),
+            ),
+          for (final r in RiderCard.mineFirst(shown, myId))
+            r.riderId == myId
+                ? RiderCard(
+                    r,
+                    rating: _ratings[r.riderId],
+                    mine: true,
+                    onManage: () => _openThenRefresh(RiderProfileScreen.open(context, myId!)),
+                  )
+                : RiderCard(r, rating: _ratings[r.riderId], onRate: () => _rate(r)),
+          // A rider whose own card isn't listed (waiting for approval, paused, another city, or
+          // the Online filter) is told why, instead of wondering where they went.
+          if (myId != null && !shown.any((r) => r.riderId == myId))
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(16)),
+              child: Text(
+                tr(
+                  'Your profile isn’t in this list yet. It shows here once it’s approved and not paused, in its own city. Tap My rider profile to see its status.',
+                ),
+                style: TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary),
               ),
-            ]),
-          ),
-        if (shown.isEmpty)
-          EmptyCard(_onlineOnly && _all.isNotEmpty
-              ? trf('No riders in {city} have gone online today yet. Tap All riders to call someone anyway.',
-                  {'city': label})
-              : trf('No verified riders listed in {city} yet.', {'city': label})),
-        for (final r in shown) RiderCard(r, rating: _ratings[r.riderId], onRate: () => _rate(r)),
-      ]);
+            ),
+        ],
+      );
     }
 
     return RefreshIndicator(
       onRefresh: _refresh,
-      child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.only(bottom: 24), children: [
-        Container(
-          margin: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: AppColors.secondaryContainer, borderRadius: BorderRadius.circular(18)),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: _showGuide,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(tr('Find Food Delivery Riders'),
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.secondary)),
-                  const SizedBox(height: 6),
-                  Text(tr('Riders deliver food and also things from stores, pharmacies or parcels in your city. '
-                      'They have verified their profile and agreed to show their contact details. '
-                      'City Food Cart does not assign riders or take bookings — you contact the rider and agree on '
-                      'delivery directly.')),
-                  const SizedBox(height: 6),
-                  Text(tr('What can riders do? ›'),
-                      style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary)),
-                  // Pay on delivery, never in advance; report problems.
-                  InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => RiderSafetyDialogs.showTips(context),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 40),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.shield_outlined, color: AppColors.secondary, size: 20),
-                        const SizedBox(width: 6),
-                        Text(tr('Safety tips'),
-                            style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary)),
-                      ]),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  // Tap to check the phone's location again (the city isn't picked by hand).
-                  ListenableBuilder(
-                    listenable: UserLocation.instance,
-                    builder: (context, _) => InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: UserLocation.instance.checking ? null : () => checkUserCity(context),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(children: [
-                          Icon(Icons.place, color: AppColors.secondary),
-                          const SizedBox(width: 4),
-                          Expanded(
-                              child: Text(UserLocation.instance.checking ? tr('Finding your location…') : label,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
-                          UserLocation.instance.checking
-                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                              : Icon(Icons.my_location, color: AppColors.secondary, size: 20),
-                        ]),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          Container(
+            margin: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: AppColors.secondaryContainer, borderRadius: BorderRadius.circular(18)),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: _showGuide,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr('Find Food Delivery Riders'),
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.secondary),
                       ),
-                    ),
+                      const SizedBox(height: 6),
+                      Text(
+                        tr(
+                          'Riders deliver food and also things from stores, pharmacies or parcels in your city. '
+                          'They have verified their profile and agreed to show their contact details. '
+                          'City Food Cart does not assign riders or take bookings — you contact the rider and agree on '
+                          'delivery directly.',
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        tr('What can riders do? ›'),
+                        style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary),
+                      ),
+                      // Pay on delivery, never in advance; report problems.
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => RiderSafetyDialogs.showTips(context),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 40),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.shield_outlined, color: AppColors.secondary, size: 20),
+                              const SizedBox(width: 6),
+                              Text(
+                                tr('Safety tips'),
+                                style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      // Tap to check the phone's location again (the city isn't picked by hand).
+                      ListenableBuilder(
+                        listenable: UserLocation.instance,
+                        builder: (context, _) => InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: UserLocation.instance.checking ? null : () => checkUserCity(context),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(
+                              children: [
+                                Icon(Icons.place, color: AppColors.secondary),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    UserLocation.instance.checking ? tr('Finding your location…') : label,
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                  ),
+                                ),
+                                UserLocation.instance.checking
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      )
+                                    : Icon(Icons.my_location, color: AppColors.secondary, size: 20),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ]),
+                ),
               ),
             ),
           ),
-        ),
-        list,
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-          child: OutlinedButton.icon(
-            onPressed: () => _openThenRefresh(RiderRegistrationScreen.open(context)),
-            icon: const Icon(Icons.two_wheeler),
-            label: Text(tr('Register as a rider')),
+          list,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: OutlinedButton.icon(
+              onPressed: () => _openThenRefresh(RiderRegistrationScreen.open(context)),
+              icon: const Icon(Icons.two_wheeler),
+              label: Text(tr('Register as a rider')),
+            ),
           ),
-        ),
-        // Riders who registered on this phone can manage their profile from here too.
-        ListenableBuilder(
-          listenable: MyRegistrations.instance,
-          builder: (context, _) {
-            final riderId = MyRegistrations.instance.riderId;
-            if (riderId == null) return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: TextButton.icon(
-                onPressed: () => _openThenRefresh(RiderProfileScreen.open(context, riderId)),
-                icon: const Icon(Icons.manage_accounts_outlined),
-                label: Text(tr('My rider profile')),
-              ),
-            );
-          },
-        ),
-      ]),
+          // Riders who registered on this phone can manage their profile from here too.
+          ListenableBuilder(
+            listenable: MyRegistrations.instance,
+            builder: (context, _) {
+              final riderId = MyRegistrations.instance.riderId;
+              if (riderId == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: TextButton.icon(
+                  onPressed: () => _openThenRefresh(RiderProfileScreen.open(context, riderId)),
+                  icon: const Icon(Icons.manage_accounts_outlined),
+                  label: Text(tr('My rider profile')),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -291,7 +361,7 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
 /// A rider's card: photo, name, New / Online today badges, stars, details, Call and WhatsApp.
 /// Customers and riders arrange delivery directly; the app doesn't assign riders.
 class RiderCard extends StatelessWidget {
-  const RiderCard(this.r, {super.key, this.rating, this.onRate});
+  const RiderCard(this.r, {super.key, this.rating, this.onRate, this.mine = false, this.onManage});
 
   final DeliveryRider r;
 
@@ -299,15 +369,32 @@ class RiderCard extends StatelessWidget {
   final RatingSummary? rating;
   final VoidCallback? onRate;
 
+  /// This phone's own rider profile: marked "You", outlined, with a tip and "Manage my profile"
+  /// in place of the customer actions (calling, rating, reporting or saving yourself).
+  final bool mine;
+  final VoidCallback? onManage;
+
+  /// The own profile first, everyone else in the given order.
+  static List<DeliveryRider> mineFirst(List<DeliveryRider> list, String? myId) {
+    final i = myId == null ? -1 : list.indexWhere((r) => r.riderId == myId);
+    if (i <= 0) return list;
+    return [list[i], ...list.take(i), ...list.skip(i + 1)];
+  }
+
+  /// "👋 This is your profile…" plus a tip that fits today: go online, or you're online.
+  static String youHint(bool onlineToday) =>
+      '${tr('👋 This is your profile. Customers see it like this.')}\n'
+      '${onlineToday ? tr('🟢 You’re online today, so customers know they can call you now.') : tr('💡 Working today? Tap Manage my profile, then Go online for today, so customers see you first.')}';
+
   static String vehicleLabel(String? type) => switch (type) {
-        DeliveryRider.vehicleMotorcycle => tr('🏍 Motorcycle'),
-        DeliveryRider.vehicleBicycle => tr('🚲 Bicycle'),
-        _ => tr('Other'),
-      };
+    DeliveryRider.vehicleMotorcycle => tr('🏍 Motorcycle'),
+    DeliveryRider.vehicleBicycle => tr('🚲 Bicycle'),
+    _ => tr('Other'),
+  };
 
   /// "★ 4.6 (12 ratings)" in the app's language.
-  static String ratingLine(RatingSummary s) => trn(s.count, '★ {avg} (1 rating)', '★ {avg} ({n} ratings)',
-      {'avg': RiderRatings.formatAverage(s.average)});
+  static String ratingLine(RatingSummary s) =>
+      trn(s.count, '★ {avg} (1 rating)', '★ {avg} ({n} ratings)', {'avg': RiderRatings.formatAverage(s.average)});
 
   static String initials(String? name) {
     final parts = (name ?? '').trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
@@ -324,11 +411,12 @@ class RiderCard extends StatelessWidget {
 
   // First contact with any rider: safety tips (pay on delivery, never in advance).
   Future<void> _call(BuildContext context) => RiderSafetyDialogs.beforeContact(context, () async {
-        await RiderContactMemory.setLastContacted(r);
-        if (context.mounted) await Contact.dial(context, r.phoneNumber);
-      });
+    await RiderContactMemory.setLastContacted(r);
+    if (context.mounted) await Contact.dial(context, r.phoneNumber);
+  });
 
-  Future<void> _whatsApp(BuildContext context) => RiderSafetyDialogs.beforeContact(context, () => _askThenWhatsApp(context));
+  Future<void> _whatsApp(BuildContext context) =>
+      RiderSafetyDialogs.beforeContact(context, () => _askThenWhatsApp(context));
 
   /// The WhatsApp message says what is to be delivered and where, so ask both first.
   Future<void> _askThenWhatsApp(BuildContext context) async {
@@ -355,8 +443,11 @@ class RiderCard extends StatelessWidget {
     await RiderContactMemory.setLastContacted(r);
     await LastOrder.instance.load();
     if (!context.mounted) return;
-    await Contact.whatsApp(context, r.whatsappNumber,
-        RiderDeliveryKind.message(kind.phrase, area) + LastOrder.instance.pickupLine(DateTime.now()));
+    await Contact.whatsApp(
+      context,
+      r.whatsappNumber,
+      RiderDeliveryKind.message(kind.phrase, area) + LastOrder.instance.pickupLine(DateTime.now()),
+    );
   }
 
   Future<String?> _typeArea(BuildContext context) {
@@ -390,115 +481,179 @@ class RiderCard extends StatelessWidget {
     final rating = this.rating;
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      shape: mine
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(color: AppColors.primary, width: 2),
+            )
+          : null,
       child: Padding(
         padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: online ? RiderColors.online(context) : Colors.transparent, width: 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (mine)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(16)),
+                child: Text(
+                  youHint(online),
+                  style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textSecondary),
+                ),
               ),
-              child: CircleAvatar(
-                radius: 26,
-                backgroundColor: AppColors.secondaryContainer,
-                foregroundImage: notBlank(r.profileImage) ? NetworkImage(r.profileImage!) : null,
-                child: Text(initials(r.riderName),
-                    style: TextStyle(color: AppColors.secondary, fontWeight: FontWeight.bold)),
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: online ? RiderColors.online(context) : Colors.transparent, width: 2),
+                  ),
+                  child: CircleAvatar(
+                    radius: 26,
+                    backgroundColor: AppColors.secondaryContainer,
+                    foregroundImage: notBlank(r.profileImage) ? NetworkImage(r.profileImage!) : null,
+                    child: Text(
+                      initials(r.riderName),
+                      style: TextStyle(color: AppColors.secondary, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(r.riderName ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      Text(vehicleLine(r), style: TextStyle(color: AppColors.textSecondary)),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          if (mine)
+                            Pill(tr('You'), background: AppColors.primaryContainer, color: AppColors.primaryDark),
+                          online
+                              ? const RiderOnlinePill()
+                              : Pill(
+                                  tr('Available for deliveries'),
+                                  background: AppColors.secondaryContainer,
+                                  color: AppColors.secondary,
+                                ),
+                          // "New" until the rider has a few ratings, so customers know there's little history yet.
+                          if (RiderSafety.isNewRider(rating?.count ?? 0))
+                            Pill(tr('New'), background: AppColors.primaryContainer, color: AppColors.primaryDark),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (!mine)
+                  FavoriteButton(
+                    type: Favorite.typeRider,
+                    itemId: r.riderId,
+                    name: r.riderName,
+                    subtitle: r.serviceAreas.isNotEmpty ? r.serviceAreas.join(', ') : (r.cityName ?? ''),
+                  ),
+                Builder(
+                  builder: (context) => IconButton(
+                    tooltip: tr('Share'),
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.share_outlined, color: AppColors.textSecondary, size: 20),
+                    onPressed: () => ShareText.shareRider(context, r),
+                  ),
+                ),
+                // Report the rider (fraud, no delivery, ...)
+                if (!mine)
+                  IconButton(
+                    tooltip: tr('Report rider'),
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.outlined_flag, color: AppColors.textSecondary, size: 20),
+                    onPressed: () => RiderSafetyDialogs.showReport(context, r),
+                  ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(r.riderName ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                Text(vehicleLine(r), style: TextStyle(color: AppColors.textSecondary)),
-                const SizedBox(height: 4),
-                Wrap(spacing: 6, runSpacing: 4, children: [
-                  online
-                      ? const RiderOnlinePill()
-                      : Pill(tr('Available for deliveries'),
-                          background: AppColors.secondaryContainer, color: AppColors.secondary),
-                  // "New" until the rider has a few ratings, so customers know there's little history yet.
-                  if (RiderSafety.isNewRider(rating?.count ?? 0))
-                    Pill(tr('New'), background: AppColors.primaryContainer, color: AppColors.primaryDark),
-                ]),
-              ]),
+            const SizedBox(height: 8),
+            // Why customers can trust this rider: verified since, ID checked.
+            Text(
+              riderTrustLine(r),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.secondary),
             ),
-            FavoriteButton(
-              type: Favorite.typeRider,
-              itemId: r.riderId,
-              name: r.riderName,
-              subtitle: r.serviceAreas.isNotEmpty ? r.serviceAreas.join(', ') : (r.cityName ?? ''),
-            ),
-            Builder(
-              builder: (context) => IconButton(
-                tooltip: tr('Share'),
-                visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.share_outlined, color: AppColors.textSecondary, size: 20),
-                onPressed: () => ShareText.shareRider(context, r),
-              ),
-            ),
-            // Report the rider (fraud, no delivery, ...)
-            IconButton(
-              tooltip: tr('Report rider'),
-              visualDensity: VisualDensity.compact,
-              icon: Icon(Icons.outlined_flag, color: AppColors.textSecondary, size: 20),
-              onPressed: () => RiderSafetyDialogs.showReport(context, r),
-            ),
-          ]),
-          const SizedBox(height: 8),
-          // Why customers can trust this rider: verified since, ID checked.
-          Text(riderTrustLine(r),
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.secondary)),
-          const SizedBox(height: 2),
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            // Tapping the rating line: read the written reviews.
-            onTap: onRate == null ? null : () => RiderSafetyDialogs.showReviews(context, r, onRate!),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text(rating == null ? tr('☆ No ratings yet · tap to rate') : ratingLine(rating),
+            const SizedBox(height: 2),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              // Tapping the rating line: read the written reviews (riders can read their own, not rate).
+              onTap: mine
+                  ? () => RiderSafetyDialogs.showReviews(context, r, null)
+                  : onRate == null
+                  ? null
+                  : () => RiderSafetyDialogs.showReviews(context, r, onRate!),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  rating == null
+                      ? (mine
+                            ? tr('☆ No ratings yet. They show here after customers rate you.')
+                            : tr('☆ No ratings yet · tap to rate'))
+                      : ratingLine(rating),
                   style: TextStyle(
-                      color: rating == null ? AppColors.textSecondary : AppColors.primaryDark,
-                      fontWeight: FontWeight.w600)),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(trf('Areas: {areas}', {'areas': areas})),
-          if (notBlank(r.workingHours)) Text(r.workingHours!, style: TextStyle(color: AppColors.textSecondary)),
-          Text(charges, style: TextStyle(color: AppColors.textSecondary)),
-          if (notBlank(r.phoneNumber)) Text(r.phoneNumber!, style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 10),
-          Row(children: [
-            if (notBlank(r.phoneNumber))
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => _call(context),
-                  icon: const Icon(Icons.call),
-                  label: Text(tr('Call Rider')),
+                    color: rating == null ? AppColors.textSecondary : AppColors.primaryDark,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            if (notBlank(r.phoneNumber) && notBlank(r.whatsappNumber)) const SizedBox(width: 8),
-            if (notBlank(r.whatsappNumber))
-              Expanded(
+            ),
+            const SizedBox(height: 4),
+            Text(trf('Areas: {areas}', {'areas': areas})),
+            if (notBlank(r.workingHours)) Text(r.workingHours!, style: TextStyle(color: AppColors.textSecondary)),
+            Text(charges, style: TextStyle(color: AppColors.textSecondary)),
+            if (notBlank(r.phoneNumber)) Text(r.phoneNumber!, style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 10),
+            if (mine)
+              SizedBox(
+                width: double.infinity,
                 child: FilledButton.icon(
-                  style: gradientButtonStyle(AppGradients.rider),
-                  onPressed: () => _whatsApp(context),
-                  icon: const Icon(Icons.chat),
-                  label: const Text('WhatsApp'),
+                  onPressed: onManage,
+                  icon: const Icon(Icons.manage_accounts_outlined),
+                  label: Text(tr('Manage my profile')),
+                ),
+              )
+            else
+              Row(
+                children: [
+                  if (notBlank(r.phoneNumber))
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => _call(context),
+                        icon: const Icon(Icons.call),
+                        label: Text(tr('Call Rider')),
+                      ),
+                    ),
+                  if (notBlank(r.phoneNumber) && notBlank(r.whatsappNumber)) const SizedBox(width: 8),
+                  if (notBlank(r.whatsappNumber))
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: gradientButtonStyle(AppGradients.rider),
+                        onPressed: () => _whatsApp(context),
+                        icon: const Icon(Icons.chat),
+                        label: const Text('WhatsApp'),
+                      ),
+                    ),
+                ],
+              ),
+            if (onRate != null)
+              Center(
+                child: TextButton.icon(
+                  onPressed: onRate,
+                  icon: const Icon(Icons.star_outline_rounded),
+                  label: Text(tr('Rate this rider')),
                 ),
               ),
-          ]),
-          if (onRate != null)
-            Center(
-              child: TextButton.icon(
-                onPressed: onRate,
-                icon: const Icon(Icons.star_outline_rounded),
-                label: Text(tr('Rate this rider')),
-              ),
-            ),
-        ]),
+          ],
+        ),
       ),
     );
   }
