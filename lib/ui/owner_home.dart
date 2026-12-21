@@ -1,0 +1,445 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../l10n/app_language.dart';
+import '../models/models.dart';
+import '../notifications/app_notifications.dart';
+import '../repositories/data_repository.dart';
+import '../repositories/owner_mode.dart';
+import '../repositories/owner_repository.dart';
+import '../utils/contact.dart';
+import '../utils/formatters.dart';
+import 'menu_editor_screen.dart';
+import 'mode_switch.dart';
+import 'owner_dashboard.dart';
+import 'owner_details_screen.dart';
+import 'owner_screen.dart';
+import 'restaurant_details_screen.dart';
+import 'riders_tab.dart';
+import 'shell.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+enum OwnerTab { orders, menu, riders, profile }
+
+/// The restaurant owner's own app (owner mode): Orders, Menu, Riders and Profile tabs for their
+/// restaurant only, no customer screens. The app opens here until the owner logs out.
+class OwnerHome extends StatefulWidget {
+  const OwnerHome({super.key, this.restaurants});
+
+  /// Already loaded (just signed in); loaded here when the app starts in owner mode.
+  final List<Restaurant>? restaurants;
+
+  static _OwnerHomeState? _active;
+
+  /// The owner app is open: a new-order notification shows its Orders tab.
+  static bool showOrders() {
+    final s = _active;
+    if (s == null || !s.mounted) return false;
+    s._go(OwnerTab.orders);
+    return true;
+  }
+
+  /// Signed in with restaurants: switch to the owner app, with the switch animation.
+  static void switchTo(BuildContext context, List<Restaurant> list, Restaurant first) => ModeSwitch.go(
+    context,
+    toOwner: true,
+    name: first.restaurantName ?? '',
+    next: (_) => OwnerHome(restaurants: list),
+  );
+
+  @override
+  State<OwnerHome> createState() => _OwnerHomeState();
+}
+
+class _OwnerHomeState extends State<OwnerHome> {
+  final _repo = OwnerRepository.instance;
+  List<Restaurant>? _list;
+  Restaurant? _sel;
+  Object? _error;
+  OwnerTab _tab = OwnerTab.orders;
+  int _waiting = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    OwnerHome._active = this;
+    // Notifications can open now (a new order shows the Orders tab).
+    AppNotifications.instance.attachShell(_showOrders);
+    final given = widget.restaurants;
+    if (given != null && given.isNotEmpty) {
+      _apply(given);
+    } else {
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (OwnerHome._active == this) OwnerHome._active = null;
+    AppNotifications.instance.detachShell(_showOrders);
+    super.dispose();
+  }
+
+  void _showOrders() => _go(OwnerTab.orders);
+
+  void _go(OwnerTab t) {
+    if (mounted) setState(() => _tab = t);
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = null);
+    try {
+      final list = await _repo.myRestaurants();
+      if (!mounted) return;
+      if (list.isEmpty) {
+        // Logged out elsewhere, or no restaurant on this login any more: back to the customer app.
+        await OwnerMode.set(false);
+        if (mounted) ModeSwitch.go(context, toOwner: false, next: (_) => const MainShell());
+        return;
+      }
+      await _apply(list);
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  Future<void> _apply(List<Restaurant> list) async {
+    final want = _sel?.restaurantId ?? await OwnerMode.selected();
+    if (!mounted) return;
+    setState(() {
+      _list = list;
+      _sel = list.firstWhere((r) => r.restaurantId == want, orElse: () => list.first);
+    });
+  }
+
+  void _pick(Restaurant r) {
+    setState(() {
+      _sel = r;
+      _waiting = 0;
+    });
+    OwnerMode.setSelected(r.restaurantId);
+  }
+
+  Future<void> _logout() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Log out?')),
+        content: Text(tr('The app goes back to the customer screens. Log in again to see your orders.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Log out'))),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    await _repo.signOut();
+    await OwnerMode.set(false);
+    if (mounted) ModeSwitch.go(context, toOwner: false, next: (_) => const MainShell());
+  }
+
+  String _tabTitle(OwnerTab t) => switch (t) {
+    OwnerTab.orders => tr('Orders'),
+    OwnerTab.menu => tr('Menu'),
+    OwnerTab.riders => tr('Riders'),
+    OwnerTab.profile => tr('Profile'),
+  };
+
+  // ---- Tabs ----
+
+  Widget _orders(Restaurant r) {
+    if (r.approvalStatus != Restaurant.statusApproved) {
+      return StateMessage(
+        icon: Icons.storefront_outlined,
+        title: ownerStatusText(r),
+        body: tr(
+          'Orders start here once City Food Cart approves your restaurant. Meanwhile, add your menu and '
+          'details so customers see everything on day one.',
+        ),
+        action: tr('Add your menu'),
+        onAction: () => _go(OwnerTab.menu),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      children: [
+        OwnerDashboard(
+          key: ValueKey('orders-${r.restaurantId}'),
+          restaurant: r,
+          onWaiting: (n) {
+            if (mounted && n != _waiting) setState(() => _waiting = n);
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _profile(Restaurant r) {
+    final approved = r.approvalStatus == Restaurant.statusApproved;
+    final list = _list ?? const <Restaurant>[];
+    Widget info(IconData icon, String text, {VoidCallback? onTap}) => ListTile(
+      dense: true,
+      leading: Icon(icon, color: AppColors.primary),
+      title: Text(text, style: const TextStyle(fontSize: 15)),
+      onTap: onTap,
+    );
+    final hours = [r.openingTime, r.closingTime].where((s) => (s ?? '').isNotEmpty).join(' – ');
+    final place = [r.address, r.area, r.cityName].where((s) => (s ?? '').trim().isNotEmpty).join(', ');
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      children: [
+        Card(
+          clipBehavior: Clip.antiAlias,
+          margin: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CoverImage(r, height: 150),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(r.restaurantName ?? '', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                    Text(ownerStatusText(r), style: TextStyle(color: AppColors.textSecondary)),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 6, runSpacing: 6, children: [OpenStatusPill(r), DeliveryPill(r)]),
+                  ],
+                ),
+              ),
+              if (place.isNotEmpty) info(Icons.place_outlined, place),
+              if ((r.phoneNumber ?? '').isNotEmpty)
+                info(Icons.call, r.phoneNumber!, onTap: () => Contact.dial(context, r.phoneNumber)),
+              if (hours.isNotEmpty) info(Icons.storefront_outlined, hours),
+              if (r.isDeliveryConfirmed && r.deliveryCharges != null)
+                info(
+                  Icons.delivery_dining_outlined,
+                  trf('Delivery charges: {amount}', {'amount': Formatters.pkr(r.deliveryCharges!)}),
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: () async {
+            final saved = await OwnerDetailsScreen.open(context, r.restaurantId);
+            if (saved == true && mounted) _load();
+          },
+          icon: const Icon(Icons.edit_outlined),
+          label: Text(tr('Edit info and photos')),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            if (approved)
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => showOwnerDealDialog(context, r),
+                  icon: const Icon(Icons.local_offer_outlined, size: 18),
+                  label: Text(tr('Post a deal')),
+                ),
+              ),
+            if (approved) const SizedBox(width: 8),
+            if (approved)
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => RestaurantDetailsScreen.open(context, r.restaurantId),
+                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  label: Text(tr('View page')),
+                ),
+              ),
+          ],
+        ),
+        if (list.length > 1) ...[
+          const SizedBox(height: 24),
+          Text(tr('Your restaurants'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final x in list)
+                ChoiceChip(
+                  label: Text(x.restaurantName ?? ''),
+                  selected: x.restaurantId == r.restaurantId,
+                  onSelected: (_) => _pick(x),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 28),
+        Text(
+          trf('Signed in as {email}', {'email': _repo.currentEmailUser?.email ?? ''}),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.danger,
+            side: BorderSide(color: AppColors.danger),
+          ),
+          onPressed: _logout,
+          icon: const Icon(Icons.logout),
+          label: Text(tr('Log out')),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = _sel;
+    Widget body;
+    if (_error != null) {
+      body = StateMessage.error(_error!, _load);
+    } else if (r == null) {
+      body = const Center(child: CircularProgressIndicator());
+    } else {
+      body = IndexedStack(
+        index: _tab.index,
+        children: [
+          _orders(r),
+          MenuEditorScreen(
+            key: ValueKey('menu-${r.restaurantId}'),
+            restaurantId: r.restaurantId,
+            restaurantName: r.restaurantName ?? '',
+            owner: true,
+            embedded: true,
+          ),
+          OwnerRiders(key: ValueKey('riders-${r.restaurantId}'), restaurant: r),
+          _profile(r),
+        ],
+      );
+    }
+    final badge = _waiting > 99 ? '99+' : '$_waiting';
+    Widget ordersIcon() => Badge(
+      isLabelVisible: _waiting > 0,
+      backgroundColor: AppColors.primary,
+      textColor: Colors.white,
+      label: Text(badge),
+      child: const Icon(Icons.receipt_long_outlined),
+    );
+    return PopScope(
+      // Back from another tab returns to Orders before leaving the app.
+      canPop: _tab == OwnerTab.orders,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _go(OwnerTab.orders);
+      },
+      child: Scaffold(
+        appBar: GradientAppBar(
+          automaticallyImplyLeading: false,
+          scrolledUnderElevation: 0,
+          title: Row(
+            children: [
+              const Icon(Icons.storefront, color: Colors.white),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(r?.restaurantName ?? tr('Your restaurant'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(_tabTitle(_tab), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.normal)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        body: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          child: KeyedSubtree(key: ValueKey(r?.restaurantId), child: body),
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _tab.index,
+          onDestinationSelected: (i) => _go(OwnerTab.values[i]),
+          destinations: [
+            NavigationDestination(
+              icon: ordersIcon(),
+              label: tr('Orders'),
+              tooltip: _waiting > 0 ? trn(_waiting, 'Orders, 1 new', 'Orders, {n} new') : tr('Orders'),
+            ),
+            NavigationDestination(icon: const Icon(Icons.restaurant_menu), label: tr('Menu')),
+            NavigationDestination(
+              icon: const Icon(Icons.delivery_dining_outlined),
+              selectedIcon: const Icon(Icons.delivery_dining),
+              label: tr('Riders'),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.storefront_outlined),
+              selectedIcon: const Icon(Icons.storefront),
+              label: tr('Profile'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The owner's Riders tab: verified riders taking orders in the restaurant's city, with their
+/// vehicle, ratings, Call and WhatsApp. Pick one for an order from Orders → Pick rider.
+class OwnerRiders extends StatefulWidget {
+  const OwnerRiders({super.key, required this.restaurant});
+
+  final Restaurant restaurant;
+
+  @override
+  State<OwnerRiders> createState() => _OwnerRidersState();
+}
+
+class _OwnerRidersState extends State<OwnerRiders> {
+  late Future<List<DeliveryRider>> _riders = _fetch();
+
+  Future<List<DeliveryRider>> _fetch() => RiderRepository.instance.publicRiders(widget.restaurant.cityId);
+
+  Future<void> _refresh() async {
+    final f = _fetch();
+    setState(() => _riders = f);
+    await f.catchError((_) => <DeliveryRider>[]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<DeliveryRider>>(
+      future: _riders,
+      builder: (context, snap) {
+        if (snap.hasError) return StateMessage.error(snap.error!, _refresh);
+        final list = snap.data;
+        if (list == null) return const Center(child: CircularProgressIndicator());
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(16)),
+                child: Text(
+                  trf(
+                    '🛵 {n} verified riders in {city}. To send one with an order, open Orders and tap Pick rider: '
+                    'the customer then sees who is coming.',
+                    {'n': list.length, 'city': widget.restaurant.cityName ?? ''},
+                  ),
+                  style: TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary),
+                ),
+              ),
+              if (list.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 32),
+                  child: Text(
+                    tr('No verified riders in your city yet. Pull down to check again.'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                ),
+              for (final d in list) Padding(padding: const EdgeInsets.only(top: 12), child: RiderCard(d)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

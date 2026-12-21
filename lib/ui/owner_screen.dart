@@ -6,34 +6,23 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../models/news_post.dart';
-import '../notifications/app_notifications.dart';
 import '../repositories/backend.dart';
 import '../repositories/news_repository.dart';
 import '../repositories/owner_mode.dart';
 import '../repositories/owner_repository.dart';
-import 'menu_editor_screen.dart';
-import 'owner_dashboard.dart';
-import 'owner_details_screen.dart';
-import 'restaurant_details_screen.dart';
-import 'shell.dart';
+import 'owner_home.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Restaurant owner login, then the owner's own restaurant app. Owners sign in (or create a login)
-/// with the email given when the restaurant was registered or set by the administrator, and
-/// confirm that email once. From then on the app opens here instead of the customer screens
-/// (until they log out): their restaurant's orders, today's numbers, "Taking orders", riders,
-/// menu, details and deals.
+/// Restaurant owner login. Owners sign in (or create a login) with the email given when the
+/// restaurant was registered or set by the administrator, and confirm that email once. Then the
+/// app switches to their own restaurant app ([OwnerHome]) and opens there until they log out.
 class OwnerScreen extends StatefulWidget {
-  const OwnerScreen({super.key, this.root = false});
+  const OwnerScreen({super.key});
 
-  /// The app's first screen (owner mode): no back arrow; logging out goes to the customer app.
-  final bool root;
-
-  static bool _rootShown = false;
-
-  static Future<void> open(BuildContext context) => _rootShown
-      ? Future.value() // Owner mode: already here.
+  /// The owner app is already open (owner mode): show its Orders tab instead.
+  static Future<void> open(BuildContext context) => OwnerHome.showOrders()
+      ? Future.value()
       : Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerScreen()));
 
   @override
@@ -50,28 +39,16 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
   bool _busy = false;
   String? _error;
   List<Restaurant>? _restaurants;
-  Restaurant? _selected;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (widget.root) {
-      OwnerScreen._rootShown = true;
-      // Notifications can open now (a new order is shown right here).
-      AppNotifications.instance.attachShell(_noop);
-    }
     if (_repo.currentEmailUser != null) WidgetsBinding.instance.addPostFrameCallback((_) => _checkVerified(false));
   }
 
-  static void _noop() {}
-
   @override
   void dispose() {
-    if (widget.root) {
-      OwnerScreen._rootShown = false;
-      AppNotifications.instance.detachShell(_noop);
-    }
     WidgetsBinding.instance.removeObserver(this);
     _email.dispose();
     _password.dispose();
@@ -169,28 +146,16 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _signOut() async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Log out?')),
-        content: Text(tr('The app goes back to the customer screens. Log in again to see your orders.')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Log out'))),
-        ],
-      ),
-    );
-    if (yes != true) return;
     await _repo.signOut();
     await OwnerMode.set(false);
-    if (!mounted) return;
-    _openCustomerApp();
+    if (mounted) {
+      setState(() {
+        _step = _Step.login;
+        _restaurants = null;
+        _error = null;
+      });
+    }
   }
-
-  /// Back to the customer screens (the tabs), as the only screen.
-  void _openCustomerApp() =>
-      Navigator.of(context)
-          .pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const MainShell()), (_) => false);
 
   Future<void> _loadRestaurants() async {
     setState(() => _busy = true);
@@ -200,17 +165,15 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
       // Owner mode: from now on the app opens to the owner's restaurant.
       await OwnerMode.set(list.isNotEmpty);
       if (!mounted) return;
-      if (list.isNotEmpty && !widget.root) {
-        // Signed in from the customer app: this becomes the app's first screen.
-        Navigator.of(context)
-            .pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const OwnerScreen(root: true)), (_) => false);
+      if (list.isNotEmpty) {
+        final want = await OwnerMode.selected();
+        if (!mounted) return;
+        final first = list.firstWhere((r) => r.restaurantId == want, orElse: () => list.first);
+        OwnerHome.switchTo(context, list, first);
         return;
       }
-      final want = _selected?.restaurantId ?? await OwnerMode.selected();
-      if (!mounted) return;
       setState(() {
         _restaurants = list;
-        _selected = list.isEmpty ? null : list.firstWhere((r) => r.restaurantId == want, orElse: () => list.first);
         _busy = false;
       });
     } catch (e) {
@@ -281,7 +244,6 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
 
   Widget _list() {
     final list = _restaurants;
-    final selected = _selected;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -289,29 +251,6 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
           trf('Signed in as {email}', {'email': _repo.currentEmailUser?.email ?? ''}),
           style: TextStyle(color: AppColors.textSecondary),
         ),
-        // Owners with more than one restaurant pick one.
-        if (list != null && list.length > 1)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final r in list)
-                  ChoiceChip(
-                    label: Text(r.restaurantName ?? ''),
-                    selected: r.restaurantId == selected?.restaurantId,
-                    onSelected: (_) {
-                      setState(() => _selected = r);
-                      OwnerMode.setSelected(r.restaurantId);
-                    },
-                  ),
-              ],
-            ),
-          ),
-        // The restaurant's orders, today, taking orders (approved restaurants only).
-        if (selected != null && selected.approvalStatus == Restaurant.statusApproved)
-          OwnerDashboard(key: ValueKey(selected.restaurantId), restaurant: selected),
         if (list != null && list.isEmpty) ...[
           const SizedBox(height: 12),
           Text(
@@ -320,79 +259,17 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
               '(More → Register your restaurant), or ask City Food Cart to add this email to your listing.',
             ),
           ),
-          if (widget.root) ...[
-            const SizedBox(height: 12),
-            FilledButton(onPressed: _openCustomerApp, child: Text(tr('Open City Food Cart'))),
-          ],
-        ],
-        if (selected != null) ...[
-          const SizedBox(height: 20),
-          Text(tr('Your restaurant'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          _restaurantCard(selected),
         ],
       ],
-    );
-  }
-
-  Widget _restaurantCard(Restaurant r) {
-    final approved = r.approvalStatus == Restaurant.statusApproved;
-    final name = r.restaurantName ?? '';
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 2),
-            Text(ownerStatusText(r), style: TextStyle(color: AppColors.textSecondary)),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final saved = await OwnerDetailsScreen.open(context, r.restaurantId);
-                    if (saved == true && mounted) _loadRestaurants();
-                  },
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: Text(tr('Edit info')),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => MenuEditorScreen.open(context, r.restaurantId, name, owner: true),
-                  icon: const Icon(Icons.restaurant_menu, size: 18),
-                  label: Text(tr('Edit menu')),
-                ),
-                if (approved)
-                  OutlinedButton.icon(
-                    onPressed: () => showOwnerDealDialog(context, r),
-                    icon: const Icon(Icons.local_offer_outlined, size: 18),
-                    label: Text(tr('Post a deal')),
-                  ),
-                if (approved)
-                  TextButton(
-                    onPressed: () => RestaurantDetailsScreen.open(context, r.restaurantId),
-                    child: Text(tr('View page')),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final signedIn = _step != _Step.login;
-    final name = _step == _Step.list ? _selected?.restaurantName : null;
     return Scaffold(
       appBar: GradientAppBar(
-        automaticallyImplyLeading: !widget.root,
-        title: Text((name ?? '').isEmpty ? tr('Restaurant owner') : name!),
+        title: Text(tr('Restaurant owner')),
         actions: [
           if (signedIn)
             TextButton(

@@ -16,13 +16,22 @@ import 'widgets.dart';
 /// availability, photo…) and remove dishes, and mark the menu as confirmed by the restaurant.
 /// Changes save immediately.
 class MenuEditorScreen extends StatefulWidget {
-  const MenuEditorScreen({super.key, required this.restaurantId, required this.restaurantName, this.owner = false});
+  const MenuEditorScreen({
+    super.key,
+    required this.restaurantId,
+    required this.restaurantName,
+    this.owner = false,
+    this.embedded = false,
+  });
 
   final String restaurantId;
   final String restaurantName;
 
   /// Opened by the restaurant owner (wording only; the same writes are allowed).
   final bool owner;
+
+  /// Shown as the owner app's Menu tab: no top bar of its own.
+  final bool embedded;
 
   static Future<void> open(BuildContext context, String restaurantId, String name, {bool owner = false}) =>
       Navigator.push(
@@ -182,7 +191,7 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
       );
     }
     return Scaffold(
-      appBar: GradientAppBar(title: Text(tr('Edit menu'))),
+      appBar: widget.embedded ? null : GradientAppBar(title: Text(tr('Edit menu'))),
       floatingActionButton: items == null
           ? null
           : FloatingActionButton.extended(

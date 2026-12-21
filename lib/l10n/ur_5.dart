@@ -51,6 +51,26 @@ const Map<String, String> urPart5 = {
       'ایپ کسٹمر والی اسکرینز پر واپس چلی جائے گی۔ اپنے آرڈرز دیکھنے کے لیے دوبارہ لاگ اِن کریں۔',
   'Open City Food Cart': 'سٹی فوڈ کارٹ کھولیں',
 
+  // ---- Owner app tabs and the switch animation (ui/owner_home.dart, ui/mode_switch.dart) ----
+  'Switching to your restaurant': 'آپ کے ریسٹورنٹ پر جا رہے ہیں',
+  'Back to City Food Cart': 'سٹی فوڈ کارٹ پر واپس',
+  'Find food near you': 'اپنے قریب کھانا تلاش کریں',
+  'Add your menu': 'اپنا مینو شامل کریں',
+  'Edit info and photos': 'معلومات اور تصاویر میں ترمیم',
+  'Your restaurants': 'آپ کے ریسٹورنٹس',
+  'Orders, 1 new': 'آرڈرز، 1 نیا',
+  'Orders, {n} new': 'آرڈرز، {n} نئے',
+  'No verified riders in your city yet. Pull down to check again.':
+      'آپ کے شہر میں ابھی کوئی تصدیق شدہ رائیڈر نہیں۔ دوبارہ دیکھنے کے لیے نیچے کھینچیں۔',
+  'Orders start here once City Food Cart approves your restaurant. Meanwhile, add your menu and '
+          'details so customers see everything on day one.':
+      'سٹی فوڈ کارٹ کی منظوری کے بعد آرڈرز یہاں آنا شروع ہوں گے۔ تب تک اپنا مینو اور تفصیلات شامل کریں '
+      'تاکہ کسٹمرز پہلے دن سے سب کچھ دیکھ سکیں۔',
+  '🛵 {n} verified riders in {city}. To send one with an order, open Orders and tap Pick rider: '
+          'the customer then sees who is coming.':
+      '🛵 {city} میں {n} تصدیق شدہ رائیڈرز۔ آرڈر کے ساتھ کسی کو بھیجنے کے لیے آرڈرز کھولیں اور رائیڈر چنیں '
+      'دبائیں: پھر کسٹمر دیکھ سکتا ہے کہ کون آ رہا ہے۔',
+
   // ---- Owner dashboard (ui/owner_dashboard.dart) ----
   '🟢 Taking orders': '🟢 آرڈر لے رہے ہیں',
   '🔴 Not taking orders': '🔴 آرڈر نہیں لے رہے',

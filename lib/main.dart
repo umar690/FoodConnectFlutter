@@ -10,7 +10,7 @@ import 'repositories/owner_repository.dart';
 import 'repositories/places_repository.dart';
 import 'repositories/registration_repository.dart';
 import 'repositories/selected_city.dart';
-import 'ui/owner_screen.dart';
+import 'ui/owner_home.dart';
 import 'ui/shell.dart';
 import 'ui/splash.dart';
 import 'ui/theme.dart';
@@ -165,7 +165,7 @@ class _StartUpState extends State<StartUp> {
     child: !_ready
         ? const SplashView()
         : _owner
-        ? const OwnerScreen(root: true)
+        ? const OwnerHome()
         : const MainShell(),
   );
 }

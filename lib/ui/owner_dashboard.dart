@@ -19,9 +19,12 @@ import 'widgets.dart';
 /// (new, preparing, done) with the customer's details, rider picking and the next step. Followed
 /// live while open; a new order arrives with a sound and a buzz.
 class OwnerDashboard extends StatefulWidget {
-  const OwnerDashboard({super.key, required this.restaurant});
+  const OwnerDashboard({super.key, required this.restaurant, this.onWaiting});
 
   final Restaurant restaurant;
+
+  /// How many new orders wait for an answer (the Orders tab badge).
+  final ValueChanged<int>? onWaiting;
 
   @override
   State<OwnerDashboard> createState() => _OwnerDashboardState();
@@ -100,6 +103,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
   void _announceNew() {
     final now = DateTime.now();
     final waiting = OrderRequests.inTab(_all, OrderTab.newOrders, now);
+    widget.onWaiting?.call(waiting.length);
     var fresh = false;
     for (final o in waiting) {
       final justNow = o.createdAt == null || now.difference(o.createdAt!) < const Duration(minutes: 2);

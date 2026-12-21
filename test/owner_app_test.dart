@@ -4,6 +4,8 @@ import 'package:foodconnect_pakistan/notifications/order_alerts.dart';
 import 'package:foodconnect_pakistan/repositories/customer_contact.dart';
 import 'package:foodconnect_pakistan/repositories/order_cart.dart';
 import 'package:foodconnect_pakistan/repositories/order_requests.dart';
+import 'package:foodconnect_pakistan/ui/mode_switch.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -171,6 +173,29 @@ void main() {
       expect(m, contains('Name: Ali\nPhone: 0300 1234567\nDelivery address: House 12, Model Town\nNote: Less spicy\n'));
       expect(m, isNot(contains('Delivery address / note')));
     });
+  });
+
+  testWidgets('the switch animation plays, then opens the owner app as the only screen', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () =>
+                ModeSwitch.go(context, toOwner: true, name: 'Tandoori House', next: (_) => const Text('OWNER APP')),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1200));
+    expect(find.text('Switching to your restaurant'), findsOneWidget);
+    expect(find.text('Tandoori House'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('OWNER APP'), findsOneWidget);
+    expect(find.text('go'), findsNothing);
+    expect(Navigator.of(tester.element(find.text('OWNER APP'))).canPop(), isFalse);
   });
 
   test('a restaurant without the switch is taking orders', () {
