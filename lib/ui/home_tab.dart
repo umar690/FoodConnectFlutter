@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../notifications/app_notifications.dart';
+import '../notifications/order_alerts.dart';
 import '../repositories/app_data.dart';
 import '../repositories/backend.dart';
 import '../repositories/data_repository.dart';
 import '../repositories/last_order.dart';
+import '../repositories/order_requests.dart';
 import '../repositories/places_repository.dart';
 import '../repositories/selected_city.dart';
 import '../repositories/user_location.dart';
@@ -23,6 +25,7 @@ import 'notifications_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'restaurant_list_screen.dart';
 import 'restaurant_registration_screen.dart';
+import 'rider_dialogs.dart';
 import 'shell.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -39,8 +42,13 @@ class HomeTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = AppData.instance;
     return ListenableBuilder(
-      listenable: Listenable.merge(
-          [data, SelectedCity.instance, CityRepository.instance, CategoryRepository.instance, UserLocation.instance]),
+      listenable: Listenable.merge([
+        data,
+        SelectedCity.instance,
+        CityRepository.instance,
+        CategoryRepository.instance,
+        UserLocation.instance,
+      ]),
       builder: (context, _) {
         final city = SelectedCity.instance.city;
         final cityId = city?.cityId;
@@ -59,122 +67,143 @@ class HomeTab extends StatelessWidget {
 
         return RefreshIndicator(
           onRefresh: data.reload,
-          child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-            _header(context, label, cityId),
-            // Your last WhatsApp order (shown for a day after sending).
-            const _LastOrderCard(),
-            SectionHeader(tr('Restaurant Categories')),
-            SizedBox(
-              height: 104,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                children: [
-                  for (final c in CategoryRepository.instance.activeCategories)
-                    _CategoryBubble(
-                      name: c.categoryName,
-                      imageUrl: c.categoryImage,
-                      onTap: () => RestaurantListScreen.open(context, cityId: cityId, category: c.categoryName),
-                    ),
-                ],
-              ),
-            ),
-            SectionHeader(tr('Featured Restaurants'),
-                onSeeAll: () => RestaurantListScreen.open(context, cityId: cityId)),
-            if (featured.isEmpty)
-              EmptyCard(emptyOr(trf('No featured restaurants in {city} yet.', {'city': label})))
-            else
-              _restaurantStrip(context, featured),
-            SectionHeader(tr('Popular Food Items')),
-            if (dishes.isEmpty)
-              EmptyCard(emptyOr(trf('Food menus from restaurants in {city} will appear here.', {'city': label})))
-            else ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(trf('Dishes offered by the most restaurants in {city}', {'city': label}),
-                    style: TextStyle(color: AppColors.textSecondary)),
-              ),
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
+              _header(context, label, cityId),
+              // Your last WhatsApp order (shown for a day after sending).
+              const _LastOrderCard(),
+              SectionHeader(tr('Restaurant Categories')),
               SizedBox(
-                height: 146,
+                height: 104,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   children: [
-                    for (final d in dishes) _DishCard(d, onTap: () => Shell.openSearch(context, d.name)),
+                    for (final c in CategoryRepository.instance.activeCategories)
+                      _CategoryBubble(
+                        name: c.categoryName,
+                        imageUrl: c.categoryImage,
+                        onTap: () => RestaurantListScreen.open(context, cityId: cityId, category: c.categoryName),
+                      ),
                   ],
                 ),
               ),
-            ],
-            _banner(
-              icon: Icons.delivery_dining,
-              title: tr('Find Food Delivery Riders'),
-              body: tr('Contact verified local riders directly and arrange delivery yourself.'),
-              action: tr('Find riders'),
-              background: AppGradients.softGreen,
-              color: AppColors.secondary,
-              onTap: () => Shell.goTo(context, ShellTab.riders),
-            ),
-            SectionHeader(tr('Newly Registered Restaurants'),
-                onSeeAll: () => RestaurantListScreen.open(context, cityId: cityId)),
-            if (newest.isEmpty)
-              EmptyCard(emptyOr(trf('No restaurants registered in {city} yet.', {'city': label})))
-            else
-              _restaurantStrip(context, newest),
-            _banner(
-              icon: Icons.storefront,
-              title: tr('Own a restaurant?'),
-              body: tr('List your restaurant and menu on City Food Cart for free.'),
-              action: tr('Register restaurant'),
-              background: AppGradients.soft,
-              color: AppColors.primaryDark,
-              onTap: () => RestaurantRegistrationScreen.open(context),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: FilledButton.icon(
-                onPressed: () => RestaurantListScreen.open(context, cityId: cityId),
-                icon: const Icon(Icons.restaurant),
-                label: Text(inCity.isEmpty
-                    ? tr('Browse restaurants')
-                    : trn(inCity.length, 'Browse 1 restaurant', 'Browse {n} restaurants')),
+              SectionHeader(
+                tr('Featured Restaurants'),
+                onSeeAll: () => RestaurantListScreen.open(context, cityId: cityId),
               ),
-            ),
-          ]),
+              if (featured.isEmpty)
+                EmptyCard(emptyOr(trf('No featured restaurants in {city} yet.', {'city': label})))
+              else
+                _restaurantStrip(context, featured),
+              SectionHeader(tr('Popular Food Items')),
+              if (dishes.isEmpty)
+                EmptyCard(emptyOr(trf('Food menus from restaurants in {city} will appear here.', {'city': label})))
+              else ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Text(
+                    trf('Dishes offered by the most restaurants in {city}', {'city': label}),
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                ),
+                SizedBox(
+                  height: 146,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    children: [for (final d in dishes) _DishCard(d, onTap: () => Shell.openSearch(context, d.name))],
+                  ),
+                ),
+              ],
+              _banner(
+                icon: Icons.delivery_dining,
+                title: tr('Find Food Delivery Riders'),
+                body: tr('Contact verified local riders directly and arrange delivery yourself.'),
+                action: tr('Find riders'),
+                background: AppGradients.softGreen,
+                color: AppColors.secondary,
+                onTap: () => Shell.goTo(context, ShellTab.riders),
+              ),
+              SectionHeader(
+                tr('Newly Registered Restaurants'),
+                onSeeAll: () => RestaurantListScreen.open(context, cityId: cityId),
+              ),
+              if (newest.isEmpty)
+                EmptyCard(emptyOr(trf('No restaurants registered in {city} yet.', {'city': label})))
+              else
+                _restaurantStrip(context, newest),
+              _banner(
+                icon: Icons.storefront,
+                title: tr('Own a restaurant?'),
+                body: tr('List your restaurant and menu on City Food Cart for free.'),
+                action: tr('Register restaurant'),
+                background: AppGradients.soft,
+                color: AppColors.primaryDark,
+                onTap: () => RestaurantRegistrationScreen.open(context),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: FilledButton.icon(
+                  onPressed: () => RestaurantListScreen.open(context, cityId: cityId),
+                  icon: const Icon(Icons.restaurant),
+                  label: Text(
+                    inCity.isEmpty
+                        ? tr('Browse restaurants')
+                        : trn(inCity.length, 'Browse 1 restaurant', 'Browse {n} restaurants'),
+                  ),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
   }
 
   Widget _header(BuildContext context, String label, String? cityId) => Container(
-        decoration: BoxDecoration(
-          gradient: AppGradients.header,
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+    decoration: BoxDecoration(
+      gradient: AppGradients.header,
+      borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+    ),
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          UserLocation.instance.checking ? tr('Finding your location…') : tr('Showing restaurants in'),
+          style: const TextStyle(color: Colors.white70),
         ),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(UserLocation.instance.checking ? tr('Finding your location…') : tr('Showing restaurants in'),
-              style: const TextStyle(color: Colors.white70)),
-          Row(children: [
+        Row(
+          children: [
             Expanded(
               child: Semantics(
                 button: true,
                 hint: tr('Check my location again'),
                 child: InkWell(
                   onTap: UserLocation.instance.checking ? null : () => checkUserCity(context),
-                  child: Row(children: [
-                    const Icon(Icons.place, color: Colors.white),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(label,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.place, color: Colors.white),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          label,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-                    ),
-                    const SizedBox(width: 6),
-                    UserLocation.instance.checking
-                        ? const SizedBox(
-                            width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.my_location, color: Colors.white, size: 20),
-                  ]),
+                          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      UserLocation.instance.checking
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Icon(Icons.my_location, color: Colors.white, size: 20),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -211,39 +240,43 @@ class HomeTab extends StatelessWidget {
               icon: const Icon(Icons.map_outlined, size: 18),
               label: Text(tr('Map')),
             ),
-          ]),
-          const SizedBox(height: 12),
-          Material(
-            color: AppColors.surface,
+          ],
+        ),
+        const SizedBox(height: 12),
+        Material(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
             borderRadius: BorderRadius.circular(14),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => Shell.openSearch(context, null),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                child: Row(children: [
+            onTap: () => Shell.openSearch(context, null),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              child: Row(
+                children: [
                   Icon(Icons.search, color: AppColors.textSecondary),
                   SizedBox(width: 10),
                   Expanded(
-                      child: Text(tr('Search restaurants or food…'),
-                          style: TextStyle(color: AppColors.textSecondary))),
-                ]),
+                    child: Text(tr('Search restaurants or food…'), style: TextStyle(color: AppColors.textSecondary)),
+                  ),
+                ],
               ),
             ),
           ),
-        ]),
-      );
+        ),
+      ],
+    ),
+  );
 
   Widget _restaurantStrip(BuildContext context, List<Restaurant> list) => SizedBox(
-        height: 240,
-        child: ListView.builder(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          itemCount: list.length,
-          itemBuilder: (context, i) => RestaurantCompactCard(list[i],
-              onTap: () => RestaurantDetailsScreen.open(context, list[i].restaurantId)),
-        ),
-      );
+    height: 240,
+    child: ListView.builder(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      itemCount: list.length,
+      itemBuilder: (context, i) =>
+          RestaurantCompactCard(list[i], onTap: () => RestaurantDetailsScreen.open(context, list[i].restaurantId)),
+    ),
+  );
 
   Widget _banner({
     required IconData icon,
@@ -253,25 +286,36 @@ class HomeTab extends StatelessWidget {
     required Gradient background,
     required Color color,
     required VoidCallback onTap,
-  }) =>
-      Container(
-        margin: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(gradient: background, borderRadius: BorderRadius.circular(18)),
-        child: Row(children: [
-          Icon(icon, size: 44, color: color),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color)),
+  }) => Container(
+    margin: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(gradient: background, borderRadius: BorderRadius.circular(18)),
+    child: Row(
+      children: [
+        Icon(icon, size: 44, color: color),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color),
+              ),
               const SizedBox(height: 4),
               Text(body),
               const SizedBox(height: 8),
-              FilledButton(style: color == AppColors.secondary ? gradientButtonStyle(AppGradients.rider) : null, onPressed: onTap, child: Text(action)),
-            ]),
+              FilledButton(
+                style: color == AppColors.secondary ? gradientButtonStyle(AppGradients.rider) : null,
+                onPressed: onTap,
+                child: Text(action),
+              ),
+            ],
           ),
-        ]),
-      );
+        ),
+      ],
+    ),
+  );
 }
 
 class _CategoryBubble extends StatelessWidget {
@@ -283,35 +327,42 @@ class _CategoryBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: SizedBox(
-          width: 82,
-          child: Column(children: [
-            Container(
-              width: 60,
-              height: 60,
-              alignment: Alignment.center,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(gradient: AppGradients.soft, shape: BoxShape.circle),
-              // The admin's category picture when set, otherwise the emoji.
-              child: notBlank(imageUrl)
-                  ? Image.network(imageUrl!,
-                      width: 60,
-                      height: 60,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Text(CategoryIcons.forCategory(name), style: const TextStyle(fontSize: 28)))
-                  : Text(CategoryIcons.forCategory(name), style: const TextStyle(fontSize: 28)),
-            ),
-            const SizedBox(height: 6),
-            Text(name,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12)),
-          ]),
-        ),
-      );
+    borderRadius: BorderRadius.circular(12),
+    onTap: onTap,
+    child: SizedBox(
+      width: 82,
+      child: Column(
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            alignment: Alignment.center,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(gradient: AppGradients.soft, shape: BoxShape.circle),
+            // The admin's category picture when set, otherwise the emoji.
+            child: notBlank(imageUrl)
+                ? Image.network(
+                    imageUrl!,
+                    width: 60,
+                    height: 60,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        Text(CategoryIcons.forCategory(name), style: const TextStyle(fontSize: 28)),
+                  )
+                : Text(CategoryIcons.forCategory(name), style: const TextStyle(fontSize: 28)),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _DishCard extends StatelessWidget {
@@ -322,28 +373,39 @@ class _DishCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 170,
-        child: Card(
-          margin: const EdgeInsetsDirectional.fromSTEB(4, 4, 8, 8),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(CategoryIcons.forMenuItem(dish.name, dish.section), style: const TextStyle(fontSize: 26)),
-                const SizedBox(height: 4),
-                Text(dish.name,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
-                Text(restaurantCount(dish.restaurantCount),
-                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                Text('${DishStats.priceRange(dish)}${dish.estimated ? ' ${tr('(est.)')}' : ''}',
-                    style: TextStyle(fontSize: 12.5, color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
-              ]),
-            ),
+    width: 170,
+    child: Card(
+      margin: const EdgeInsetsDirectional.fromSTEB(4, 4, 8, 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(CategoryIcons.forMenuItem(dish.name, dish.section), style: const TextStyle(fontSize: 26)),
+              const SizedBox(height: 4),
+              Text(
+                dish.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              Text(
+                restaurantCount(dish.restaurantCount),
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+              Text(
+                '${DishStats.priceRange(dish)}${dish.estimated ? ' ${tr('(est.)')}' : ''}',
+                style: TextStyle(fontSize: 12.5, color: AppColors.primaryDark, fontWeight: FontWeight.w600),
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// The last order sent on WhatsApp (for a day after sending): what, when, and quick follow-ups.
@@ -356,6 +418,104 @@ class _LastOrderCard extends StatefulWidget {
 
 class _LastOrderCardState extends State<_LastOrderCard> {
   Timer? _tick;
+
+  /// The restaurant's answer, followed live (one subscription per order request).
+  Stream<OrderRequest?>? _answer;
+  String? _answerId;
+
+  Stream<OrderRequest?> _answerFor(String id) {
+    if (_answerId != id || _answer == null) {
+      _answerId = id;
+      _answer = OrderRequests.watch(id);
+    }
+    return _answer!;
+  }
+
+  /// The two steps and the hint under them. No order request = WhatsApp only (the restaurant has
+  /// no owner login); otherwise waiting, confirmed (with the ready time) or declined.
+  Widget _status(BuildContext context, LastOrderRecord o, Widget Function(String, Color, Color) step) {
+    Widget row(Widget second, Color line) => Row(
+      children: [
+        step(tr('✓ Sent on WhatsApp'), AppColors.secondaryContainer, AppColors.secondary),
+        Expanded(
+          child: Container(height: 2, margin: const EdgeInsets.symmetric(horizontal: 6), color: line),
+        ),
+        second,
+      ],
+    );
+    Widget hint(String text) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(text, style: TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary)),
+    );
+    final restaurant = o.restaurantName.isEmpty ? tr('the restaurant') : o.restaurantName;
+    final whatsAppOnly = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row(step(tr('Restaurant confirms'), AppColors.primaryContainer, AppColors.primaryDark), AppColors.outline),
+        hint(tr('The restaurant replies on WhatsApp to confirm your order and delivery time.')),
+      ],
+    );
+    final id = LastOrder.instance.requestId;
+    if (id == null || !Backend.isConfigured) return whatsAppOnly;
+    return StreamBuilder<OrderRequest?>(
+      stream: _answerFor(id),
+      builder: (context, snap) {
+        if (snap.hasError) return whatsAppOnly;
+        final r = snap.data;
+        // Seen here: the background check won't announce it again.
+        if (r != null && !r.isWaiting) OrderAlerts.answerSeen(r.status);
+        if (r != null && r.isConfirmed) {
+          final green = RiderColors.onlineText(context);
+          final readyAt = r.readyAt;
+          final time = readyAt == null
+              ? null
+              : MaterialLocalizations.of(context).formatTimeOfDay(
+                  TimeOfDay.fromDateTime(readyAt),
+                  alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+                );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row(step(tr('✓ Confirmed'), RiderColors.onlineContainer(context), green), green),
+              hint(
+                time == null
+                    ? trf('🎉 {restaurant} confirmed your order.', {'restaurant': restaurant})
+                    : trf('🎉 {restaurant} confirmed your order. Ready in about {n} min (around {time}).', {
+                        'restaurant': restaurant,
+                        'n': r.readyInMinutes,
+                        'time': time,
+                      }),
+              ),
+            ],
+          );
+        }
+        if (r != null && r.isDeclined) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row(step(tr('Not accepted'), AppColors.surfaceVariant, AppColors.textSecondary), AppColors.textSecondary),
+              hint(
+                trf('{restaurant} can’t take this order right now. Call them, or order from another restaurant.', {
+                  'restaurant': restaurant,
+                }),
+              ),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            row(step(tr('⏳ Waiting'), AppColors.primaryContainer, AppColors.primaryDark), AppColors.outline),
+            hint(
+              trf('{restaurant} confirms your order here in the app. You’ll see it on this card as soon as they do.', {
+                'restaurant': restaurant,
+              }),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   @override
   void initState() {
@@ -375,33 +535,43 @@ class _LastOrderCardState extends State<_LastOrderCard> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: LastOrder.instance,
-        builder: (context, _) {
-          final now = DateTime.now();
-          final o = LastOrder.instance.current(now);
-          if (o == null) return const SizedBox.shrink();
-          final time = MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(o.sentAt),
-              alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
-          final hasWhatsApp = notBlank(o.whatsapp);
-          final hasPhone = notBlank(o.phone);
-          Widget step(String text, Color background, Color color) => Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(20)),
-                child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color)),
-              );
-          return Card(
-            margin: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: AppColors.primary, width: 1.5),
-            ),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 8, 6),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(children: [
+    listenable: LastOrder.instance,
+    builder: (context, _) {
+      final now = DateTime.now();
+      final o = LastOrder.instance.current(now);
+      if (o == null) return const SizedBox.shrink();
+      final time = MaterialLocalizations.of(context).formatTimeOfDay(
+        TimeOfDay.fromDateTime(o.sentAt),
+        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+      );
+      final hasWhatsApp = notBlank(o.whatsapp);
+      final hasPhone = notBlank(o.phone);
+      Widget step(String text, Color background, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(20)),
+        child: Text(
+          text,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color),
+        ),
+      );
+      return Card(
+        margin: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: AppColors.primary, width: 1.5),
+        ),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 8, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
                   Expanded(
-                    child: Text(tr('YOUR ORDER'),
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                    child: Text(
+                      tr('YOUR ORDER'),
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary),
+                    ),
                   ),
                   IconButton(
                     tooltip: tr('Hide this order'),
@@ -412,77 +582,90 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                     },
                     icon: Icon(Icons.close, size: 20, color: AppColors.textSecondary),
                   ),
-                ]),
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Row(children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(gradient: AppGradients.soft, shape: BoxShape.circle),
-                        child: const ExcludeSemantics(child: Text('🧾', style: TextStyle(fontSize: 22))),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(o.restaurantName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-                          const SizedBox(height: 2),
-                          Text(LastOrder.metaText(o, now, time),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-                        ]),
-                      ),
-                    ]),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(gradient: AppGradients.soft, shape: BoxShape.circle),
+                          child: const ExcludeSemantics(child: Text('🧾', style: TextStyle(fontSize: 22))),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                o.restaurantName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                LastOrder.metaText(o, now, time),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 10),
-                    Text(o.lines.join('\n'),
-                        maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.3)),
+                    Text(
+                      o.lines.join('\n'),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(height: 1.3),
+                    ),
                     if (RiderSafety.isValidPickupCode(o.pickupCode)) ...[
                       const SizedBox(height: 8),
-                      Text(trf('Pickup code: {code} · tell it only to your rider', {'code': o.pickupCode}),
-                          style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
+                      Text(
+                        trf('Pickup code: {code} · tell it only to your rider', {'code': o.pickupCode}),
+                        style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark),
+                      ),
                     ],
                     const SizedBox(height: 12),
-                    // Progress: sent → restaurant confirms on WhatsApp
-                    Row(children: [
-                      step(tr('✓ Sent on WhatsApp'), AppColors.secondaryContainer, AppColors.secondary),
-                      Expanded(
-                        child: Container(
-                            height: 2, margin: const EdgeInsets.symmetric(horizontal: 6), color: AppColors.outline),
-                      ),
-                      step(tr('Restaurant confirms'), AppColors.primaryContainer, AppColors.primaryDark),
-                    ]),
-                    const SizedBox(height: 8),
-                    Text(tr('The restaurant replies on WhatsApp to confirm your order and delivery time.'),
-                        style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                    // Progress: sent → the restaurant confirms (in the app, live, or on WhatsApp)
+                    _status(context, o, step),
                     if (hasWhatsApp || hasPhone) ...[
                       const SizedBox(height: 12),
-                      Row(children: [
-                        if (hasWhatsApp)
-                          Expanded(
-                            child: FilledButton.icon(
-                              style: gradientButtonStyle(AppGradients.rider),
-                              onPressed: () => Contact.whatsApp(context, o.whatsapp, LastOrder.askMessage(time)),
-                              icon: const Icon(Icons.chat),
-                              label: Text(tr('Ask for update')),
+                      Row(
+                        children: [
+                          if (hasWhatsApp)
+                            Expanded(
+                              child: FilledButton.icon(
+                                style: gradientButtonStyle(AppGradients.rider),
+                                onPressed: () => Contact.whatsApp(context, o.whatsapp, LastOrder.askMessage(time)),
+                                icon: const Icon(Icons.chat),
+                                label: Text(tr('Ask for update')),
+                              ),
                             ),
-                          ),
-                        if (hasWhatsApp && hasPhone) const SizedBox(width: 10),
-                        if (hasPhone)
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed: () => Contact.dial(context, o.phone),
-                              icon: const Icon(Icons.call),
-                              label: Text(tr('Call')),
+                          if (hasWhatsApp && hasPhone) const SizedBox(width: 10),
+                          if (hasPhone)
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: () => Contact.dial(context, o.phone),
+                                icon: const Icon(Icons.call),
+                                label: Text(tr('Call')),
+                              ),
                             ),
-                          ),
-                      ]),
+                        ],
+                      ),
                     ],
                     Center(
                       child: TextButton.icon(
@@ -491,11 +674,13 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                         label: Text(tr('Order again')),
                       ),
                     ),
-                  ]),
+                  ],
                 ),
-              ]),
-            ),
-          );
-        },
+              ),
+            ],
+          ),
+        ),
       );
+    },
+  );
 }

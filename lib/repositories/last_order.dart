@@ -55,10 +55,14 @@ class LastOrder extends ChangeNotifier {
   static const _kTotal = 'last_order.total';
   static const _kSent = 'last_order.sentAt';
   static const _kDismissed = 'last_order.dismissed';
+  static const _kRequest = 'last_order.requestId';
+  static const _kNotified = 'last_order.notifiedStatus';
   static const _kCode = 'last_order.pickupCode';
 
   LastOrderRecord? _record;
   bool _dismissed = false;
+  String? _requestId;
+  String _notified = '';
   bool _loaded = false;
 
   /// Reads the saved order once.
@@ -83,6 +87,8 @@ class LastOrder extends ChangeNotifier {
       pickupCode: p.getString(_kCode),
     );
     _dismissed = p.getBool(_kDismissed) ?? false;
+    _requestId = p.getString(_kRequest);
+    _notified = p.getString(_kNotified) ?? '';
     notifyListeners();
   }
 
@@ -120,6 +126,8 @@ class LastOrder extends ChangeNotifier {
     );
     _dismissed = false;
     _loaded = true;
+    _requestId = null;
+    _notified = '';
     notifyListeners();
     final p = await SharedPreferences.getInstance();
     await p.setString(_kId, restaurantId);
@@ -132,6 +140,8 @@ class LastOrder extends ChangeNotifier {
     await p.setInt(_kSent, sentAt.millisecondsSinceEpoch);
     await p.setBool(_kDismissed, false);
     await _setOrRemove(p, _kCode, pickupCode);
+    await p.remove(_kRequest);
+    await p.remove(_kNotified);
     return sentAt;
   }
 
@@ -145,9 +155,38 @@ class LastOrder extends ChangeNotifier {
 
   /// "\n\nMy order from Tandoori House: pickup code 4821 (…)".
   static String pickupLineFor(String restaurantName, String code) => trf(
-      '\n\nMy order from {restaurant}: pickup code {code} '
-      '(the restaurant gives the food only to the rider who tells this code).',
-      {'restaurant': restaurantName.isEmpty ? tr('the restaurant') : restaurantName, 'code': code});
+    '\n\nMy order from {restaurant}: pickup code {code} '
+    '(the restaurant gives the food only to the rider who tells this code).',
+    {'restaurant': restaurantName.isEmpty ? tr('the restaurant') : restaurantName, 'code': code},
+  );
+
+  /// The order request the restaurant confirms in the app for the last order, or null (WhatsApp only).
+  String? get requestId => _requestId;
+
+  /// The restaurant's answer already announced for the last order ('' = none yet).
+  String get notifiedStatus => _notified;
+
+  /// Links the order sent at [sentAt] to its order request (if it's still the last order).
+  Future<void> setRequestId(DateTime sentAt, String id) async {
+    if (_record?.sentAt != sentAt) return;
+    _requestId = id;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kRequest, id);
+  }
+
+  Future<void> setNotifiedStatus(String status) async {
+    if (_notified == status) return;
+    _notified = status;
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kNotified, status);
+  }
+
+  /// The last order (sent in the last day, even if its card was hidden), or null. Call after [load].
+  LastOrderRecord? recent(DateTime now) {
+    final r = _record;
+    return r != null && isShowable(r.sentAt, false, now) ? r : null;
+  }
 
   Future<void> dismiss() async {
     _dismissed = true;
@@ -186,6 +225,8 @@ class LastOrder extends ChangeNotifier {
 
   /// The "Ask for update" WhatsApp message.
   static String askMessage(String time) => trf(
-      'Assalam-o-Alaikum, I sent an order on City Food Cart at {time}. '
-      'Could you please confirm it and tell me the delivery time?', {'time': time});
+    'Assalam-o-Alaikum, I sent an order on City Food Cart at {time}. '
+    'Could you please confirm it and tell me the delivery time?',
+    {'time': time},
+  );
 }

@@ -13,8 +13,7 @@ const Map<String, String> urPart3 = {
   'Something went wrong': 'کچھ غلط ہو گیا',
   'This build of the app isn’t connected to Firebase, so registrations can’t be sent. Your answers are still on the form.':
       'ایپ کا یہ ورژن Firebase سے منسلک نہیں، اس لیے رجسٹریشن نہیں بھیجی جا سکتی۔ آپ کے جوابات فارم میں محفوظ ہیں۔',
-  'Couldn’t submit: {error}\n\nCheck your internet connection and try again. Your answers are still on the form.':
-      'نہیں بھیجا جا سکا: {error}\n\nاپنا انٹرنیٹ کنکشن چیک کریں اور دوبارہ کوشش کریں۔ آپ کے جوابات فارم میں محفوظ ہیں۔',
+  'Couldn’t submit: {error}\n\nCheck your internet connection and try again. Your answers are still on the form.': 'نہیں بھیجا جا سکا: {error}\n\nاپنا انٹرنیٹ کنکشن چیک کریں اور دوبارہ کوشش کریں۔ آپ کے جوابات فارم میں محفوظ ہیں۔',
   'OK': 'OK',
   'Photo couldn’t be uploaded': 'تصویر اپ لوڈ نہیں ہو سکی',
   'Photos couldn’t be uploaded': 'تصاویر اپ لوڈ نہیں ہو سکیں',
@@ -33,15 +32,12 @@ const Map<String, String> urPart3 = {
   'Opens at': 'کھلنے کا وقت',
   'Closes at': 'بند ہونے کا وقت',
   'Registration submitted': 'رجسٹریشن بھیج دی گئی',
-  'Thank you! City Food Cart will review your restaurant. It appears in the app once approved. You can check the status in More → My Restaurant Registration.':
-      'شکریہ! City Food Cart آپ کے ریسٹورنٹ کا جائزہ لے گا۔ منظوری کے بعد یہ ایپ میں نظر آئے گا۔ آپ مزید → میری ریسٹورنٹ رجسٹریشن میں اسٹیٹس دیکھ سکتے ہیں۔',
+  'Thank you! City Food Cart will review your restaurant. It appears in the app once approved. You can check the status in More → My Restaurant Registration.': 'شکریہ! City Food Cart آپ کے ریسٹورنٹ کا جائزہ لے گا۔ منظوری کے بعد یہ ایپ میں نظر آئے گا۔ آپ مزید → میری ریسٹورنٹ رجسٹریشن میں اسٹیٹس دیکھ سکتے ہیں۔',
   'Register Your Restaurant': 'اپنا ریسٹورنٹ رجسٹر کریں',
   'Add restaurant': 'ریسٹورنٹ شامل کریں',
   'Edit restaurant': 'ریسٹورنٹ میں تبدیلی',
-  'Fill in only what you know for sure. Unknown hours, phone numbers or delivery can stay empty — the app then asks customers to contact the restaurant.':
-      'صرف وہی بھریں جو آپ کو یقینی معلوم ہو۔ نامعلوم اوقات، فون نمبر یا ڈیلیوری خالی چھوڑ سکتے ہیں — پھر ایپ کسٹمرز کو ریسٹورنٹ سے رابطہ کرنے کا کہے گی۔',
-  'City Food Cart checks every restaurant before it appears in the app. Customers will call or WhatsApp you directly to order — the app does not take orders or payments.':
-      'City Food Cart ہر ریسٹورنٹ کو ایپ میں دکھانے سے پہلے چیک کرتا ہے۔ کسٹمر آرڈر کے لیے آپ کو براہ راست کال یا WhatsApp کریں گے — ایپ آرڈر یا ادائیگی نہیں لیتی۔',
+  'Fill in only what you know for sure. Unknown hours, phone numbers or delivery can stay empty — the app then asks customers to contact the restaurant.': 'صرف وہی بھریں جو آپ کو یقینی معلوم ہو۔ نامعلوم اوقات، فون نمبر یا ڈیلیوری خالی چھوڑ سکتے ہیں — پھر ایپ کسٹمرز کو ریسٹورنٹ سے رابطہ کرنے کا کہے گی۔',
+  'City Food Cart checks every restaurant before it appears in the app. Customers will call or WhatsApp you directly to order — the app does not take orders or payments.': 'City Food Cart ہر ریسٹورنٹ کو ایپ میں دکھانے سے پہلے چیک کرتا ہے۔ کسٹمر آرڈر کے لیے آپ کو براہ راست کال یا WhatsApp کریں گے — ایپ آرڈر یا ادائیگی نہیں لیتی۔',
   'Photos (optional)': 'تصاویر (اختیاری)',
   'Logo': 'لوگو',
   'Cover photo': 'کور تصویر',
@@ -105,21 +101,18 @@ const Map<String, String> urPart3 = {
   'Confirmation link sent': 'تصدیقی لنک بھیج دیا گیا',
   'Couldn’t send: {error}': 'نہیں بھیجا جا سکا: {error}',
   'Couldn’t load your restaurants: {error}': 'آپ کے ریسٹورنٹس لوڈ نہیں ہو سکے: {error}',
-  'Log in with the email your restaurant was registered with to update its menu, prices, photos and details.':
-      'مینو، قیمتیں، تصاویر اور تفصیلات اپ ڈیٹ کرنے کے لیے اسی email سے لاگ ان کریں جس سے آپ کا ریسٹورنٹ رجسٹر ہوا تھا۔',
+  'Log in with the email your restaurant was registered with to update its menu, prices, photos and details.': 'مینو، قیمتیں، تصاویر اور تفصیلات اپ ڈیٹ کرنے کے لیے اسی email سے لاگ ان کریں جس سے آپ کا ریسٹورنٹ رجسٹر ہوا تھا۔',
   'Email': 'Email',
   'Password': 'پاس ورڈ',
   'Log in': 'لاگ ان',
   'Create owner login': 'مالک لاگ ان بنائیں',
   'Forgot password?': 'پاس ورڈ بھول گئے؟',
-  'We sent a confirmation link to {email}.\n\nOpen that email (check Spam too), tap the link, then come back and tap “I’ve confirmed my email”.':
-      'ہم نے {email} پر تصدیقی لنک بھیجا ہے۔\n\nوہ email کھولیں (Spam بھی دیکھیں)، لنک پر ٹیپ کریں، پھر واپس آ کر “میں نے email کی تصدیق کر دی” پر ٹیپ کریں۔',
+  'We sent a confirmation link to {email}.\n\nOpen that email (check Spam too), tap the link, then come back and tap “I’ve confirmed my email”.': 'ہم نے {email} پر تصدیقی لنک بھیجا ہے۔\n\nوہ email کھولیں (Spam بھی دیکھیں)، لنک پر ٹیپ کریں، پھر واپس آ کر “میں نے email کی تصدیق کر دی” پر ٹیپ کریں۔',
   'I’ve confirmed my email': 'میں نے email کی تصدیق کر دی',
   'Resend link': 'لنک دوبارہ بھیجیں',
   'Signed in as {email}': 'بطور {email} سائن اِن',
   'My restaurants': 'میرے ریسٹورنٹس',
-  'No restaurant is linked to this email yet. Register your restaurant with this email (More → Register your restaurant), or ask City Food Cart to add this email to your listing.':
-      'اس email سے ابھی کوئی ریسٹورنٹ منسلک نہیں۔ اسی email سے اپنا ریسٹورنٹ رجسٹر کریں (مزید → اپنا ریسٹورنٹ رجسٹر کریں)، یا City Food Cart سے کہیں کہ یہ email آپ کی لسٹنگ میں شامل کرے۔',
+  'No restaurant is linked to this email yet. Register your restaurant with this email (More → Register your restaurant), or ask City Food Cart to add this email to your listing.': 'اس email سے ابھی کوئی ریسٹورنٹ منسلک نہیں۔ اسی email سے اپنا ریسٹورنٹ رجسٹر کریں (مزید → اپنا ریسٹورنٹ رجسٹر کریں)، یا City Food Cart سے کہیں کہ یہ email آپ کی لسٹنگ میں شامل کرے۔',
   'Edit info': 'معلومات بدلیں',
   'Edit menu': 'مینو بدلیں',
   'Post a deal': 'ڈیل پوسٹ کریں',
@@ -140,8 +133,7 @@ const Map<String, String> urPart3 = {
   'Thanks! It will appear in News once City Food Cart approves it.':
       'شکریہ! City Food Cart کی منظوری کے بعد یہ خبروں میں نظر آئے گی۔',
   'Deal from {restaurant}': '{restaurant} کی ڈیل',
-  'City Food Cart checks your deal, then shows it in News for your city and notifies customers there.':
-      'City Food Cart آپ کی ڈیل چیک کرے گا، پھر اسے آپ کے شہر کی خبروں میں دکھائے گا اور وہاں کے کسٹمرز کو اطلاع دے گا۔',
+  'City Food Cart checks your deal, then shows it in News for your city and notifies customers there.': 'City Food Cart آپ کی ڈیل چیک کرے گا، پھر اسے آپ کے شہر کی خبروں میں دکھائے گا اور وہاں کے کسٹمرز کو اطلاع دے گا۔',
   'Deal title, e.g. 20% off all pizzas this weekend': 'ڈیل کا عنوان، مثلاً اس ویک اینڈ تمام پیزا پر 20% رعایت',
   'Add a short title': 'مختصر عنوان لکھیں',
   'Details: what, price, dates, conditions': 'تفصیل: کیا، قیمت، تاریخیں، شرائط',
@@ -235,8 +227,7 @@ const Map<String, String> urPart3 = {
   'Restaurants & menus': 'ریسٹورنٹس & مینو',
   'Delivery riders': 'ڈیلیوری رائیڈرز',
   'News posts': 'خبروں کی پوسٹس',
-  'Copy the bundled cities, categories, the Hasilpur restaurants and their sample menus into Firestore. Running it again updates the same entries (no duplicates) — but it also resets any edits made to those restaurants and dishes.':
-      'ایپ میں موجود شہر، کیٹیگریز، حاصل پور کے ریسٹورنٹس اور ان کے نمونہ مینو Firestore میں کاپی کریں۔ دوبارہ چلانے سے وہی اندراجات اپ ڈیٹ ہوتے ہیں (کوئی ڈپلیکیٹ نہیں) — لیکن ان ریسٹورنٹس اور کھانوں میں کی گئی تبدیلیاں بھی ختم ہو جاتی ہیں۔',
+  'Copy the bundled cities, categories, the Hasilpur restaurants and their sample menus into Firestore. Running it again updates the same entries (no duplicates) — but it also resets any edits made to those restaurants and dishes.': 'ایپ میں موجود شہر، کیٹیگریز، حاصل پور کے ریسٹورنٹس اور ان کے نمونہ مینو Firestore میں کاپی کریں۔ دوبارہ چلانے سے وہی اندراجات اپ ڈیٹ ہوتے ہیں (کوئی ڈپلیکیٹ نہیں) — لیکن ان ریسٹورنٹس اور کھانوں میں کی گئی تبدیلیاں بھی ختم ہو جاتی ہیں۔',
   'Importing…': 'امپورٹ ہو رہا ہے…',
   'Import starter data': 'ابتدائی ڈیٹا امپورٹ کریں',
 
@@ -283,14 +274,12 @@ const Map<String, String> urPart3 = {
 
   // ---- Administrator: cities and categories ----
   'Delete {city}?': '{city} ڈیلیٹ کریں؟',
-  'The city will be removed from the app, together with the restaurants and cafés added to it from the map. This can’t be undone.\n\nTo hide it for now instead, switch it Off.':
-      'یہ شہر ایپ سے ہٹا دیا جائے گا، ساتھ ہی نقشے سے شامل کیے گئے اس کے ریسٹورنٹس اور کیفے بھی۔ یہ واپس نہیں ہو سکتا۔\n\nفی الحال چھپانے کے لیے اسے آف کر دیں۔',
+  'The city will be removed from the app, together with the restaurants and cafés added to it from the map. This can’t be undone.\n\nTo hide it for now instead, switch it Off.': 'یہ شہر ایپ سے ہٹا دیا جائے گا، ساتھ ہی نقشے سے شامل کیے گئے اس کے ریسٹورنٹس اور کیفے بھی۔ یہ واپس نہیں ہو سکتا۔\n\nفی الحال چھپانے کے لیے اسے آف کر دیں۔',
   '{city} deleted': '{city} ڈیلیٹ ہو گیا',
   'Can’t delete {city} yet': '{city} ابھی ڈیلیٹ نہیں ہو سکتا',
   '{n} restaurant registered by its owner is listed in this city. Move or delete it in Restaurants & menus first.':
       'اس شہر میں {n} ریسٹورنٹ ہے جو اس کے مالک نے رجسٹر کیا ہے۔ پہلے اسے ریسٹورنٹس & مینو میں منتقل یا ڈیلیٹ کریں۔',
-  '{n} restaurants registered by their owners are listed in this city. Move or delete them in Restaurants & menus first.':
-      'اس شہر میں {n} ریسٹورنٹس ہیں جو ان کے مالکان نے رجسٹر کیے ہیں۔ پہلے انہیں ریسٹورنٹس & مینو میں منتقل یا ڈیلیٹ کریں۔',
+  '{n} restaurants registered by their owners are listed in this city. Move or delete them in Restaurants & menus first.': 'اس شہر میں {n} ریسٹورنٹس ہیں جو ان کے مالکان نے رجسٹر کیے ہیں۔ پہلے انہیں ریسٹورنٹس & مینو میں منتقل یا ڈیلیٹ کریں۔',
   'Finding restaurants in {city}…': '{city} میں ریسٹورنٹس تلاش ہو رہے ہیں…',
   'Looking up restaurants, fast food places and cafés on OpenStreetMap. This can take up to a minute.':
       'OpenStreetMap پر ریسٹورنٹس، فاسٹ فوڈ اور کیفے تلاش کیے جا رہے ہیں۔ اس میں ایک منٹ تک لگ سکتا ہے۔',
@@ -314,8 +303,7 @@ const Map<String, String> urPart3 = {
       'کوآرڈینیٹس والا Google Maps لنک پیسٹ کریں، یا کوآرڈینیٹس لکھیں',
   'Switch On or Off to show or hide in the app. Tap a row to rename it.':
       'ایپ میں دکھانے یا چھپانے کے لیے On یا Off کریں۔ نام بدلنے کے لیے قطار پر ٹیپ کریں۔',
-  'Switch On or Off to show or hide in the app. Tap a row to rename it, and the bin to delete a city you added. A new city is filled automatically with the restaurants and cafés found on the map.':
-      'ایپ میں دکھانے یا چھپانے کے لیے On یا Off کریں۔ نام بدلنے کے لیے قطار پر ٹیپ کریں، اور اپنا شامل کیا ہوا شہر ڈیلیٹ کرنے کے لیے ڈسٹ بن پر۔ نیا شہر نقشے پر ملنے والے ریسٹورنٹس اور کیفے سے خود بخود بھر جاتا ہے۔',
+  'Switch On or Off to show or hide in the app. Tap a row to rename it, and the bin to delete a city you added. A new city is filled automatically with the restaurants and cafés found on the map.': 'ایپ میں دکھانے یا چھپانے کے لیے On یا Off کریں۔ نام بدلنے کے لیے قطار پر ٹیپ کریں، اور اپنا شامل کیا ہوا شہر ڈیلیٹ کرنے کے لیے ڈسٹ بن پر۔ نیا شہر نقشے پر ملنے والے ریسٹورنٹس اور کیفے سے خود بخود بھر جاتا ہے۔',
 
   // ---- Administrator: restaurants and riders ----
   'Pending': 'زیر التوا',
@@ -333,8 +321,7 @@ const Map<String, String> urPart3 = {
   'Delete restaurant?': 'ریسٹورنٹ ڈیلیٹ کریں؟',
   '{name} and all of its dishes will be removed permanently. This can’t be undone.':
       '{name} اور اس کے تمام کھانے مستقل طور پر ہٹا دیے جائیں گے۔ یہ واپس نہیں ہو سکتا۔',
-  'The built-in Hasilpur restaurants aren’t in Firestore yet. Open the dashboard once to import them, then they appear here.':
-      'حاصل پور کے بلٹ اِن ریسٹورنٹس ابھی Firestore میں نہیں ہیں۔ انہیں امپورٹ کرنے کے لیے ایک بار ڈیش بورڈ کھولیں، پھر وہ یہاں نظر آئیں گے۔',
+  'The built-in Hasilpur restaurants aren’t in Firestore yet. Open the dashboard once to import them, then they appear here.': 'حاصل پور کے بلٹ اِن ریسٹورنٹس ابھی Firestore میں نہیں ہیں۔ انہیں امپورٹ کرنے کے لیے ایک بار ڈیش بورڈ کھولیں، پھر وہ یہاں نظر آئیں گے۔',
   'Nothing here.': 'یہاں کچھ نہیں۔',
   'Owner: {name}': 'مالک: {name}',
   'Featured': 'نمایاں',
@@ -362,9 +349,47 @@ const Map<String, String> urPart3 = {
   // Riders tab: the rider's own card
   'You': 'آپ',
   '👋 This is your profile. Customers see it like this.': '👋 یہ آپ کی پروفائل ہے۔ کسٹمرز اسے ایسے ہی دیکھتے ہیں۔',
-  '🟢 You’re online today, so customers know they can call you now.': '🟢 آپ آج آن لائن ہیں، کسٹمرز جانتے ہیں کہ ابھی آپ کو کال کر سکتے ہیں۔',
+  '🟢 You’re online today, so customers know they can call you now.':
+      '🟢 آپ آج آن لائن ہیں، کسٹمرز جانتے ہیں کہ ابھی آپ کو کال کر سکتے ہیں۔',
   '💡 Working today? Tap Manage my profile, then Go online for today, so customers see you first.': '💡 آج کام کر رہے ہیں؟ میری پروفائل سنبھالیں پر ٹیپ کریں، پھر آج کے لیے آن لائن ہوں، تاکہ کسٹمرز آپ کو پہلے دیکھیں۔',
   'Manage my profile': 'میری پروفائل سنبھالیں',
-  '☆ No ratings yet. They show here after customers rate you.': '☆ ابھی کوئی ریٹنگ نہیں۔ کسٹمرز کے ریٹ کرنے کے بعد یہاں نظر آئے گی۔',
+  '☆ No ratings yet. They show here after customers rate you.':
+      '☆ ابھی کوئی ریٹنگ نہیں۔ کسٹمرز کے ریٹ کرنے کے بعد یہاں نظر آئے گی۔',
   'Your profile isn’t in this list yet. It shows here once it’s approved and not paused, in its own city. Tap My rider profile to see its status.': 'آپ کی پروفائل ابھی اس فہرست میں نہیں ہے۔ منظوری کے بعد اور روکی نہ ہو تو یہ اپنے شہر میں یہاں نظر آئے گی۔ اسٹیٹس دیکھنے کے لیے میری رائیڈر پروفائل پر ٹیپ کریں۔',
+  // Orders confirmed in the app
+  'Call them, or order from another restaurant.': 'انہیں کال کریں، یا کسی اور ریسٹورنٹ سے آرڈر کریں۔',
+  'Can’t take it': 'نہیں لے سکتے',
+  'Can’t take order {code}?': 'آرڈر {code} نہیں لے سکتے؟',
+  'Confirm': 'کنفرم کریں',
+  'Confirm order {code}': 'آرڈر {code} کنفرم کریں',
+  'Confirmed. The customer can see it now.': 'کنفرم ہو گیا۔ کسٹمر اب اسے دیکھ سکتا ہے۔',
+  'Done. The customer can see your answer.': 'ہو گیا۔ کسٹمر آپ کا جواب دیکھ سکتا ہے۔',
+  'New orders': 'نئے آرڈرز',
+  'No new orders right now.': 'ابھی کوئی نیا آرڈر نہیں۔',
+  'Not accepted': 'قبول نہیں ہوا',
+  'Open the app to see your order.': 'اپنا آرڈر دیکھنے کے لیے ایپ کھولیں۔',
+  'Order {code} · {items} · {total}. Tap to confirm it.':
+      'آرڈر {code} · {items} · {total}۔ کنفرم کرنے کے لیے ٹیپ کریں۔',
+  'Order {code} · {restaurant}': 'آرڈر {code} · {restaurant}',
+  'Ready in about {n} min (around {time}).': 'تقریباً {n} منٹ میں تیار (تقریباً {time} تک)۔',
+  'Tap to see them and confirm.': 'دیکھنے اور کنفرم کرنے کے لیے ٹیپ کریں۔',
+  'The customer will see that you can’t take this order, so they can order somewhere else.':
+      'کسٹمر کو نظر آئے گا کہ آپ یہ آرڈر نہیں لے سکتے، تاکہ وہ کہیں اور سے آرڈر کر سکیں۔',
+  'When will it be ready?': 'یہ کب تک تیار ہوگا؟',
+  '{n} min': '{n} منٹ',
+  '{restaurant} can’t take this order right now. Call them, or order from another restaurant.':
+      '{restaurant} ابھی یہ آرڈر نہیں لے سکتا۔ انہیں کال کریں، یا کسی اور ریسٹورنٹ سے آرڈر کریں۔',
+  '{restaurant} can’t take your order': '{restaurant} آپ کا آرڈر نہیں لے سکتا',
+  '{restaurant} confirms your order here in the app. You’ll see it on this card as soon as they do.':
+      '{restaurant} آپ کا آرڈر یہیں ایپ میں کنفرم کرے گا۔ جیسے ہی وہ کریں گے، اس کارڈ پر نظر آ جائے گا۔',
+  '⏳ Waiting': '⏳ انتظار',
+  '✅ {restaurant} confirmed your order': '✅ {restaurant} نے آپ کا آرڈر کنفرم کر دیا',
+  '✓ Confirmed': '✓ کنفرم',
+  '🎉 {restaurant} confirmed your order.': '🎉 {restaurant} نے آپ کا آرڈر کنفرم کر دیا۔',
+  '🎉 {restaurant} confirmed your order. Ready in about {n} min (around {time}).':
+      '🎉 {restaurant} نے آپ کا آرڈر کنفرم کر دیا۔ تقریباً {n} منٹ میں تیار (تقریباً {time} تک)۔',
+  '💡 Orders customers send you on WhatsApp from the app show here. Match the order number with the WhatsApp message, tap Confirm and pick when it’ll be ready. The customer sees your answer at once. Keep this screen open at busy times: new orders appear with a sound.': '💡 کسٹمرز ایپ سے WhatsApp پر جو آرڈر بھیجتے ہیں وہ یہاں نظر آتے ہیں۔ آرڈر نمبر کو WhatsApp میسج سے ملائیں، کنفرم پر ٹیپ کریں اور تیاری کا وقت چنیں۔ کسٹمر کو آپ کا جواب فوراً نظر آ جاتا ہے۔ مصروف اوقات میں یہ اسکرین کھلی رکھیں: نئے آرڈر آواز کے ساتھ آتے ہیں۔',
+  '🧾 1 new order': '🧾 1 نیا آرڈر',
+  '🧾 New order for {restaurant}': '🧾 {restaurant} کے لیے نیا آرڈر',
+  '🧾 {n} new orders': '🧾 {n} نئے آرڈرز',
 };

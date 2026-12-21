@@ -7,6 +7,7 @@ import '../notifications/app_notifications.dart';
 import '../repositories/account_repository.dart';
 import '../repositories/last_order.dart';
 import '../repositories/order_cart.dart';
+import '../repositories/order_requests.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/rider_safety.dart';
@@ -84,35 +85,51 @@ class _OrderSheetState extends State<_OrderSheet> {
     // Pickup code: the restaurant gives the food only to the rider who tells it.
     final pickupCode = RiderSafety.newPickupCode();
     final message = c.message(
-        pricesEstimated: r.menuIsSample, note: _note.text, customerName: _customerName, pickupCode: pickupCode);
+      pricesEstimated: r.menuIsSample,
+      note: _note.text,
+      customerName: _customerName,
+      pickupCode: pickupCode,
+    );
     Contact.whatsApp(context, r.whatsappNumber, message);
     // For the order card on Home (this phone, guests too).
     final sentAt = DateTime.now();
-    LastOrder.instance.save(
-      restaurantId: r.restaurantId,
-      restaurantName: r.restaurantName,
-      phone: r.phoneNumber,
-      whatsapp: r.whatsappNumber,
-      cartLines: c.lines,
-      total: c.total,
-      pickupCode: pickupCode,
-      now: sentAt,
-    );
+    // Restaurants with an owner login confirm it in the app too; the order card follows.
+    final lines = List.of(c.lines);
+    final total = c.total;
+    LastOrder.instance
+        .save(
+          restaurantId: r.restaurantId,
+          restaurantName: r.restaurantName,
+          phone: r.phoneNumber,
+          whatsapp: r.whatsappNumber,
+          cartLines: lines,
+          total: total,
+          pickupCode: pickupCode,
+          now: sentAt,
+        )
+        .then((_) => OrderRequests.create(r, lines, total, pickupCode))
+        .then((id) {
+          if (id != null) LastOrder.instance.setRequestId(sentAt, id);
+        });
     // "Did they confirm?" 30 minutes later (replaces the reminder for an earlier order).
     AppNotifications.instance.scheduleOrderReminder(
       restaurantName: r.restaurantName ?? '',
       total: c.total,
       sentAt: sentAt,
-      time: MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(sentAt),
-          alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context)),
+      time: MaterialLocalizations.of(context).formatTimeOfDay(
+        TimeOfDay.fromDateTime(sentAt),
+        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+      ),
     );
     // Logged in: keep it in "My orders".
-    AccountRepository.instance.addOrder(PastOrder.toMap(
-      restaurantId: r.restaurantId,
-      restaurantName: r.restaurantName,
-      cartLines: [for (final l in c.lines) (name: l.item.itemName ?? '', quantity: l.quantity)],
-      total: c.total,
-    ));
+    AccountRepository.instance.addOrder(
+      PastOrder.toMap(
+        restaurantId: r.restaurantId,
+        restaurantName: r.restaurantName,
+        cartLines: [for (final l in c.lines) (name: l.item.itemName ?? '', quantity: l.quantity)],
+        total: c.total,
+      ),
+    );
     Navigator.pop(context);
   }
 
@@ -140,7 +157,10 @@ class _OrderSheetState extends State<_OrderSheet> {
               tr('Your order'),
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
             ),
-            Text(trf('from {restaurant}', {'restaurant': r.restaurantName ?? ''}), style: TextStyle(color: AppColors.textSecondary)),
+            Text(
+              trf('from {restaurant}', {'restaurant': r.restaurantName ?? ''}),
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
             const SizedBox(height: 12),
             for (final line in c.lines) _line(t, line),
             Divider(height: 17, color: AppColors.outline),
@@ -178,8 +198,10 @@ class _OrderSheetState extends State<_OrderSheet> {
             ),
             const SizedBox(height: 10),
             Text(
-              tr('WhatsApp opens with your order written for you. Check it, then tap send. The restaurant confirms '
-              'the final price and delivery. You pay them directly.'),
+              tr(
+                'WhatsApp opens with your order written for you. Check it, then tap send. The restaurant confirms '
+                'the final price and delivery. You pay them directly.',
+              ),
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 14),

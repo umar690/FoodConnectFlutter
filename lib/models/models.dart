@@ -45,6 +45,10 @@ class Restaurant {
   bool isFeatured;
   bool menuIsSample;
   String? ownerUid;
+
+  /// Whether the restaurant has an owner login (read only: never written back by the app), so it
+  /// can confirm orders in the app.
+  bool hasOwnerLogin;
   DateTime? createdAt;
 
   /// Where the listing came from: null (registered/admin) or [MapPlacesParser.sourceOsm].
@@ -74,6 +78,7 @@ class Restaurant {
     this.isFeatured = false,
     this.menuIsSample = false,
     this.ownerUid,
+    this.hasOwnerLogin = false,
     this.createdAt,
     this.source,
   });
@@ -86,60 +91,61 @@ class Restaurant {
   bool get isDeliveryConfirmed => deliveryAvailable == true;
 
   factory Restaurant.fromMap(String id, Map<String, dynamic> m) => Restaurant(
-        restaurantId: id,
-        restaurantName: _str(m['restaurantName']),
-        ownerName: _str(m['ownerName']),
-        cityId: _str(m['cityId']),
-        cityName: _str(m['cityName']),
-        area: _str(m['area']),
-        address: _str(m['address']),
-        category: _str(m['category']),
-        description: _str(m['description']),
-        phoneNumber: _str(m['phoneNumber']),
-        whatsappNumber: _str(m['whatsappNumber']),
-        openingTime: _str(m['openingTime']),
-        closingTime: _str(m['closingTime']),
-        deliveryAvailable: m['deliveryAvailable'] is bool ? m['deliveryAvailable'] as bool : null,
-        deliveryCharges: _doubleOrNull(m['deliveryCharges']),
-        logoUrl: _str(m['logoUrl']),
-        coverImageUrl: _str(m['coverImageUrl']),
-        latitude: _double(m['latitude']),
-        longitude: _double(m['longitude']),
-        approvalStatus: _str(m['approvalStatus']) ?? statusPending,
-        isFeatured: _bool(m['isFeatured']),
-        menuIsSample: _bool(m['menuIsSample']),
-        ownerUid: _str(m['ownerUid']),
-        createdAt: _date(m['createdAt']),
-        source: _str(m['source']),
-      );
+    restaurantId: id,
+    restaurantName: _str(m['restaurantName']),
+    ownerName: _str(m['ownerName']),
+    cityId: _str(m['cityId']),
+    cityName: _str(m['cityName']),
+    area: _str(m['area']),
+    address: _str(m['address']),
+    category: _str(m['category']),
+    description: _str(m['description']),
+    phoneNumber: _str(m['phoneNumber']),
+    whatsappNumber: _str(m['whatsappNumber']),
+    openingTime: _str(m['openingTime']),
+    closingTime: _str(m['closingTime']),
+    deliveryAvailable: m['deliveryAvailable'] is bool ? m['deliveryAvailable'] as bool : null,
+    deliveryCharges: _doubleOrNull(m['deliveryCharges']),
+    logoUrl: _str(m['logoUrl']),
+    coverImageUrl: _str(m['coverImageUrl']),
+    latitude: _double(m['latitude']),
+    longitude: _double(m['longitude']),
+    approvalStatus: _str(m['approvalStatus']) ?? statusPending,
+    isFeatured: _bool(m['isFeatured']),
+    menuIsSample: _bool(m['menuIsSample']),
+    ownerUid: _str(m['ownerUid']),
+    hasOwnerLogin: (_str(m['ownerEmail']) ?? '').trim().isNotEmpty,
+    createdAt: _date(m['createdAt']),
+    source: _str(m['source']),
+  );
 
   Map<String, dynamic> toMap() => {
-        'restaurantId': restaurantId,
-        'restaurantName': restaurantName,
-        'ownerName': ownerName,
-        'cityId': cityId,
-        'cityName': cityName,
-        'area': area,
-        'address': address,
-        'category': category,
-        'description': description,
-        'phoneNumber': phoneNumber,
-        'whatsappNumber': whatsappNumber,
-        'openingTime': openingTime,
-        'closingTime': closingTime,
-        'deliveryAvailable': deliveryAvailable,
-        'deliveryCharges': deliveryCharges,
-        'logoUrl': logoUrl,
-        'coverImageUrl': coverImageUrl,
-        'latitude': latitude,
-        'longitude': longitude,
-        'approvalStatus': approvalStatus,
-        'isFeatured': isFeatured,
-        'menuIsSample': menuIsSample,
-        'ownerUid': ownerUid,
-        'createdAt': createdAt,
-        'source': source,
-      };
+    'restaurantId': restaurantId,
+    'restaurantName': restaurantName,
+    'ownerName': ownerName,
+    'cityId': cityId,
+    'cityName': cityName,
+    'area': area,
+    'address': address,
+    'category': category,
+    'description': description,
+    'phoneNumber': phoneNumber,
+    'whatsappNumber': whatsappNumber,
+    'openingTime': openingTime,
+    'closingTime': closingTime,
+    'deliveryAvailable': deliveryAvailable,
+    'deliveryCharges': deliveryCharges,
+    'logoUrl': logoUrl,
+    'coverImageUrl': coverImageUrl,
+    'latitude': latitude,
+    'longitude': longitude,
+    'approvalStatus': approvalStatus,
+    'isFeatured': isFeatured,
+    'menuIsSample': menuIsSample,
+    'ownerUid': ownerUid,
+    'createdAt': createdAt,
+    'source': source,
+  };
 }
 
 class City {
@@ -153,22 +159,22 @@ class City {
   City(this.cityId, this.cityName, this.province, this.latitude, this.longitude, {this.isActive = true});
 
   factory City.fromMap(String id, Map<String, dynamic> m) => City(
-        id,
-        _str(m['cityName']) ?? id,
-        _str(m['province']) ?? '',
-        _double(m['latitude']),
-        _double(m['longitude']),
-        isActive: _bool(m['isActive'], true),
-      );
+    id,
+    _str(m['cityName']) ?? id,
+    _str(m['province']) ?? '',
+    _double(m['latitude']),
+    _double(m['longitude']),
+    isActive: _bool(m['isActive'], true),
+  );
 
   Map<String, dynamic> toMap() => {
-        'cityId': cityId,
-        'cityName': cityName,
-        'province': province,
-        'isActive': isActive,
-        'latitude': latitude,
-        'longitude': longitude,
-      };
+    'cityId': cityId,
+    'cityName': cityName,
+    'province': province,
+    'isActive': isActive,
+    'latitude': latitude,
+    'longitude': longitude,
+  };
 
   City copy() => City(cityId, cityName, province, latitude, longitude, isActive: isActive);
 }
@@ -182,18 +188,18 @@ class Category {
   Category(this.categoryId, this.categoryName, {this.categoryImage, this.isActive = true});
 
   factory Category.fromMap(String id, Map<String, dynamic> m) => Category(
-        id,
-        _str(m['categoryName']) ?? id,
-        categoryImage: _str(m['categoryImage']),
-        isActive: _bool(m['isActive'], true),
-      );
+    id,
+    _str(m['categoryName']) ?? id,
+    categoryImage: _str(m['categoryImage']),
+    isActive: _bool(m['isActive'], true),
+  );
 
   Map<String, dynamic> toMap() => {
-        'categoryId': categoryId,
-        'categoryName': categoryName,
-        'categoryImage': categoryImage,
-        'isActive': isActive,
-      };
+    'categoryId': categoryId,
+    'categoryName': categoryName,
+    'categoryImage': categoryImage,
+    'isActive': isActive,
+  };
 
   Category copy() => Category(categoryId, categoryName, categoryImage: categoryImage, isActive: isActive);
 }
@@ -220,26 +226,26 @@ class MenuItem {
   });
 
   factory MenuItem.fromMap(String id, Map<String, dynamic> m) => MenuItem(
-        itemId: id,
-        restaurantId: _str(m['restaurantId']),
-        itemName: _str(m['itemName']),
-        description: _str(m['description']),
-        category: _str(m['category']),
-        price: _double(m['price']),
-        imageUrl: _str(m['imageUrl']),
-        isAvailable: _bool(m['isAvailable'], true),
-      );
+    itemId: id,
+    restaurantId: _str(m['restaurantId']),
+    itemName: _str(m['itemName']),
+    description: _str(m['description']),
+    category: _str(m['category']),
+    price: _double(m['price']),
+    imageUrl: _str(m['imageUrl']),
+    isAvailable: _bool(m['isAvailable'], true),
+  );
 
   Map<String, dynamic> toMap() => {
-        'itemId': itemId,
-        'restaurantId': restaurantId,
-        'itemName': itemName,
-        'description': description,
-        'category': category,
-        'price': price,
-        'imageUrl': imageUrl,
-        'isAvailable': isAvailable,
-      };
+    'itemId': itemId,
+    'restaurantId': restaurantId,
+    'itemName': itemName,
+    'description': description,
+    'category': category,
+    'price': price,
+    'imageUrl': imageUrl,
+    'isAvailable': isAvailable,
+  };
 }
 
 class DeliveryRider {
@@ -307,56 +313,54 @@ class DeliveryRider {
   }) : serviceAreas = serviceAreas ?? [];
 
   factory DeliveryRider.fromMap(String id, Map<String, dynamic> m) => DeliveryRider(
-        riderId: id,
-        riderName: _str(m['riderName']),
-        cityId: _str(m['cityId']),
-        cityName: _str(m['cityName']),
-        serviceAreas: (m['serviceAreas'] is List)
-            ? (m['serviceAreas'] as List).whereType<String>().toList()
-            : <String>[],
-        phoneNumber: _str(m['phoneNumber']),
-        whatsappNumber: _str(m['whatsappNumber']),
-        vehicleType: _str(m['vehicleType']),
-        workingHours: _str(m['workingHours']),
-        deliveryCharges: _doubleOrNull(m['deliveryCharges']),
-        profileImage: _str(m['profileImage']),
-        isVerified: _bool(m['isVerified']),
-        isAvailable: _bool(m['isAvailable'], true),
-        publicContactConsent: _bool(m['publicContactConsent']),
-        ownerUid: _str(m['ownerUid']),
-        deactivatedByAdmin: _bool(m['deactivatedByAdmin']),
-        createdAt: _date(m['createdAt']),
-        onlineSince: _date(m['onlineSince']),
-        vehicleNumber: _str(m['vehicleNumber']),
-        reportCount: m['reportCount'] is num ? (m['reportCount'] as num).toInt() : 0,
-        verifiedAt: _date(m['verifiedAt']),
-        idChecked: _bool(m['idChecked']),
-      );
+    riderId: id,
+    riderName: _str(m['riderName']),
+    cityId: _str(m['cityId']),
+    cityName: _str(m['cityName']),
+    serviceAreas: (m['serviceAreas'] is List) ? (m['serviceAreas'] as List).whereType<String>().toList() : <String>[],
+    phoneNumber: _str(m['phoneNumber']),
+    whatsappNumber: _str(m['whatsappNumber']),
+    vehicleType: _str(m['vehicleType']),
+    workingHours: _str(m['workingHours']),
+    deliveryCharges: _doubleOrNull(m['deliveryCharges']),
+    profileImage: _str(m['profileImage']),
+    isVerified: _bool(m['isVerified']),
+    isAvailable: _bool(m['isAvailable'], true),
+    publicContactConsent: _bool(m['publicContactConsent']),
+    ownerUid: _str(m['ownerUid']),
+    deactivatedByAdmin: _bool(m['deactivatedByAdmin']),
+    createdAt: _date(m['createdAt']),
+    onlineSince: _date(m['onlineSince']),
+    vehicleNumber: _str(m['vehicleNumber']),
+    reportCount: m['reportCount'] is num ? (m['reportCount'] as num).toInt() : 0,
+    verifiedAt: _date(m['verifiedAt']),
+    idChecked: _bool(m['idChecked']),
+  );
 
   Map<String, dynamic> toMap() => {
-        'riderId': riderId,
-        'riderName': riderName,
-        'cityId': cityId,
-        'cityName': cityName,
-        'serviceAreas': serviceAreas,
-        'phoneNumber': phoneNumber,
-        'whatsappNumber': whatsappNumber,
-        'vehicleType': vehicleType,
-        'workingHours': workingHours,
-        'deliveryCharges': deliveryCharges,
-        'profileImage': profileImage,
-        'isVerified': isVerified,
-        'isAvailable': isAvailable,
-        'publicContactConsent': publicContactConsent,
-        'ownerUid': ownerUid,
-        'deactivatedByAdmin': deactivatedByAdmin,
-        'createdAt': createdAt,
-        if (onlineSince != null) 'onlineSince': onlineSince,
-        'vehicleNumber': vehicleNumber,
-        'reportCount': reportCount,
-        'verifiedAt': verifiedAt,
-        'idChecked': idChecked,
-      };
+    'riderId': riderId,
+    'riderName': riderName,
+    'cityId': cityId,
+    'cityName': cityName,
+    'serviceAreas': serviceAreas,
+    'phoneNumber': phoneNumber,
+    'whatsappNumber': whatsappNumber,
+    'vehicleType': vehicleType,
+    'workingHours': workingHours,
+    'deliveryCharges': deliveryCharges,
+    'profileImage': profileImage,
+    'isVerified': isVerified,
+    'isAvailable': isAvailable,
+    'publicContactConsent': publicContactConsent,
+    'ownerUid': ownerUid,
+    'deactivatedByAdmin': deactivatedByAdmin,
+    'createdAt': createdAt,
+    if (onlineSince != null) 'onlineSince': onlineSince,
+    'vehicleNumber': vehicleNumber,
+    'reportCount': reportCount,
+    'verifiedAt': verifiedAt,
+    'idChecked': idChecked,
+  };
 }
 
 /// A dish offered by several restaurants (Popular Food Items).

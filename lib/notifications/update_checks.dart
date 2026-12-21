@@ -8,6 +8,7 @@ import '../repositories/registration_repository.dart';
 import '../repositories/selected_city.dart';
 import 'admin_alerts.dart';
 import 'app_notifications.dart';
+import 'order_alerts.dart';
 
 /// Which News posts this phone already knows about (shown in a notification or seen in the News
 /// screen). Tracked by post id, not by date, so a post published later than it was written (an
@@ -100,7 +101,7 @@ class UpdateChecks with WidgetsBindingObserver {
     _running = true;
     _lastRun = now;
     try {
-      await Future.wait([_checkNews(), _checkRider(), AdminAlerts.check()]);
+      await Future.wait([_checkNews(), _checkRider(), AdminAlerts.check(), OrderAlerts.check()]);
     } finally {
       _running = false;
     }

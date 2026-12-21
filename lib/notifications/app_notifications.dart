@@ -15,10 +15,12 @@ import '../ui/admin_news_screen.dart';
 import '../ui/admin_restaurants_screen.dart';
 import '../ui/admin_riders_screen.dart';
 import '../ui/news_screen.dart';
+import '../ui/owner_screen.dart';
 import '../ui/rider_profile_screen.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import 'admin_alerts.dart';
+import 'order_alerts.dart';
 
 /// One notification in the in-app list (the Home bell).
 class AppNotification {
@@ -443,6 +445,9 @@ class AppNotifications extends ChangeNotifier {
         _ => const AdminDashboardScreen(),
       };
       Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    } else if (type == typeOrder && target == OrderAlerts.targetOwner) {
+      // A new order for the owner: the owner screen's "New orders".
+      OwnerScreen.open(context);
     } else {
       // Order reminder: Home shows the order card with "Ask for update".
       _openHome?.call();
