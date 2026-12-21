@@ -1,0 +1,105 @@
+/// Urdu translations, part 5: English text (exactly as written in the code) -> Urdu.
+/// Covers the restaurant owner's app (orders, riders, taking orders) and the customer's details
+/// and order steps.
+const Map<String, String> urPart5 = {
+  // ---- Order sheet: your details (ui/order_sheet.dart) ----
+  'Please type your name': 'براہ کرم اپنا نام لکھیں',
+  'Please type a phone number the restaurant can call, like 0300 1234567':
+      'براہ کرم ایسا فون نمبر لکھیں جس پر ریسٹورنٹ کال کر سکے، جیسے 0300 1234567',
+  'Delivery address (optional)': 'ڈیلیوری کا پتہ (اختیاری)',
+  'House, street, area, nearby landmark. Leave empty to pick up.':
+      'مکان، گلی، علاقہ، قریبی نشانی۔ خود لینے کے لیے خالی چھوڑ دیں۔',
+  'Note for the restaurant (optional)': 'ریسٹورنٹ کے لیے نوٹ (اختیاری)',
+  '🔒 Your name, phone and address go only to this restaurant, so they can call you and deliver. '
+          'They’re saved on this phone for your next order.':
+      '🔒 آپ کا نام، فون اور پتہ صرف اسی ریسٹورنٹ کو جاتا ہے تاکہ وہ آپ کو کال کر کے ڈیلیور کر سکے۔ '
+      'یہ اگلے آرڈر کے لیے اسی فون پر محفوظ رہتے ہیں۔',
+
+  // ---- WhatsApp order message (repositories/order_cart.dart) ----
+  'Delivery address: {address}': 'ڈیلیوری کا پتہ: {address}',
+  'Note: {note}': 'نوٹ: {note}',
+
+  // ---- Menu: not taking orders (ui/menu_screen.dart) ----
+  '🔴 {restaurant} isn’t taking orders right now. You can still see the menu or call them.':
+      '🔴 {restaurant} اس وقت آرڈر نہیں لے رہا۔ آپ مینو دیکھ سکتے ہیں یا انہیں کال کر سکتے ہیں۔',
+
+  // ---- Customer's order card (ui/home_tab.dart) ----
+  '👨‍🍳 Preparing': '👨‍🍳 تیار ہو رہا ہے',
+  '🛍️ Ready': '🛍️ تیار ہے',
+  '✓ Delivered': '✓ پہنچ گیا',
+  '{restaurant} says your order is ready.': '{restaurant} کے مطابق آپ کا آرڈر تیار ہے۔',
+  '{restaurant} says your order is ready. {rider} is bringing it.':
+      '{restaurant} کے مطابق آپ کا آرڈر تیار ہے۔ {rider} اسے لا رہے ہیں۔',
+  '🎉 Delivered. Enjoy your meal from {restaurant}!': '🎉 پہنچ گیا۔ {restaurant} کے کھانے کا لطف اٹھائیں!',
+  '🛵 Your rider: {rider}': '🛵 آپ کا رائیڈر: {rider}',
+  'Call rider': 'رائیڈر کو کال کریں',
+
+  // ---- Order notifications (notifications/order_alerts.dart) ----
+  '🛵 {rider} is bringing your order': '🛵 {rider} آپ کا آرڈر لا رہے ہیں',
+  'The rider from {restaurant}{plate}. Open the app to call them.':
+      '{restaurant} کا رائیڈر{plate}۔ کال کرنے کے لیے ایپ کھولیں۔',
+  '🛍️ Your order from {restaurant} is ready': '🛍️ {restaurant} سے آپ کا آرڈر تیار ہے',
+  'Rider {rider} is bringing it.': 'رائیڈر {rider} اسے لا رہے ہیں۔',
+  'It’s on its way soon. Open the app to see it.': 'یہ جلد روانہ ہوگا۔ دیکھنے کے لیے ایپ کھولیں۔',
+  '✅ Order from {restaurant} delivered': '✅ {restaurant} کا آرڈر پہنچ گیا',
+  'Enjoy your meal! You can rate your rider in Riders.':
+      'کھانے کا لطف اٹھائیں! آپ رائیڈرز میں اپنے رائیڈر کو ریٹ کر سکتے ہیں۔',
+
+  // ---- Owner screen (ui/owner_screen.dart) ----
+  'Log out?': 'لاگ آؤٹ کریں؟',
+  'The app goes back to the customer screens. Log in again to see your orders.':
+      'ایپ کسٹمر والی اسکرینز پر واپس چلی جائے گی۔ اپنے آرڈرز دیکھنے کے لیے دوبارہ لاگ اِن کریں۔',
+  'Open City Food Cart': 'سٹی فوڈ کارٹ کھولیں',
+
+  // ---- Owner dashboard (ui/owner_dashboard.dart) ----
+  '🟢 Taking orders': '🟢 آرڈر لے رہے ہیں',
+  '🔴 Not taking orders': '🔴 آرڈر نہیں لے رہے',
+  'Customers can send you orders now. Turn off when you close or get too busy.':
+      'کسٹمر ابھی آپ کو آرڈر بھیج سکتے ہیں۔ بند ہونے یا زیادہ مصروف ہونے پر بند کر دیں۔',
+  'Customers see you’re not taking orders and can’t send any. Turn on when you’re ready.':
+      'کسٹمرز کو نظر آتا ہے کہ آپ آرڈر نہیں لے رہے اور وہ آرڈر نہیں بھیج سکتے۔ تیار ہونے پر آن کر دیں۔',
+  'You’re taking orders again.': 'آپ دوبارہ آرڈر لے رہے ہیں۔',
+  'Paused. Customers can’t send orders until you turn it back on.':
+      'روک دیا گیا۔ دوبارہ آن کرنے تک کسٹمر آرڈر نہیں بھیج سکتے۔',
+  'Today': 'آج',
+  'Sales': 'فروخت',
+  'Waiting': 'منتظر',
+  'Preparing': 'تیار ہو رہا ہے',
+  'Ready': 'تیار ہے',
+  'Delivered': 'پہنچ گیا',
+  'Declined': 'منع کر دیا',
+  'No answer': 'جواب نہیں دیا',
+  'Order {code}': 'آرڈر {code}',
+  'ready by {time}': '{time} تک تیار',
+  '👤 Customer details are in the WhatsApp message': '👤 کسٹمر کی تفصیلات واٹس ایپ پیغام میں ہیں',
+  'Assalam-o-Alaikum, this is {restaurant} about your order {code} from City Food Cart.':
+      'السلام علیکم، میں {restaurant} سے سٹی فوڈ کارٹ پر آپ کے آرڈر {code} کے بارے میں بات کر رہا ہوں۔',
+  '🛵 Rider: {rider}': '🛵 رائیڈر: {rider}',
+  'Pick rider': 'رائیڈر چنیں',
+  'Change rider': 'رائیڈر بدلیں',
+  'Mark ready': 'تیار کر دیں',
+  'Mark delivered': 'پہنچا دیا',
+  'Marked ready. The customer can see it.': 'تیار کر دیا گیا۔ کسٹمر یہ دیکھ سکتا ہے۔',
+  'Delivered. It’s in Done now.': 'پہنچ گیا۔ اب یہ مکمل میں ہے۔',
+  'Order {code} delivered?': 'آرڈر {code} پہنچ گیا؟',
+  'Mark it delivered once the customer has the food. This ends the order.':
+      'کسٹمر کو کھانا ملنے کے بعد پہنچا دیا کریں۔ اس سے آرڈر ختم ہو جائے گا۔',
+  'Couldn’t load riders: {error}': 'رائیڈرز لوڈ نہیں ہو سکے: {error}',
+  'No riders available': 'کوئی رائیڈر دستیاب نہیں',
+  'No verified riders are taking orders in {city} right now. Deliver it yourself, or try again in a few minutes.':
+      '{city} میں اس وقت کوئی تصدیق شدہ رائیڈر آرڈر نہیں لے رہا۔ خود ڈیلیور کریں یا چند منٹ بعد دوبارہ کوشش کریں۔',
+  'Rider for order {code}': 'آرڈر {code} کے لیے رائیڈر',
+  '{rider} is your rider': '{rider} آپ کے رائیڈر ہیں',
+  'The customer can see the rider now. Call the rider to collect order {code}, and give the food only to them.':
+      'کسٹمر اب رائیڈر کو دیکھ سکتا ہے۔ آرڈر {code} لینے کے لیے رائیڈر کو کال کریں، اور کھانا صرف انہی کو دیں۔',
+  'Nothing being prepared. Confirmed orders show here until they’re delivered.':
+      'ابھی کچھ تیار نہیں ہو رہا۔ کنفرم آرڈرز پہنچنے تک یہاں نظر آتے ہیں۔',
+  'Delivered and declined orders from the last 7 days show here.':
+      'پچھلے 7 دنوں کے پہنچے ہوئے اور منع کیے گئے آرڈرز یہاں نظر آتے ہیں۔',
+  '💡 Orders customers send you from the app show here with their name, phone and address. Confirm '
+          'and pick a ready time, pick a rider, then mark it ready and delivered. The customer sees every '
+          'step. Keep this screen open at busy times: new orders appear with a sound.':
+      '💡 کسٹمرز کے ایپ سے بھیجے گئے آرڈرز ان کے نام، فون اور پتے کے ساتھ یہاں نظر آتے ہیں۔ کنفرم کر کے '
+      'تیاری کا وقت چنیں، رائیڈر چنیں، پھر تیار اور پہنچا دیا کریں۔ کسٹمر ہر مرحلہ دیکھتا ہے۔ مصروف اوقات میں '
+      'یہ اسکرین کھلی رکھیں: نئے آرڈر آواز کے ساتھ آتے ہیں۔',
+};

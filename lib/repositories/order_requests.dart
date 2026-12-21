@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/models.dart';
+import '../utils/phone_utils.dart';
 import 'backend.dart';
 import 'order_cart.dart';
 
@@ -19,6 +20,14 @@ class OrderRequest {
     this.readyInMinutes = 0,
     this.createdAt,
     this.respondedAt,
+    this.customerName,
+    this.customerPhone,
+    this.deliveryAddress,
+    this.note,
+    this.riderId,
+    this.riderName,
+    this.riderPhone,
+    this.riderPlate,
   });
 
   final String id;
@@ -32,10 +41,24 @@ class OrderRequest {
   final int readyInMinutes;
   final DateTime? createdAt;
   final DateTime? respondedAt;
+  final String? customerName;
+  final String? customerPhone;
+  final String? deliveryAddress;
+  final String? note;
+  final String? riderId;
+  final String? riderName;
+  final String? riderPhone;
+  final String? riderPlate;
 
   bool get isWaiting => status == OrderRequests.statusSent;
   bool get isConfirmed => status == OrderRequests.statusConfirmed;
+  bool get isReady => status == OrderRequests.statusReady;
+  bool get isDelivered => status == OrderRequests.statusDelivered;
   bool get isDeclined => status == OrderRequests.statusDeclined;
+  bool get hasRider => (riderName ?? '').trim().isNotEmpty;
+
+  /// "Ali · LEB-1234".
+  String get riderLine => '${riderName ?? ''}${(riderPlate ?? '').isEmpty ? '' : ' · $riderPlate'}';
 
   /// When the food should be ready (confirmed only), or null.
   DateTime? get readyAt => isConfirmed && respondedAt != null && readyInMinutes > 0
@@ -50,6 +73,7 @@ class OrderRequest {
           ]
         : <String>[];
     DateTime? date(Object? v) => v is Timestamp ? v.toDate() : null;
+    String? text(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
     return OrderRequest(
       id: id,
       restaurantId: m['restaurantId'] as String? ?? '',
@@ -62,33 +86,96 @@ class OrderRequest {
       readyInMinutes: (m['readyInMinutes'] as num?)?.toInt() ?? 0,
       createdAt: date(m['createdAt']),
       respondedAt: date(m['respondedAt']),
+      customerName: text(m['customerName']),
+      customerPhone: text(m['customerPhone']),
+      deliveryAddress: text(m['deliveryAddress']),
+      note: text(m['note']),
+      riderId: text(m['riderId']),
+      riderName: text(m['riderName']),
+      riderPhone: text(m['riderPhone']),
+      riderPlate: text(m['riderPlate']),
     );
   }
 }
 
+/// What the customer typed in "Your order" (name and phone are needed; the rest is optional).
+class OrderCustomer {
+  const OrderCustomer({required this.name, required this.phone, this.address, this.note});
+
+  final String name;
+  final String phone;
+  final String? address;
+  final String? note;
+}
+
+/// Today's numbers for the owner: orders taken (not declined), their total, and how many wait.
+class OrderSummary {
+  const OrderSummary({this.orders = 0, this.sales = 0, this.waiting = 0});
+
+  final int orders;
+  final double sales;
+  final int waiting;
+}
+
+/// The owner's order tabs.
+enum OrderTab { newOrders, active, done }
+
 /// Order requests: when a customer sends a WhatsApp order to a restaurant that has an owner login,
-/// the phone also saves what was ordered in `OrderRequests` (same collection and rules as the
-/// Android app). The owner sees it in "New orders" and confirms it with a ready time, or declines
-/// it, and the customer's order card follows. No name, phone or address is stored.
+/// the phone also saves the order in `OrderRequests` (same collection and rules as the Android
+/// app): the dishes, the customer's name and phone, and the delivery address and note if given.
+/// Only that phone and the restaurant's owner can read it. The owner confirms it with a ready time
+/// (or declines it), can pick a rider, and marks it ready and then delivered; the customer's order
+/// card follows every step.
 class OrderRequests {
   OrderRequests._();
 
   static const collection = 'OrderRequests';
   static const statusSent = 'sent';
+
+  /// Confirmed by the restaurant: being prepared.
   static const statusConfirmed = 'confirmed';
+  static const statusReady = 'ready';
+  static const statusDelivered = 'delivered';
   static const statusDeclined = 'declined';
 
   /// "Ready in" choices for the owner, in minutes.
   static const readyChoices = [15, 30, 45, 60, 90];
 
-  /// Owners see orders from the last day.
+  /// New orders older than a day are no longer "new".
   static const recentFor = Duration(hours: 24);
+
+  /// The owner sees orders from the last 7 days.
+  static const historyDays = 7;
+
+  static const maxName = 60;
+  static const maxAddress = 300;
+  static const maxNote = 300;
+
+  /// Pakistan time (UTC+5, no summer time): orders are grouped by day there.
+  static const _pakistan = Duration(hours: 5);
 
   static CollectionReference<Map<String, dynamic>> get _col => Backend.db.collection(collection);
 
   /// Only approved restaurants with an owner login can confirm orders in the app.
   static bool canConfirmInApp(Restaurant r) =>
       r.hasOwnerLogin && r.approvalStatus == Restaurant.statusApproved && r.restaurantId.isNotEmpty;
+
+  /// The day an order belongs to, "20261221", in Pakistan time.
+  static String dayKey(DateTime t) {
+    final p = t.toUtc().add(_pakistan);
+    return '${p.year.toString().padLeft(4, '0')}${p.month.toString().padLeft(2, '0')}${p.day.toString().padLeft(2, '0')}';
+  }
+
+  /// Today first, then the days before: the owner's order history.
+  static List<String> lastDays(DateTime now, int days) => [
+    for (var i = 0; i < days; i++) dayKey(now.toUtc().subtract(Duration(days: i))),
+  ];
+
+  static String? _clip(String? s, int max) {
+    final t = s?.trim() ?? '';
+    if (t.isEmpty) return null;
+    return t.length > max ? t.substring(0, max) : t;
+  }
 
   /// The document a new request is saved as ([createdAt] is the server's time).
   static Map<String, dynamic> newRequest({
@@ -100,20 +187,35 @@ class OrderRequests {
     required double total,
     required String pickupCode,
     required Object createdAt,
-  }) => {
-    'restaurantId': restaurantId,
-    'restaurantName': restaurantName ?? '',
-    'customerUid': customerUid,
-    'lines': lines.take(60).toList(),
-    'itemCount': itemCount.clamp(1, 999),
-    'total': total,
-    'pickupCode': pickupCode,
-    'status': statusSent,
-    'createdAt': createdAt,
-  };
+    OrderCustomer? customer,
+    String? day,
+  }) {
+    final name = _clip(customer?.name, maxName);
+    final phone = PhoneUtils.toE164(customer?.phone);
+    final address = _clip(customer?.address, maxAddress);
+    final note = _clip(customer?.note, maxNote);
+    return {
+      'restaurantId': restaurantId,
+      'restaurantName': restaurantName ?? '',
+      'customerUid': customerUid,
+      'lines': lines.take(60).toList(),
+      'itemCount': itemCount.clamp(1, 999),
+      'total': total,
+      'pickupCode': pickupCode,
+      'status': statusSent,
+      'createdAt': createdAt,
+      'day': ?day,
+      'customerName': ?name,
+      'customerPhone': ?phone,
+      'deliveryAddress': ?address,
+      'note': ?note,
+    };
+  }
 
   /// Sent in the last day (a missing time means just now: the server hasn't stamped it yet).
   static bool isRecent(DateTime? createdAt, DateTime now) => createdAt == null || now.difference(createdAt) < recentFor;
+
+  static int _created(OrderRequest r) => r.createdAt?.millisecondsSinceEpoch ?? 1 << 52;
 
   /// Newest first; only the last day's.
   static List<OrderRequest> recentNewestFirst(Iterable<OrderRequest> list, DateTime now) {
@@ -121,19 +223,97 @@ class OrderRequests {
       for (final r in list)
         if (isRecent(r.createdAt, now)) r,
     ];
-    int key(OrderRequest r) => r.createdAt?.millisecondsSinceEpoch ?? 1 << 52;
-    out.sort((a, b) => key(b).compareTo(key(a)));
+    out.sort((a, b) => _created(b).compareTo(_created(a)));
     return out;
+  }
+
+  /// The step after this one for the owner's main button: ready after confirmed, delivered after ready.
+  static String? nextStatus(String status) => switch (status) {
+    statusConfirmed => statusReady,
+    statusReady => statusDelivered,
+    _ => null,
+  };
+
+  /// Delivered or declined: nothing more will happen to it.
+  static bool isFinished(String status) => status == statusDelivered || status == statusDeclined;
+
+  /// A rider can be picked while the food is being prepared or is ready.
+  static bool canAssignRider(String status) => status == statusConfirmed || status == statusReady;
+
+  /// Which tab an order is in: new (waiting, last day), active (preparing or ready) or done
+  /// (delivered, declined, or never answered).
+  static OrderTab tabOf(OrderRequest r, DateTime now) {
+    if (r.isWaiting) return isRecent(r.createdAt, now) ? OrderTab.newOrders : OrderTab.done;
+    if (r.isConfirmed || r.isReady) return OrderTab.active;
+    return OrderTab.done;
+  }
+
+  /// One tab's orders: new and active ones oldest first (first come, first served), done newest first.
+  static List<OrderRequest> inTab(Iterable<OrderRequest> all, OrderTab tab, DateTime now) {
+    final out = [
+      for (final r in all)
+        if (tabOf(r, now) == tab) r,
+    ];
+    if (tab == OrderTab.done) {
+      out.sort((a, b) => _created(b).compareTo(_created(a)));
+    } else {
+      out.sort((a, b) => _created(a).compareTo(_created(b)));
+    }
+    return out;
+  }
+
+  /// One copy of each order (the same order can come from the "waiting" and the "today" lists).
+  static List<OrderRequest> merge(Iterable<List<OrderRequest>> lists) {
+    final byId = <String, OrderRequest>{};
+    for (final l in lists) {
+      for (final r in l) {
+        byId[r.id] = r;
+      }
+    }
+    return byId.values.toList();
+  }
+
+  static OrderSummary today(Iterable<OrderRequest> all, DateTime now) {
+    var orders = 0, waiting = 0;
+    var sales = 0.0;
+    final today = dayKey(now);
+    for (final r in all) {
+      if (r.isWaiting && isRecent(r.createdAt, now)) waiting++;
+      if (dayKey(r.createdAt ?? now) != today) continue;
+      if (r.isConfirmed || r.isReady || r.isDelivered) {
+        orders++;
+        sales += r.total;
+      }
+    }
+    return OrderSummary(orders: orders, sales: sales, waiting: waiting);
+  }
+
+  /// What the customer has been told about: the step plus the rider, so a new step or a newly
+  /// picked rider is announced once.
+  static String progressKey(OrderRequest r) => r.status + (r.hasRider ? ':${r.riderId ?? r.riderName}' : '');
+
+  /// The step part of [progressKey].
+  static String statusOfKey(String? key) {
+    if (key == null) return '';
+    final i = key.indexOf(':');
+    return i < 0 ? key : key.substring(0, i);
   }
 
   /// Saves the request for an order just sent on WhatsApp and returns its id, or null when the
   /// restaurant can't confirm in the app or saving failed (the order already went out on WhatsApp,
   /// so the app simply works as before).
-  static Future<String?> create(Restaurant r, List<CartLine> cartLines, double total, String pickupCode) async {
-    if (!Backend.isConfigured || !canConfirmInApp(r) || cartLines.isEmpty) return null;
+  static Future<String?> create(
+    Restaurant r,
+    List<CartLine> cartLines,
+    double total,
+    String pickupCode, {
+    OrderCustomer? customer,
+  }) async {
+    if (!Backend.isConfigured || !canConfirmInApp(r) || !r.acceptingOrders || cartLines.isEmpty) return null;
     // Now: the cart may change while signing in.
     final lines = [for (final l in cartLines) '${l.item.itemName} × ${l.quantity}'];
     final count = cartLines.fold(0, (n, l) => n + l.quantity);
+    final day = dayKey(DateTime.now());
     try {
       final user = await Backend.withUser();
       final doc = _col.doc();
@@ -147,6 +327,8 @@ class OrderRequests {
           total: total,
           pickupCode: pickupCode,
           createdAt: FieldValue.serverTimestamp(),
+          customer: customer,
+          day: day,
         ),
       );
       return doc.id;
@@ -171,23 +353,40 @@ class OrderRequests {
     }
   }
 
+  static List<OrderRequest> _list(QuerySnapshot<Map<String, dynamic>> q) => [
+    for (final d in q.docs) OrderRequest.fromMap(d.id, d.data()),
+  ];
+
   static Query<Map<String, dynamic>> _waiting(String restaurantId) =>
       _col.where('restaurantId', isEqualTo: restaurantId).where('status', isEqualTo: statusSent);
 
   /// Follows a restaurant's orders waiting for an answer (the owner's "New orders").
-  static Stream<List<OrderRequest>> watchWaiting(String restaurantId) =>
-      _waiting(restaurantId).snapshots().map((q) => [for (final d in q.docs) OrderRequest.fromMap(d.id, d.data())]);
+  static Stream<List<OrderRequest>> watchWaiting(String restaurantId) => _waiting(restaurantId).snapshots().map(_list);
+
+  /// Follows all of a restaurant's orders from one day ("20261221").
+  static Stream<List<OrderRequest>> watchDay(String restaurantId, String day) =>
+      _col.where('restaurantId', isEqualTo: restaurantId).where('day', isEqualTo: day).snapshots().map(_list);
 
   /// One check of a restaurant's waiting orders (background).
-  static Future<List<OrderRequest>> getWaiting(String restaurantId) async {
-    final q = await _waiting(restaurantId).get();
-    return [for (final d in q.docs) OrderRequest.fromMap(d.id, d.data())];
-  }
+  static Future<List<OrderRequest>> getWaiting(String restaurantId) async => _list(await _waiting(restaurantId).get());
 
   /// The owner's answer: confirmed with a ready time, or declined.
   static Future<void> respond(String id, {required bool confirm, int readyInMinutes = 0}) => _col.doc(id).update({
     'status': confirm ? statusConfirmed : statusDeclined,
     if (confirm) 'readyInMinutes': readyInMinutes,
     'respondedAt': FieldValue.serverTimestamp(),
+  });
+
+  /// The next step: ready, then delivered.
+  static Future<void> setStatus(String id, String status) =>
+      _col.doc(id).update({'status': status, 'updatedAt': FieldValue.serverTimestamp()});
+
+  /// The rider who brings the order (name, phone and plate are copied so the customer sees them).
+  static Future<void> assignRider(String id, DeliveryRider rider) => _col.doc(id).update({
+    'riderId': rider.riderId,
+    'riderName': rider.riderName,
+    'riderPhone': rider.phoneNumber,
+    'riderPlate': (rider.vehicleNumber ?? '').trim(),
+    'updatedAt': FieldValue.serverTimestamp(),
   });
 }

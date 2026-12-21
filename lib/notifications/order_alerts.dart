@@ -27,11 +27,11 @@ class OrderAlerts {
 
   static Future<void> check() => Future.wait([_checkAnswer(), _checkOwner()]);
 
-  /// The restaurant's answer was seen (order card) or announced: no "did they confirm?"
-  /// reminder and no second notification for it.
-  static Future<void> answerSeen(String status) async {
-    if (LastOrder.instance.notifiedStatus == status) return;
-    await LastOrder.instance.setNotifiedStatus(status);
+  /// The restaurant's answer (a step, and the rider: see [OrderRequests.progressKey]) was seen on
+  /// the order card or announced: no "did they confirm?" reminder and no second notification.
+  static Future<void> answerSeen(String key) async {
+    if (LastOrder.instance.notifiedStatus == key) return;
+    await LastOrder.instance.setNotifiedStatus(key);
     await AppNotifications.instance.cancelOrderReminder();
   }
 
@@ -41,23 +41,50 @@ class OrderAlerts {
       await last.load();
       final o = last.recent(DateTime.now());
       final id = last.requestId;
-      if (o == null || id == null || last.notifiedStatus.isNotEmpty) return;
+      final told = last.notifiedStatus;
+      // Followed until delivered or declined; each new step (and a newly picked rider) once.
+      if (o == null || id == null || OrderRequests.isFinished(OrderRequests.statusOfKey(told))) return;
       final r = await OrderRequests.get(id);
-      if (r == null || r.isWaiting) return;
-      await answerSeen(r.status);
+      if (r == null || r.isWaiting || OrderRequests.progressKey(r) == told) return;
+      await answerSeen(OrderRequests.progressKey(r));
       final n = AppNotifications.instance;
       await n.load();
       if (!n.isEnabled(AppNotifications.typeOrder)) return;
-      final m = answerMessage(o.restaurantName, r);
+      final m = answerMessage(o.restaurantName, r, before: OrderRequests.statusOfKey(told));
       await n.post(AppNotifications.typeOrder, m.title, m.body);
     } catch (e) {
       debugPrint('Order answer check: $e');
     }
   }
 
-  /// "✅ Tandoori House confirmed your order" / "… can't take your order".
-  static ({String title, String body}) answerMessage(String restaurant, OrderRequest r) {
+  /// "✅ Tandoori House confirmed your order" / "… can't take your order" / ready / delivered /
+  /// a rider picked ([before]: the step already told, so the same step with a rider is the rider).
+  static ({String title, String body}) answerMessage(String restaurant, OrderRequest r, {String before = ''}) {
     final name = restaurant.isEmpty ? tr('the restaurant') : restaurant;
+    final plate = (r.riderPlate ?? '').isEmpty ? '' : ' (${r.riderPlate})';
+    if (r.isConfirmed && before == r.status && r.hasRider) {
+      return (
+        title: trf('🛵 {rider} is bringing your order', {'rider': r.riderName ?? ''}),
+        body: trf('The rider from {restaurant}{plate}. Open the app to call them.', {
+          'restaurant': name,
+          'plate': plate,
+        }),
+      );
+    }
+    if (r.isReady) {
+      return (
+        title: trf('🛍️ Your order from {restaurant} is ready', {'restaurant': name}),
+        body: r.hasRider
+            ? trf('Rider {rider} is bringing it.', {'rider': '${r.riderName}$plate'})
+            : tr('It’s on its way soon. Open the app to see it.'),
+      );
+    }
+    if (r.isDelivered) {
+      return (
+        title: trf('✅ Order from {restaurant} delivered', {'restaurant': name}),
+        body: tr('Enjoy your meal! You can rate your rider in Riders.'),
+      );
+    }
     if (r.isConfirmed) {
       final readyAt = r.readyAt;
       return (

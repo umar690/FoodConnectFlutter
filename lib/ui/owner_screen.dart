@@ -1,32 +1,40 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../models/news_post.dart';
-import '../notifications/order_alerts.dart';
+import '../notifications/app_notifications.dart';
 import '../repositories/backend.dart';
 import '../repositories/news_repository.dart';
-import '../repositories/order_requests.dart';
+import '../repositories/owner_mode.dart';
 import '../repositories/owner_repository.dart';
-import '../utils/formatters.dart';
 import 'menu_editor_screen.dart';
+import 'owner_dashboard.dart';
 import 'owner_details_screen.dart';
 import 'restaurant_details_screen.dart';
+import 'shell.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Restaurant owner login. Owners sign in (or create a login) with the email given when the
-/// restaurant was registered or set by the administrator, confirm that email once, and then
-/// edit their restaurant's details, photos and menu, and send deals for News.
+/// Restaurant owner login, then the owner's own restaurant app. Owners sign in (or create a login)
+/// with the email given when the restaurant was registered or set by the administrator, and
+/// confirm that email once. From then on the app opens here instead of the customer screens
+/// (until they log out): their restaurant's orders, today's numbers, "Taking orders", riders,
+/// menu, details and deals.
 class OwnerScreen extends StatefulWidget {
-  const OwnerScreen({super.key});
+  const OwnerScreen({super.key, this.root = false});
 
-  static Future<void> open(BuildContext context) =>
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerScreen()));
+  /// The app's first screen (owner mode): no back arrow; logging out goes to the customer app.
+  final bool root;
+
+  static bool _rootShown = false;
+
+  static Future<void> open(BuildContext context) => _rootShown
+      ? Future.value() // Owner mode: already here.
+      : Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerScreen()));
 
   @override
   State<OwnerScreen> createState() => _OwnerScreenState();
@@ -42,16 +50,28 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
   bool _busy = false;
   String? _error;
   List<Restaurant>? _restaurants;
+  Restaurant? _selected;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.root) {
+      OwnerScreen._rootShown = true;
+      // Notifications can open now (a new order is shown right here).
+      AppNotifications.instance.attachShell(_noop);
+    }
     if (_repo.currentEmailUser != null) WidgetsBinding.instance.addPostFrameCallback((_) => _checkVerified(false));
   }
 
+  static void _noop() {}
+
   @override
   void dispose() {
+    if (widget.root) {
+      OwnerScreen._rootShown = false;
+      AppNotifications.instance.detachShell(_noop);
+    }
     WidgetsBinding.instance.removeObserver(this);
     _email.dispose();
     _password.dispose();
@@ -149,23 +169,48 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _signOut() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Log out?')),
+        content: Text(tr('The app goes back to the customer screens. Log in again to see your orders.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Log out'))),
+        ],
+      ),
+    );
+    if (yes != true) return;
     await _repo.signOut();
-    if (mounted) {
-      setState(() {
-        _step = _Step.login;
-        _restaurants = null;
-        _error = null;
-      });
-    }
+    await OwnerMode.set(false);
+    if (!mounted) return;
+    _openCustomerApp();
   }
+
+  /// Back to the customer screens (the tabs), as the only screen.
+  void _openCustomerApp() =>
+      Navigator.of(context)
+          .pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const MainShell()), (_) => false);
 
   Future<void> _loadRestaurants() async {
     setState(() => _busy = true);
     try {
       final list = await _repo.myRestaurants();
       if (!mounted) return;
+      // Owner mode: from now on the app opens to the owner's restaurant.
+      await OwnerMode.set(list.isNotEmpty);
+      if (!mounted) return;
+      if (list.isNotEmpty && !widget.root) {
+        // Signed in from the customer app: this becomes the app's first screen.
+        Navigator.of(context)
+            .pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const OwnerScreen(root: true)), (_) => false);
+        return;
+      }
+      final want = _selected?.restaurantId ?? await OwnerMode.selected();
+      if (!mounted) return;
       setState(() {
         _restaurants = list;
+        _selected = list.isEmpty ? null : list.firstWhere((r) => r.restaurantId == want, orElse: () => list.first);
         _busy = false;
       });
     } catch (e) {
@@ -236,6 +281,7 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
 
   Widget _list() {
     final list = _restaurants;
+    final selected = _selected;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -243,25 +289,48 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
           trf('Signed in as {email}', {'email': _repo.currentEmailUser?.email ?? ''}),
           style: TextStyle(color: AppColors.textSecondary),
         ),
-        // Customers' WhatsApp orders to confirm here (live while open).
-        if (list != null && list.any((r) => r.approvalStatus == Restaurant.statusApproved))
-          OwnerNewOrders(
-            restaurantIds: [
-              for (final r in list)
-                if (r.approvalStatus == Restaurant.statusApproved) r.restaurantId,
-            ],
+        // Owners with more than one restaurant pick one.
+        if (list != null && list.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final r in list)
+                  ChoiceChip(
+                    label: Text(r.restaurantName ?? ''),
+                    selected: r.restaurantId == selected?.restaurantId,
+                    onSelected: (_) {
+                      setState(() => _selected = r);
+                      OwnerMode.setSelected(r.restaurantId);
+                    },
+                  ),
+              ],
+            ),
           ),
-        const SizedBox(height: 12),
-        Text(tr('My restaurants'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        if (list != null && list.isEmpty)
+        // The restaurant's orders, today, taking orders (approved restaurants only).
+        if (selected != null && selected.approvalStatus == Restaurant.statusApproved)
+          OwnerDashboard(key: ValueKey(selected.restaurantId), restaurant: selected),
+        if (list != null && list.isEmpty) ...[
+          const SizedBox(height: 12),
           Text(
             tr(
               'No restaurant is linked to this email yet. Register your restaurant with this email '
               '(More → Register your restaurant), or ask City Food Cart to add this email to your listing.',
             ),
           ),
-        for (final r in list ?? const <Restaurant>[]) _restaurantCard(r),
+          if (widget.root) ...[
+            const SizedBox(height: 12),
+            FilledButton(onPressed: _openCustomerApp, child: Text(tr('Open City Food Cart'))),
+          ],
+        ],
+        if (selected != null) ...[
+          const SizedBox(height: 20),
+          Text(tr('Your restaurant'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          _restaurantCard(selected),
+        ],
       ],
     );
   }
@@ -319,9 +388,11 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final signedIn = _step != _Step.login;
+    final name = _step == _Step.list ? _selected?.restaurantName : null;
     return Scaffold(
       appBar: GradientAppBar(
-        title: Text(tr('Restaurant owner')),
+        automaticallyImplyLeading: !widget.root,
+        title: Text((name ?? '').isEmpty ? tr('Restaurant owner') : name!),
         actions: [
           if (signedIn)
             TextButton(
@@ -483,237 +554,6 @@ class _OwnerDealDialogState extends State<_OwnerDealDialog> {
       actions: [
         TextButton(onPressed: _sending ? null : () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
         FilledButton(onPressed: _sending ? null : _send, child: Text(_sending ? tr('Sending…') : tr('Send'))),
-      ],
-    );
-  }
-}
-
-/// The owner's "New orders": customers' WhatsApp orders from the app that wait for an answer,
-/// followed live while the screen is open (a new one arrives with a sound and a buzz). Confirm asks
-/// when it will be ready; the customer's order card shows the answer at once.
-class OwnerNewOrders extends StatefulWidget {
-  const OwnerNewOrders({super.key, required this.restaurantIds});
-
-  final List<String> restaurantIds;
-
-  @override
-  State<OwnerNewOrders> createState() => _OwnerNewOrdersState();
-}
-
-class _OwnerNewOrdersState extends State<OwnerNewOrders> {
-  final _subs = <StreamSubscription<List<OrderRequest>>>[];
-  final _waiting = <String, List<OrderRequest>>{};
-  final _shown = <String>{};
-  bool _shownOnce = false;
-  Timer? _tick;
-
-  @override
-  void initState() {
-    super.initState();
-    _follow();
-    // Keeps "5 min ago" current and drops orders older than a day.
-    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void didUpdateWidget(OwnerNewOrders old) {
-    super.didUpdateWidget(old);
-    if (old.restaurantIds.join(',') != widget.restaurantIds.join(',')) _follow();
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    for (final s in _subs) {
-      s.cancel();
-    }
-    super.dispose();
-  }
-
-  void _follow() {
-    for (final s in _subs) {
-      s.cancel();
-    }
-    _subs.clear();
-    _waiting.clear();
-    for (final id in widget.restaurantIds) {
-      _subs.add(
-        OrderRequests.watchWaiting(id).listen(
-          (list) {
-            if (!mounted) return;
-            setState(() => _waiting[id] = list);
-            _announceNew();
-          },
-          // Rules not published yet, or offline: the section stays empty.
-          onError: (Object e) => debugPrint('New orders: $e'),
-        ),
-      );
-    }
-  }
-
-  List<OrderRequest> get _orders => OrderRequests.recentNewestFirst(_waiting.values.expand((l) => l), DateTime.now());
-
-  void _announceNew() {
-    final orders = _orders;
-    var fresh = false;
-    for (final o in orders) {
-      if (_shown.add(o.id) && _shownOnce) fresh = true;
-    }
-    _shownOnce = true;
-    if (fresh) {
-      SystemSound.play(SystemSoundType.alert);
-      HapticFeedback.heavyImpact();
-    }
-    // Seen here: the background check won't announce these again.
-    OrderAlerts.markSeen(orders);
-  }
-
-  String _ago(DateTime? at) {
-    if (at == null) return tr('Just now');
-    final m = DateTime.now().difference(at).inMinutes;
-    if (m < 1) return tr('Just now');
-    if (m < 60) return trf('{n} min ago', {'n': m});
-    return MaterialLocalizations.of(
-      context,
-    ).formatTimeOfDay(TimeOfDay.fromDateTime(at), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
-  }
-
-  Future<void> _confirm(OrderRequest o) async {
-    var picked = 30;
-    final minutes = await showDialog<int>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setInner) => AlertDialog(
-          title: Text(trf('Confirm order {code}', {'code': o.pickupCode ?? ''})),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(tr('When will it be ready?')),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final m in OrderRequests.readyChoices)
-                    ChoiceChip(
-                      label: Text(trf('{n} min', {'n': m})),
-                      selected: picked == m,
-                      onSelected: (_) => setInner(() => picked = m),
-                    ),
-                ],
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, picked), child: Text(tr('Confirm'))),
-          ],
-        ),
-      ),
-    );
-    if (minutes == null || !mounted) return;
-    await _respond(o, confirm: true, minutes: minutes);
-  }
-
-  Future<void> _decline(OrderRequest o) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(trf('Can’t take order {code}?', {'code': o.pickupCode ?? ''})),
-        content: Text(tr('The customer will see that you can’t take this order, so they can order somewhere else.')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Can’t take it'))),
-        ],
-      ),
-    );
-    if (yes != true || !mounted) return;
-    await _respond(o, confirm: false);
-  }
-
-  Future<void> _respond(OrderRequest o, {required bool confirm, int minutes = 0}) async {
-    try {
-      await OrderRequests.respond(o.id, confirm: confirm, readyInMinutes: minutes);
-      if (mounted) {
-        toast(
-          context,
-          confirm ? tr('Confirmed. The customer can see it now.') : tr('Done. The customer can see your answer.'),
-        );
-      }
-    } catch (e) {
-      if (mounted) toast(context, trf('Couldn’t save: {error}', {'error': e}));
-    }
-  }
-
-  Widget _card(OrderRequest o) => Card(
-    margin: const EdgeInsets.symmetric(vertical: 6),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: AppColors.primary, width: 1.5),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            trf('Order {code} · {restaurant}', {'code': o.pickupCode ?? '', 'restaurant': o.restaurantName}),
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '${trn(o.itemCount, '1 item', '{n} items')} · ${Formatters.pkr(o.total)} · ${_ago(o.createdAt)}',
-            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 10),
-          Text(o.lines.join('\n'), style: const TextStyle(height: 1.35)),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(onPressed: () => _decline(o), child: Text(tr('Can’t take it'))),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton(onPressed: () => _confirm(o), child: Text(tr('Confirm'))),
-              ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final orders = _orders;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 16),
-        Text(tr('New orders'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(16)),
-          child: Text(
-            tr(
-              '💡 Orders customers send you on WhatsApp from the app show here. Match the order number with the '
-              'WhatsApp message, tap Confirm and pick when it’ll be ready. The customer sees your answer at once. '
-              'Keep this screen open at busy times: new orders appear with a sound.',
-            ),
-            style: TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary),
-          ),
-        ),
-        if (orders.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(tr('No new orders right now.'), style: TextStyle(color: AppColors.textSecondary)),
-          ),
-        for (final o in orders) _card(o),
       ],
     );
   }

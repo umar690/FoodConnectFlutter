@@ -14,10 +14,27 @@ class OwnerAccess {
 
   /// Keep in sync with ownerFields() in firestore.rules.
   static const ownerFields = [
-    'restaurantName', 'ownerName', 'cityId', 'cityName', 'area', 'address', 'category',
-    'description', 'phoneNumber', 'whatsappNumber', 'openingTime', 'closingTime',
-    'deliveryAvailable', 'deliveryCharges', 'logoUrl', 'coverImageUrl', 'photoUrls',
-    'latitude', 'longitude', 'menuIsSample',
+    'restaurantName',
+    'ownerName',
+    'cityId',
+    'cityName',
+    'area',
+    'address',
+    'category',
+    'description',
+    'phoneNumber',
+    'whatsappNumber',
+    'openingTime',
+    'closingTime',
+    'deliveryAvailable',
+    'deliveryCharges',
+    'logoUrl',
+    'coverImageUrl',
+    'photoUrls',
+    'latitude',
+    'longitude',
+    'menuIsSample',
+    'acceptingOrders',
   ];
 
   static const minPassword = 6;
@@ -46,25 +63,25 @@ class OwnerAccess {
   /// The owner-editable fields of [r] that the owner screen edits, for a Firestore update.
   /// Gallery photos (photoUrls) and the menu flag are left as they are.
   static Map<String, dynamic> ownerUpdate(Restaurant r) => {
-        'restaurantName': r.restaurantName,
-        'ownerName': r.ownerName,
-        'cityId': r.cityId,
-        'cityName': r.cityName,
-        'area': r.area,
-        'address': r.address,
-        'category': r.category,
-        'description': r.description,
-        'phoneNumber': r.phoneNumber,
-        'whatsappNumber': r.whatsappNumber,
-        'openingTime': r.openingTime,
-        'closingTime': r.closingTime,
-        'deliveryAvailable': r.deliveryAvailable,
-        'deliveryCharges': r.deliveryCharges,
-        'logoUrl': r.logoUrl,
-        'coverImageUrl': r.coverImageUrl,
-        'latitude': r.latitude,
-        'longitude': r.longitude,
-      };
+    'restaurantName': r.restaurantName,
+    'ownerName': r.ownerName,
+    'cityId': r.cityId,
+    'cityName': r.cityName,
+    'area': r.area,
+    'address': r.address,
+    'category': r.category,
+    'description': r.description,
+    'phoneNumber': r.phoneNumber,
+    'whatsappNumber': r.whatsappNumber,
+    'openingTime': r.openingTime,
+    'closingTime': r.closingTime,
+    'deliveryAvailable': r.deliveryAvailable,
+    'deliveryCharges': r.deliveryCharges,
+    'logoUrl': r.logoUrl,
+    'coverImageUrl': r.coverImageUrl,
+    'latitude': r.latitude,
+    'longitude': r.longitude,
+  };
 }
 
 /// Restaurant owner logins (Firebase email + password). An owner can edit a restaurant whose
@@ -83,6 +100,17 @@ class OwnerRepository {
     return u != null && !u.isAnonymous && u.email != null ? u : null;
   }
 
+  /// The signed-in email user once the saved login has loaded at start-up (at most a few seconds).
+  Future<User?> restoredEmailUser() async {
+    if (!Backend.isConfigured) return null;
+    try {
+      await _auth.authStateChanges().first.timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // Slow start: use what's there.
+    }
+    return currentEmailUser;
+  }
+
   Future<User> signIn(String email, String password) async {
     if (!Backend.isConfigured) throw NotConfiguredException();
     final r = await _auth.signInWithEmailAndPassword(email: OwnerAccess.normalizeEmail(email)!, password: password);
@@ -92,8 +120,7 @@ class OwnerRepository {
   /// Creates the login and sends the "confirm your email" message.
   Future<User> createAccount(String email, String password) async {
     if (!Backend.isConfigured) throw NotConfiguredException();
-    final r =
-        await _auth.createUserWithEmailAndPassword(email: OwnerAccess.normalizeEmail(email)!, password: password);
+    final r = await _auth.createUserWithEmailAndPassword(email: OwnerAccess.normalizeEmail(email)!, password: password);
     final user = r.user ?? (throw StateError('Sign-up failed'));
     try {
       await user.sendEmailVerification();
@@ -155,12 +182,18 @@ class OwnerRepository {
   Future<void> saveRestaurant(Restaurant r) =>
       Backend.db.collection(Backend.restaurants).doc(r.restaurantId).update(OwnerAccess.ownerUpdate(r));
 
+  /// The "Taking orders" switch: when off, customers see the restaurant isn't taking orders now.
+  Future<void> setAcceptingOrders(String restaurantId, bool accepting) =>
+      Backend.db.collection(Backend.restaurants).doc(restaurantId).update({'acceptingOrders': accepting});
+
   /// Uploads a restaurant photo (logo, cover or dish) into the signed-in user's folder
   /// (restaurants/{uid}/..., allowed by the Storage rules) and returns its download URL.
   Future<String> uploadRestaurantPhoto(XFile file, String restaurantId, String kind) {
     final uid = _auth.currentUser?.uid ?? 'admin';
     return PhotoStorage.upload(
-        file, 'restaurants/$uid/$restaurantId-$kind-${DateTime.now().millisecondsSinceEpoch}.jpg');
+      file,
+      'restaurants/$uid/$restaurantId-$kind-${DateTime.now().millisecondsSinceEpoch}.jpg',
+    );
   }
 }
 

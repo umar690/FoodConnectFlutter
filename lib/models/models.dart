@@ -49,6 +49,10 @@ class Restaurant {
   /// Whether the restaurant has an owner login (read only: never written back by the app), so it
   /// can confirm orders in the app.
   bool hasOwnerLogin;
+
+  /// False when the owner switched "Taking orders" off (missing = taking orders). Read only here:
+  /// the owner screen saves it on its own.
+  bool acceptingOrders;
   DateTime? createdAt;
 
   /// Where the listing came from: null (registered/admin) or [MapPlacesParser.sourceOsm].
@@ -79,6 +83,7 @@ class Restaurant {
     this.menuIsSample = false,
     this.ownerUid,
     this.hasOwnerLogin = false,
+    this.acceptingOrders = true,
     this.createdAt,
     this.source,
   });
@@ -115,6 +120,7 @@ class Restaurant {
     menuIsSample: _bool(m['menuIsSample']),
     ownerUid: _str(m['ownerUid']),
     hasOwnerLogin: (_str(m['ownerEmail']) ?? '').trim().isNotEmpty,
+    acceptingOrders: m['acceptingOrders'] != false,
     createdAt: _date(m['createdAt']),
     source: _str(m['source']),
   );

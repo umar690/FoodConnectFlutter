@@ -1,0 +1,660 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../l10n/app_language.dart';
+import '../models/models.dart';
+import '../notifications/order_alerts.dart';
+import '../repositories/data_repository.dart';
+import '../repositories/order_requests.dart';
+import '../repositories/owner_repository.dart';
+import '../utils/contact.dart';
+import '../utils/formatters.dart';
+import 'rider_dialogs.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+/// The owner's restaurant at a glance: "Taking orders" on/off, today's numbers, and the orders
+/// (new, preparing, done) with the customer's details, rider picking and the next step. Followed
+/// live while open; a new order arrives with a sound and a buzz.
+class OwnerDashboard extends StatefulWidget {
+  const OwnerDashboard({super.key, required this.restaurant});
+
+  final Restaurant restaurant;
+
+  @override
+  State<OwnerDashboard> createState() => _OwnerDashboardState();
+}
+
+class _OwnerDashboardState extends State<OwnerDashboard> {
+  final _subs = <StreamSubscription<List<OrderRequest>>>[];
+
+  /// The restaurant's orders: those waiting for an answer, and each of the last 7 days.
+  final _lists = <String, List<OrderRequest>>{};
+  final _shown = <String>{};
+  OrderTab _tab = OrderTab.newOrders;
+  late bool _taking = widget.restaurant.acceptingOrders;
+  bool _savingSwitch = false;
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _follow();
+    // Keeps "5 min ago" current and moves day-old new orders to Done.
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void didUpdateWidget(OwnerDashboard old) {
+    super.didUpdateWidget(old);
+    if (old.restaurant.restaurantId != widget.restaurant.restaurantId) {
+      _taking = widget.restaurant.acceptingOrders;
+      _follow();
+    }
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    _stop();
+    super.dispose();
+  }
+
+  void _stop() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _subs.clear();
+  }
+
+  void _follow() {
+    _stop();
+    _lists.clear();
+    final id = widget.restaurant.restaurantId;
+    void into(String key, Stream<List<OrderRequest>> stream) {
+      _subs.add(
+        stream.listen(
+          (list) {
+            if (!mounted) return;
+            setState(() => _lists[key] = list);
+            _announceNew();
+          },
+          // Offline, or the rules aren't published yet: what loaded stays.
+          onError: (Object e) => debugPrint('Owner orders: $e'),
+        ),
+      );
+    }
+
+    into('waiting', OrderRequests.watchWaiting(id));
+    for (final day in OrderRequests.lastDays(DateTime.now(), OrderRequests.historyDays)) {
+      into(day, OrderRequests.watchDay(id, day));
+    }
+  }
+
+  List<OrderRequest> get _all => OrderRequests.merge(_lists.values);
+
+  void _announceNew() {
+    final now = DateTime.now();
+    final waiting = OrderRequests.inTab(_all, OrderTab.newOrders, now);
+    var fresh = false;
+    for (final o in waiting) {
+      final justNow = o.createdAt == null || now.difference(o.createdAt!) < const Duration(minutes: 2);
+      if (_shown.add(o.id) && justNow) fresh = true;
+    }
+    if (fresh) {
+      SystemSound.play(SystemSoundType.alert);
+      HapticFeedback.heavyImpact();
+    }
+    // Seen here: the background check won't announce these again.
+    OrderAlerts.markSeen(waiting);
+  }
+
+  // ---- Taking orders ----
+
+  Future<void> _setTaking(bool taking) async {
+    final before = _taking;
+    setState(() {
+      _taking = taking;
+      _savingSwitch = true;
+    });
+    try {
+      await OwnerRepository.instance.setAcceptingOrders(widget.restaurant.restaurantId, taking);
+      widget.restaurant.acceptingOrders = taking;
+      if (mounted) {
+        toast(
+          context,
+          taking
+              ? tr('You’re taking orders again.')
+              : tr('Paused. Customers can’t send orders until you turn it back on.'),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _taking = before);
+        toast(context, trf('Couldn’t save: {error}', {'error': e}));
+      }
+    } finally {
+      if (mounted) setState(() => _savingSwitch = false);
+    }
+  }
+
+  // ---- Order actions ----
+
+  Future<void> _confirm(OrderRequest o) async {
+    var picked = 30;
+    final minutes = await showDialog<int>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setInner) => AlertDialog(
+          title: Text(trf('Confirm order {code}', {'code': o.pickupCode ?? ''})),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr('When will it be ready?')),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final m in OrderRequests.readyChoices)
+                    ChoiceChip(
+                      label: Text(trf('{n} min', {'n': m})),
+                      selected: picked == m,
+                      onSelected: (_) => setInner(() => picked = m),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, picked), child: Text(tr('Confirm'))),
+          ],
+        ),
+      ),
+    );
+    if (minutes == null || !mounted) return;
+    await _save(
+      () => OrderRequests.respond(o.id, confirm: true, readyInMinutes: minutes),
+      tr('Confirmed. The customer can see it now.'),
+    );
+    if (mounted) setState(() => _tab = OrderTab.active);
+  }
+
+  Future<void> _decline(OrderRequest o) async {
+    final yes = await _ask(
+      trf('Can’t take order {code}?', {'code': o.pickupCode ?? ''}),
+      tr('The customer will see that you can’t take this order, so they can order somewhere else.'),
+      tr('Can’t take it'),
+    );
+    if (yes != true || !mounted) return;
+    await _save(() => OrderRequests.respond(o.id, confirm: false), tr('Done. The customer can see your answer.'));
+  }
+
+  /// Ready, then delivered (delivered asks first: it ends the order).
+  Future<void> _moveOn(OrderRequest o, String status) async {
+    if (status == OrderRequests.statusDelivered) {
+      final yes = await _ask(
+        trf('Order {code} delivered?', {'code': o.pickupCode ?? ''}),
+        tr('Mark it delivered once the customer has the food. This ends the order.'),
+        tr('Mark delivered'),
+      );
+      if (yes != true || !mounted) return;
+    }
+    await _save(
+      () => OrderRequests.setStatus(o.id, status),
+      status == OrderRequests.statusReady
+          ? tr('Marked ready. The customer can see it.')
+          : tr('Delivered. It’s in Done now.'),
+    );
+  }
+
+  /// Riders taking orders in the restaurant's city; the one picked is shown to the customer.
+  Future<void> _pickRider(OrderRequest o) async {
+    final r = widget.restaurant;
+    List<DeliveryRider> riders;
+    try {
+      riders = await RiderRepository.instance.publicRiders(r.cityId);
+    } catch (e) {
+      if (mounted) toast(context, trf('Couldn’t load riders: {error}', {'error': e}));
+      return;
+    }
+    if (!mounted) return;
+    if (riders.isEmpty) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('No riders available')),
+          content: Text(
+            trf(
+              'No verified riders are taking orders in {city} right now. Deliver it yourself, or try again in a few '
+              'minutes.',
+              {'city': r.cityName ?? ''},
+            ),
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
+        ),
+      );
+      return;
+    }
+    final rider = await showDialog<DeliveryRider>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(trf('Rider for order {code}', {'code': o.pickupCode ?? ''})),
+        children: [
+          for (final d in riders)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, d),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(d.riderName ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                        Text(
+                          [
+                            if ((d.vehicleType ?? '').isNotEmpty) d.vehicleType!,
+                            if ((d.vehicleNumber ?? '').isNotEmpty) d.vehicleNumber!,
+                            if ((d.phoneNumber ?? '').isNotEmpty) d.phoneNumber!,
+                          ].join(' · '),
+                          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (d.riderId == o.riderId) Icon(Icons.check_circle, color: AppColors.primary),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (rider == null || !mounted) return;
+    try {
+      await OrderRequests.assignRider(o.id, rider);
+    } catch (e) {
+      if (mounted) toast(context, trf('Couldn’t save: {error}', {'error': e}));
+      return;
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(trf('{rider} is your rider', {'rider': rider.riderName ?? ''})),
+        content: Text(
+          trf(
+            'The customer can see the rider now. Call the rider to collect order {code}, and give the food only to '
+            'them.',
+            {'code': o.pickupCode ?? ''},
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK'))),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              Contact.dial(context, rider.phoneNumber);
+            },
+            child: Text(tr('Call')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<bool?> _ask(String title, String body, String yes) => showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(yes)),
+      ],
+    ),
+  );
+
+  Future<void> _save(Future<void> Function() action, String done) async {
+    try {
+      await action();
+      if (mounted) toast(context, done);
+    } catch (e) {
+      if (mounted) toast(context, trf('Couldn’t save: {error}', {'error': e}));
+    }
+  }
+
+  // ---- UI ----
+
+  String _time(DateTime t) => MaterialLocalizations.of(context)
+      .formatTimeOfDay(TimeOfDay.fromDateTime(t), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
+
+  String _ago(DateTime? at, DateTime now) {
+    if (at == null) return tr('Just now');
+    final m = now.difference(at).inMinutes;
+    if (m < 1) return tr('Just now');
+    if (m < 60) return trf('{n} min ago', {'n': m});
+    if (OrderRequests.dayKey(at) == OrderRequests.dayKey(now)) return _time(at);
+    return '${MaterialLocalizations.of(context).formatShortMonthDay(at)}, ${_time(at)}';
+  }
+
+  Widget _openCard() {
+    final green = RiderColors.onlineText(context);
+    return Card(
+      margin: const EdgeInsets.only(top: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: _taking ? green : AppColors.textSecondary, width: 1.5),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _taking ? tr('🟢 Taking orders') : tr('🔴 Not taking orders'),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _taking
+                        ? tr('Customers can send you orders now. Turn off when you close or get too busy.')
+                        : tr('Customers see you’re not taking orders and can’t send any. Turn on when you’re ready.'),
+                    style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            Switch(value: _taking, onChanged: _savingSwitch ? null : _setTaking),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _stats(OrderSummary s) {
+    Widget stat(String value, String label, {Color? color}) => Expanded(
+      child: Column(
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color ?? AppColors.textPrimary),
+            ),
+          ),
+          Text(label, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        ],
+      ),
+    );
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        children: [
+          stat('${s.orders}', tr('Orders')),
+          stat(Formatters.pkr(s.sales), tr('Sales'), color: AppColors.primary),
+          stat('${s.waiting}', tr('Waiting')),
+        ],
+      ),
+    );
+  }
+
+  Widget _badge(OrderRequest o, DateTime now) {
+    final green = RiderColors.onlineText(context);
+    final (String text, Color bg, Color fg) = switch (o.status) {
+      OrderRequests.statusSent when OrderRequests.isRecent(o.createdAt, now) => (
+        tr('New'),
+        AppColors.primaryContainer,
+        AppColors.primaryDark,
+      ),
+      OrderRequests.statusSent => (tr('No answer'), AppColors.surfaceVariant, AppColors.textSecondary),
+      OrderRequests.statusConfirmed => (tr('Preparing'), AppColors.primaryContainer, AppColors.primaryDark),
+      OrderRequests.statusReady => (tr('Ready'), RiderColors.onlineContainer(context), green),
+      OrderRequests.statusDelivered => (tr('Delivered'), RiderColors.onlineContainer(context), green),
+      _ => (tr('Declined'), AppColors.surfaceVariant, AppColors.textSecondary),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: fg),
+      ),
+    );
+  }
+
+  Widget _orderCard(OrderRequest o, DateTime now) {
+    final isNew = OrderRequests.tabOf(o, now) == OrderTab.newOrders;
+    final active = OrderRequests.canAssignRider(o.status);
+    final next = OrderRequests.nextStatus(o.status);
+    final readyAt = o.readyAt;
+    final hasPhone = (o.customerPhone ?? '').isNotEmpty;
+    Widget line(String text, {bool bold = false, Color? color}) => Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: bold ? 15 : 14,
+          height: 1.3,
+          fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+          color: color ?? AppColors.textPrimary,
+        ),
+      ),
+    );
+    return Card(
+      margin: const EdgeInsets.only(top: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: isNew ? AppColors.primary : AppColors.outline, width: isNew ? 1.5 : 1),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    trf('Order {code}', {'code': o.pickupCode ?? ''}),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                _badge(o, now),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              [
+                trn(o.itemCount, '1 item', '{n} items'),
+                Formatters.pkr(o.total),
+                _ago(o.createdAt, now),
+                if (readyAt != null) trf('ready by {time}', {'time': _time(readyAt)}),
+              ].join(' · '),
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
+            // Customer
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(12)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  line(
+                    (o.customerName ?? '').isEmpty
+                        ? tr('👤 Customer details are in the WhatsApp message')
+                        : '👤 ${o.customerName}',
+                    bold: true,
+                  ),
+                  if (hasPhone) line('📞 ${o.customerPhone}', color: AppColors.textSecondary),
+                  if ((o.deliveryAddress ?? '').isNotEmpty) line('📍 ${o.deliveryAddress}'),
+                  if ((o.note ?? '').isNotEmpty) line('📝 ${o.note}'),
+                  if (hasPhone) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.tonalIcon(
+                            onPressed: () => Contact.dial(context, o.customerPhone),
+                            icon: const Icon(Icons.call, size: 18),
+                            label: Text(tr('Call')),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton.tonalIcon(
+                            onPressed: () => Contact.whatsApp(
+                              context,
+                              o.customerPhone,
+                              trf(
+                                'Assalam-o-Alaikum, this is {restaurant} about your order {code} from City Food Cart.',
+                                {'restaurant': o.restaurantName, 'code': o.pickupCode ?? ''},
+                              ),
+                            ),
+                            icon: const Icon(Icons.chat, size: 18),
+                            label: const Text('WhatsApp'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(o.lines.join('\n'), style: const TextStyle(fontSize: 15, height: 1.4)),
+            // Rider
+            if (o.hasRider)
+              Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 4, 4),
+                decoration: BoxDecoration(
+                  color: RiderColors.onlineContainer(context),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(trf('🛵 Rider: {rider}', {'rider': o.riderLine}))),
+                    if ((o.riderPhone ?? '').isNotEmpty)
+                      TextButton(onPressed: () => Contact.dial(context, o.riderPhone), child: Text(tr('Call'))),
+                  ],
+                ),
+              ),
+            if (isNew) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(onPressed: () => _decline(o), child: Text(tr('Can’t take it'))),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(onPressed: () => _confirm(o), child: Text(tr('Confirm'))),
+                  ),
+                ],
+              ),
+            ],
+            if (active) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => _pickRider(o),
+                      child: Text(o.hasRider ? tr('Change rider') : tr('Pick rider'), maxLines: 1),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: next == null ? null : () => _moveOn(o, next),
+                      child: Text(
+                        next == OrderRequests.statusReady ? tr('Mark ready') : tr('Mark delivered'),
+                        maxLines: 1,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final all = _all;
+    final shown = OrderRequests.inTab(all, _tab, now);
+    int count(OrderTab t) => OrderRequests.inTab(all, t, now).length;
+    String label(OrderTab t, String text) {
+      final n = count(t);
+      return n > 0 && t != OrderTab.done ? '$text ($n)' : text;
+    }
+
+    const title = TextStyle(fontSize: 18, fontWeight: FontWeight.bold);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _openCard(),
+        const SizedBox(height: 20),
+        Text(tr('Today'), style: title),
+        _stats(OrderRequests.today(all, now)),
+        const SizedBox(height: 20),
+        Text(tr('Orders'), style: title),
+        const SizedBox(height: 8),
+        SegmentedButton<OrderTab>(
+          showSelectedIcon: false,
+          segments: [
+            ButtonSegment(value: OrderTab.newOrders, label: Text(label(OrderTab.newOrders, tr('New')))),
+            ButtonSegment(value: OrderTab.active, label: Text(label(OrderTab.active, tr('Preparing')))),
+            ButtonSegment(value: OrderTab.done, label: Text(tr('Done'))),
+          ],
+          selected: {_tab},
+          onSelectionChanged: (s) => setState(() => _tab = s.first),
+        ),
+        if (all.isEmpty)
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(16)),
+            child: Text(
+              tr(
+                '💡 Orders customers send you from the app show here with their name, phone and address. Confirm '
+                'and pick a ready time, pick a rider, then mark it ready and delivered. The customer sees every '
+                'step. Keep this screen open at busy times: new orders appear with a sound.',
+              ),
+              style: TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary),
+            ),
+          ),
+        if (shown.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 20, 12, 8),
+            child: Text(
+              switch (_tab) {
+                OrderTab.newOrders => tr('No new orders right now.'),
+                OrderTab.active => tr('Nothing being prepared. Confirmed orders show here until they’re delivered.'),
+                OrderTab.done => tr('Delivered and declined orders from the last 7 days show here.'),
+              },
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textSecondary, height: 1.35),
+            ),
+          ),
+        for (final o in shown) _orderCard(o, now),
+      ],
+    );
+  }
+}

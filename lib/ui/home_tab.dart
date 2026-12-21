@@ -463,9 +463,53 @@ class _LastOrderCardState extends State<_LastOrderCard> {
         if (snap.hasError) return whatsAppOnly;
         final r = snap.data;
         // Seen here: the background check won't announce it again.
-        if (r != null && !r.isWaiting) OrderAlerts.answerSeen(r.status);
+        if (r != null && !r.isWaiting) OrderAlerts.answerSeen(OrderRequests.progressKey(r));
+        final green = RiderColors.onlineText(context);
+        // The rider the restaurant picked (while it's on the way, not after it's delivered).
+        final rider = r != null && r.hasRider && OrderRequests.canAssignRider(r.status)
+            ? Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 4, 4),
+                decoration: BoxDecoration(
+                  color: RiderColors.onlineContainer(context),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(trf('🛵 Your rider: {rider}', {'rider': r.riderLine}))),
+                    if ((r.riderPhone ?? '').isNotEmpty)
+                      TextButton(onPressed: () => Contact.dial(context, r.riderPhone), child: Text(tr('Call rider'))),
+                  ],
+                ),
+              )
+            : null;
+        if (r != null && r.isReady) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row(step(tr('🛍️ Ready'), RiderColors.onlineContainer(context), green), green),
+              hint(
+                r.hasRider
+                    ? trf('{restaurant} says your order is ready. {rider} is bringing it.', {
+                        'restaurant': restaurant,
+                        'rider': r.riderName ?? '',
+                      })
+                    : trf('{restaurant} says your order is ready.', {'restaurant': restaurant}),
+              ),
+              ?rider,
+            ],
+          );
+        }
+        if (r != null && r.isDelivered) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row(step(tr('✓ Delivered'), RiderColors.onlineContainer(context), green), green),
+              hint(trf('🎉 Delivered. Enjoy your meal from {restaurant}!', {'restaurant': restaurant})),
+            ],
+          );
+        }
         if (r != null && r.isConfirmed) {
-          final green = RiderColors.onlineText(context);
           final readyAt = r.readyAt;
           final time = readyAt == null
               ? null
@@ -476,7 +520,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              row(step(tr('✓ Confirmed'), RiderColors.onlineContainer(context), green), green),
+              row(step(tr('👨‍🍳 Preparing'), RiderColors.onlineContainer(context), green), green),
               hint(
                 time == null
                     ? trf('🎉 {restaurant} confirmed your order.', {'restaurant': restaurant})
@@ -486,6 +530,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                         'time': time,
                       }),
               ),
+              ?rider,
             ],
           );
         }

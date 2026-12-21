@@ -86,7 +86,17 @@ class OrderCart {
   ///
   /// [pickupCode]: the restaurant hands the food only to the rider who tells it, so nobody else
   /// can collect the order.
-  String message({bool pricesEstimated = false, String? note, String? customerName, String? pickupCode}) {
+  String message({
+    bool pricesEstimated = false,
+    String? note,
+    String? customerName,
+    String? pickupCode,
+    String? customerPhone,
+    String? address,
+  }) {
+    // With a phone or address, the note is just a note ("less spicy"); otherwise it's the old
+    // "delivery address / note" line.
+    final separate = (customerPhone ?? '').trim().isNotEmpty || (address ?? '').trim().isNotEmpty;
     final sb = StringBuffer(tr('Assalam-o-Alaikum, I found your restaurant on City Food Cart. I would like to order:'))
       ..write('\n\n');
     var i = 1;
@@ -101,14 +111,25 @@ class OrderCart {
       if (pricesEstimated) sb.write(' ${tr('(estimated from the app\'s sample menu)')}');
       sb.write('\n');
     }
-    if (note != null && note.trim().isNotEmpty) {
+    if (!separate && note != null && note.trim().isNotEmpty) {
       sb.write('${trf('Delivery address / note: {note}', {'note': note.trim()})}\n');
     }
     if (customerName != null && customerName.trim().isNotEmpty) {
       sb.write('${trf('Name: {name}', {'name': customerName.trim()})}\n');
     }
+    if (customerPhone != null && customerPhone.trim().isNotEmpty) {
+      sb.write('${trf('Phone: {phone}', {'phone': customerPhone.trim()})}\n');
+    }
+    if (address != null && address.trim().isNotEmpty) {
+      sb.write('${trf('Delivery address: {address}', {'address': address.trim()})}\n');
+    }
+    if (separate && note != null && note.trim().isNotEmpty) {
+      sb.write('${trf('Note: {note}', {'note': note.trim()})}\n');
+    }
     if (pickupCode != null && pickupCode.isNotEmpty) {
-      sb.write('${trf('Pickup code: {code} (please give the food only to the rider who tells you this code)', {'code': pickupCode})}\n');
+      sb.write(
+        '${trf('Pickup code: {code} (please give the food only to the rider who tells you this code)', {'code': pickupCode})}\n',
+      );
     }
     sb
       ..write('\n')

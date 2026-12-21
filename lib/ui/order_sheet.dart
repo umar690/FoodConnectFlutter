@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../models/user_profile.dart';
 import '../notifications/app_notifications.dart';
 import '../repositories/account_repository.dart';
+import '../repositories/customer_contact.dart';
 import '../repositories/last_order.dart';
 import '../repositories/order_cart.dart';
 import '../repositories/order_requests.dart';
@@ -39,34 +40,45 @@ class _OrderSheet extends StatefulWidget {
 
 class _OrderSheetState extends State<_OrderSheet> {
   final _note = TextEditingController();
-
-  /// The account's name, added to the WhatsApp message (logged in only).
-  String? _customerName;
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _address = TextEditingController();
+  bool _checked = false;
 
   @override
   void initState() {
     super.initState();
-    _prefillFromProfile();
+    _prefill();
   }
 
-  /// Logged in: start the note with the saved delivery address.
-  Future<void> _prefillFromProfile() async {
+  /// Filled in from the last order on this phone, then (empty ones) from the account profile.
+  Future<void> _prefill() async {
+    var c = await CustomerContact.load();
     final repo = AccountRepository.instance;
-    if (!repo.isLoggedIn) return;
-    try {
-      final p = await repo.getProfile();
-      if (!mounted) return;
-      _customerName = p.name.isEmpty ? null : p.name;
-      final line = p.deliveryLine();
-      if (line.isNotEmpty && _note.text.isEmpty) _note.text = line;
-    } catch (_) {
-      // Type the address by hand.
+    if (repo.isLoggedIn) {
+      try {
+        final p = await repo.getProfile();
+        c = c.withProfile(name: p.name, phone: p.phone, address: p.deliveryLine());
+      } catch (_) {
+        // Type them by hand.
+      }
     }
+    if (!mounted) return;
+    void fill(TextEditingController t, String v) {
+      if (t.text.isEmpty && v.isNotEmpty) t.text = v;
+    }
+
+    fill(_name, c.name);
+    fill(_phone, c.phone);
+    fill(_address, c.address);
   }
 
   @override
   void dispose() {
     _note.dispose();
+    _name.dispose();
+    _phone.dispose();
+    _address.dispose();
     super.dispose();
   }
 
@@ -82,12 +94,22 @@ class _OrderSheetState extends State<_OrderSheet> {
   void _send() {
     final r = widget.restaurant;
     final c = widget.cart;
+    final name = _name.text.trim(), phone = _phone.text.trim();
+    final address = _address.text.trim(), note = _note.text.trim();
+    if (!CustomerContact.isValidName(name) || !CustomerContact.isValidPhone(phone)) {
+      setState(() => _checked = true);
+      return;
+    }
+    CustomerContact(name: name, phone: phone, address: address).save();
+    final customer = OrderCustomer(name: name, phone: phone, address: address, note: note);
     // Pickup code: the restaurant gives the food only to the rider who tells it.
     final pickupCode = RiderSafety.newPickupCode();
     final message = c.message(
       pricesEstimated: r.menuIsSample,
-      note: _note.text,
-      customerName: _customerName,
+      note: note,
+      customerName: name,
+      customerPhone: phone,
+      address: address,
       pickupCode: pickupCode,
     );
     Contact.whatsApp(context, r.whatsappNumber, message);
@@ -107,7 +129,7 @@ class _OrderSheetState extends State<_OrderSheet> {
           pickupCode: pickupCode,
           now: sentAt,
         )
-        .then((_) => OrderRequests.create(r, lines, total, pickupCode))
+        .then((_) => OrderRequests.create(r, lines, total, pickupCode, customer: customer))
         .then((id) {
           if (id != null) LastOrder.instance.setRequestId(sentAt, id);
         });
@@ -186,15 +208,71 @@ class _OrderSheetState extends State<_OrderSheet> {
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
               ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 18),
+            Text(tr('Your details'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _name,
+              maxLength: OrderRequests.maxName,
+              textCapitalization: TextCapitalization.words,
+              autofillHints: const [AutofillHints.name],
+              onChanged: (_) => _checked ? setState(() {}) : null,
+              decoration: InputDecoration(
+                labelText: tr('Your name'),
+                counterText: '',
+                errorText: _checked && !CustomerContact.isValidName(_name.text) ? tr('Please type your name') : null,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _phone,
+              maxLength: 20,
+              keyboardType: TextInputType.phone,
+              autofillHints: const [AutofillHints.telephoneNumber],
+              onChanged: (_) => _checked ? setState(() {}) : null,
+              decoration: InputDecoration(
+                labelText: tr('Phone number'),
+                hintText: '0300 1234567',
+                counterText: '',
+                errorText: _checked && !CustomerContact.isValidPhone(_phone.text)
+                    ? tr('Please type a phone number the restaurant can call, like 0300 1234567')
+                    : null,
+                errorMaxLines: 2,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _address,
+              maxLength: OrderRequests.maxAddress,
+              minLines: 1,
+              maxLines: 3,
+              keyboardType: TextInputType.streetAddress,
+              textCapitalization: TextCapitalization.sentences,
+              autofillHints: const [AutofillHints.fullStreetAddress],
+              decoration: InputDecoration(
+                labelText: tr('Delivery address (optional)'),
+                helperText: tr('House, street, area, nearby landmark. Leave empty to pick up.'),
+                helperMaxLines: 2,
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 10),
             TextField(
               controller: _note,
-              maxLength: 300,
+              maxLength: OrderRequests.maxNote,
               minLines: 1,
-              maxLines: 4,
+              maxLines: 3,
               keyboardType: TextInputType.multiline,
               textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(labelText: tr('Delivery address or note (optional)'), counterText: ''),
+              decoration: InputDecoration(labelText: tr('Note for the restaurant (optional)'), counterText: ''),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              tr(
+                '🔒 Your name, phone and address go only to this restaurant, so they can call you and deliver. '
+                'They’re saved on this phone for your next order.',
+              ),
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 10),
             Text(

@@ -5,9 +5,12 @@ import 'l10n/app_language.dart';
 import 'notifications/app_notifications.dart';
 import 'repositories/backend.dart';
 import 'repositories/map_places.dart';
+import 'repositories/owner_mode.dart';
+import 'repositories/owner_repository.dart';
 import 'repositories/places_repository.dart';
 import 'repositories/registration_repository.dart';
 import 'repositories/selected_city.dart';
+import 'ui/owner_screen.dart';
 import 'ui/shell.dart';
 import 'ui/splash.dart';
 import 'ui/theme.dart';
@@ -95,18 +98,18 @@ class _FoodConnectAppState extends State<FoodConnectApp> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'City Food Cart',
-        debugShowCheckedModeBanner: false,
-        // Lets a tapped phone notification open its screen.
-        navigatorKey: AppNotifications.navigatorKey,
-        theme: buildTheme(),
-        themeAnimationDuration: Duration.zero,
-        // English or Urdu (right to left), chosen in Settings → Language.
-        locale: AppLanguage.instance.locale,
-        supportedLocales: AppLanguage.supportedLocales,
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: const StartUp(),
-      );
+    title: 'City Food Cart',
+    debugShowCheckedModeBanner: false,
+    // Lets a tapped phone notification open its screen.
+    navigatorKey: AppNotifications.navigatorKey,
+    theme: buildTheme(),
+    themeAnimationDuration: Duration.zero,
+    // English or Urdu (right to left), chosen in Settings → Language.
+    locale: AppLanguage.instance.locale,
+    supportedLocales: AppLanguage.supportedLocales,
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    home: const StartUp(),
+  );
 }
 
 /// Shows the splash for at least two seconds while Firebase and the cities load, then fades
@@ -120,6 +123,9 @@ class StartUp extends StatefulWidget {
 
 class _StartUpState extends State<StartUp> {
   bool _ready = false;
+
+  /// A restaurant owner is signed in: the app is their restaurant's app (orders, riders, menu).
+  bool _owner = false;
 
   @override
   void initState() {
@@ -144,13 +150,22 @@ class _StartUpState extends State<StartUp> {
     MapPlacesCache.instance.refreshActiveCities(SelectedCity.instance.city);
     // Fetch again when an administrator adds or switches on a city.
     CityRepository.instance.addListener(() => MapPlacesCache.instance.refreshActiveCities());
+    // Owner mode, while the owner's login is still there.
+    if (await OwnerMode.isOn()) {
+      _owner = await OwnerRepository.instance.restoredEmailUser() != null;
+      if (!_owner) await OwnerMode.set(false);
+    }
     await minimum;
     if (mounted) setState(() => _ready = true);
   }
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-        duration: const Duration(milliseconds: 400),
-        child: _ready ? const MainShell() : const SplashView(),
-      );
+    duration: const Duration(milliseconds: 400),
+    child: !_ready
+        ? const SplashView()
+        : _owner
+        ? const OwnerScreen(root: true)
+        : const MainShell(),
+  );
 }

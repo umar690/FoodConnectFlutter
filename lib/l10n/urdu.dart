@@ -2,6 +2,7 @@ import 'ur_1.dart';
 import 'ur_2.dart';
 import 'ur_3.dart';
 import 'ur_4.dart';
+import 'ur_5.dart';
 
 /// Every Urdu translation: English text (exactly as in the code, with {name} placeholders) -> Urdu.
 final Map<String, String> urduTexts = {
@@ -9,6 +10,7 @@ final Map<String, String> urduTexts = {
   ...urPart2,
   ...urPart3,
   ...urPart4,
+  ...urPart5,
   // Templates without words (same in both languages).
   '{place} · {text}': '{place} · {text}',
   '📰 {title}': '📰 {title}',
