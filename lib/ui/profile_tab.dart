@@ -142,8 +142,8 @@ class _ProfileTabState extends State<ProfileTab> {
           tr('Log out of your account on this phone? Your favourites and orders stay saved in your account.'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Log out'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: OneLineText(tr('Log out'))),
         ],
       ),
     );
@@ -166,11 +166,11 @@ class _ProfileTabState extends State<ProfileTab> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('Cancel'))),
           FilledButton(
             style: plainButtonStyle(AppColors.danger, foreground: Colors.white),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('Delete forever')),
+            child: OneLineText(tr('Delete forever')),
           ),
         ],
       ),
@@ -223,7 +223,7 @@ class _ProfileTabState extends State<ProfileTab> {
                 Navigator.pop(ctx);
                 _openAccount();
               },
-              child: Text(tr('OK')),
+              child: OneLineText(tr('OK')),
             ),
           ],
         ),
@@ -233,7 +233,7 @@ class _ProfileTabState extends State<ProfileTab> {
         context: context,
         builder: (ctx) => AlertDialog(
           content: Text(tr('Couldn\'t delete the account. Check your internet and try again.')),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK')))],
         ),
       );
     }
@@ -320,13 +320,13 @@ class _ProfileTabState extends State<ProfileTab> {
             OutlinedButton.icon(
               onPressed: _confirmLogout,
               icon: const Icon(Icons.logout),
-              label: Text(tr('Log out')),
+              label: OneLineText(tr('Log out')),
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
             ),
             TextButton(
               onPressed: _confirmDeleteAccount,
               style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-              child: Text(tr('Delete my account')),
+              child: OneLineText(tr('Delete my account')),
             ),
           ],
         ],
@@ -477,7 +477,7 @@ class _ProfileTabState extends State<ProfileTab> {
           FilledButton(
             style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(46)),
             onPressed: _openAccount,
-            child: Text(tr('Log in / Sign up')),
+            child: OneLineText(tr('Log in / Sign up')),
           ),
         ],
       ),
@@ -492,11 +492,11 @@ class _ProfileTabState extends State<ProfileTab> {
       Row(
         children: [
           Expanded(
-            child: OutlinedButton(onPressed: _openEdit, child: Text(tr('Edit profile'))),
+            child: OutlinedButton(onPressed: _openEdit, child: OneLineText(tr('Edit profile'))),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: OutlinedButton(onPressed: _openAccount, child: Text(tr('Delivery details'))),
+            child: OutlinedButton(onPressed: _openAccount, child: OneLineText(tr('Delivery details'))),
           ),
         ],
       ),
@@ -507,7 +507,7 @@ class _ProfileTabState extends State<ProfileTab> {
           child: TextButton.icon(
             onPressed: _openEdit,
             icon: const Icon(Icons.add),
-            label: Text(tr('Add food interests')),
+            label: OneLineText(tr('Add food interests')),
           ),
         )
       else if (interests.isNotEmpty)

@@ -219,10 +219,10 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
           child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ),
       const SizedBox(height: 16),
-      FilledButton(onPressed: _busy ? null : () => _submit(false), child: Text(tr('Log in'))),
+      FilledButton(onPressed: _busy ? null : () => _submit(false), child: OneLineText(tr('Log in'))),
       const SizedBox(height: 8),
-      OutlinedButton(onPressed: _busy ? null : () => _submit(true), child: Text(tr('Create owner login'))),
-      TextButton(onPressed: _busy ? null : _forgot, child: Text(tr('Forgot password?'))),
+      OutlinedButton(onPressed: _busy ? null : () => _submit(true), child: OneLineText(tr('Create owner login'))),
+      TextButton(onPressed: _busy ? null : _forgot, child: OneLineText(tr('Forgot password?'))),
     ],
   );
 
@@ -237,8 +237,11 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
         ),
       ),
       const SizedBox(height: 16),
-      FilledButton(onPressed: _busy ? null : () => _checkVerified(true), child: Text(tr('I’ve confirmed my email'))),
-      TextButton(onPressed: _busy ? null : _resend, child: Text(tr('Resend link'))),
+      FilledButton(
+        onPressed: _busy ? null : () => _checkVerified(true),
+        child: OneLineText(tr('I’ve confirmed my email')),
+      ),
+      TextButton(onPressed: _busy ? null : _resend, child: OneLineText(tr('Resend link'))),
     ],
   );
 
@@ -274,7 +277,7 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
           if (signedIn)
             TextButton(
               onPressed: _signOut,
-              child: Text(tr('Log out'), style: const TextStyle(color: Colors.white)),
+              child: OneLineText(tr('Log out'), style: const TextStyle(color: Colors.white)),
             ),
         ],
       ),
@@ -346,7 +349,7 @@ Future<void> showOwnerDealDialog(BuildContext context, Restaurant r) async {
       builder: (ctx) => AlertDialog(
         title: Text(tr('Deal sent')),
         content: Text(tr('Thanks! It will appear in News once City Food Cart approves it.')),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK')))],
       ),
     );
   }
@@ -429,8 +432,8 @@ class _OwnerDealDialogState extends State<_OwnerDealDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _sending ? null : () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
-        FilledButton(onPressed: _sending ? null : _send, child: Text(_sending ? tr('Sending…') : tr('Send'))),
+        TextButton(onPressed: _sending ? null : () => Navigator.pop(context, false), child: OneLineText(tr('Cancel'))),
+        FilledButton(onPressed: _sending ? null : _send, child: OneLineText(_sending ? tr('Sending…') : tr('Send'))),
       ],
     );
   }

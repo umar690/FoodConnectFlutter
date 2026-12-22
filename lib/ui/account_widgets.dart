@@ -29,13 +29,13 @@ Future<void> askToLogIn(BuildContext context, String message) => showDialog<void
         title: Text(tr('Log in first')),
         content: Text(message),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('Cancel'))),
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);
               AccountScreen.open(context);
             },
-            child: Text(tr('Log in / Sign up')),
+            child: OneLineText(tr('Log in / Sign up')),
           ),
         ],
       ),
@@ -120,12 +120,12 @@ Future<void> showRiderContact(BuildContext context, String riderId) async {
         if (r.workingHours != null && r.workingHours!.isNotEmpty) trf('Hours: {hours}', {'hours': r.workingHours}),
       ].join('\n')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close'))),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('Close'))),
         if (r.phoneNumber != null && r.phoneNumber!.isNotEmpty)
           TextButton.icon(
             onPressed: () => RiderSafetyDialogs.beforeContact(context, () => Contact.dial(context, r.phoneNumber)),
             icon: const Icon(Icons.call),
-            label: Text(tr('Call')),
+            label: OneLineText(tr('Call')),
           ),
         if (r.whatsappNumber != null && r.whatsappNumber!.isNotEmpty)
           FilledButton.icon(
@@ -139,7 +139,7 @@ Future<void> showRiderContact(BuildContext context, String riderId) async {
                       LastOrder.instance.pickupLine(DateTime.now()));
             }),
             icon: const Icon(Icons.chat),
-            label: const Text('WhatsApp'),
+            label: const OneLineText('WhatsApp'),
           ),
       ],
     ),

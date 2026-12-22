@@ -162,7 +162,7 @@ class NewsCard extends StatelessWidget {
                   child: OutlinedButton.icon(
                     onPressed: () => RestaurantDetailsScreen.open(context, p.restaurantId!),
                     icon: const Icon(Icons.storefront_outlined, size: 18),
-                    label: Text(trf('View {restaurant}', {'restaurant': p.restaurantName ?? ''})),
+                    label: OneLineText(trf('View {restaurant}', {'restaurant': p.restaurantName ?? ''})),
                   ),
                 ),
             ]),

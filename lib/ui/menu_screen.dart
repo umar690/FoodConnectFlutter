@@ -233,7 +233,7 @@ class _MenuScreenState extends State<MenuScreen> {
                         child: FilledButton.icon(
                           onPressed: () => showOrderSheet(context, r),
                           icon: const Icon(Icons.shopping_cart),
-                          label: Text(
+                          label: OneLineText(
                             trn(cart.count, 'View order · 1 item · {total}', 'View order · {n} items · {total}', {
                               'total': Formatters.pkr(cart.total),
                             }),
@@ -247,7 +247,7 @@ class _MenuScreenState extends State<MenuScreen> {
                             child: FilledButton.icon(
                               onPressed: () => Contact.dial(context, r.phoneNumber),
                               icon: const Icon(Icons.call),
-                              label: Text(tr('Call')),
+                              label: OneLineText(tr('Call')),
                             ),
                           ),
                         // With an order, the general "Order Through WhatsApp" button would only confuse.
@@ -258,7 +258,7 @@ class _MenuScreenState extends State<MenuScreen> {
                               style: gradientButtonStyle(AppGradients.rider),
                               onPressed: () => Contact.whatsApp(context, r.whatsappNumber, Contact.restaurantMessage),
                               icon: const Icon(Icons.chat),
-                              label: Text(tr('Order on WhatsApp')),
+                              label: OneLineText(tr('Order on WhatsApp')),
                             ),
                           ),
                       ],
@@ -311,7 +311,7 @@ class _MenuScreenState extends State<MenuScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () => cart.change(item, 1),
                       icon: const Icon(Icons.add, size: 18),
-                      label: Text(tr('Add')),
+                      label: OneLineText(tr('Add')),
                     ),
                   )
                 : CartStepper(

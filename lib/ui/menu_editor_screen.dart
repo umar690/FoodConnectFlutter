@@ -110,8 +110,8 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
           title: Text(tr('Photo couldn’t be uploaded')),
           content: Text(trf('{error}\n\nSave the dish without the new photo?', {'error': error})),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Save without photo'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: OneLineText(tr('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: OneLineText(tr('Save without photo'))),
           ],
         ),
       ) ==

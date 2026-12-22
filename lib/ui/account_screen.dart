@@ -92,7 +92,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
       builder: (ctx) => AlertDialog(
         title: Text(tr('Can’t log in yet')),
         content: Text(tr(AccountRepository.notConnected)),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK')))],
       ),
     );
     return false;
@@ -183,8 +183,8 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, input.text), child: Text(tr('Send code'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, input.text), child: OneLineText(tr('Send code'))),
         ],
       ),
     );
@@ -253,9 +253,9 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-          TextButton(onPressed: () => Navigator.pop(ctx, '\u0000resend'), child: Text(tr('Resend'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, input.text.trim()), child: Text(tr('Verify'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, '\u0000resend'), child: OneLineText(tr('Resend'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, input.text.trim()), child: OneLineText(tr('Verify'))),
         ],
       ),
     );
@@ -349,8 +349,8 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
         content: Text(
             tr('Log out of your account on this phone? Your favourites and orders stay saved in your account.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Log out'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: OneLineText(tr('Log out'))),
         ],
       ),
     );
@@ -402,7 +402,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
       OutlinedButton.icon(
         onPressed: _busy ? null : _askPhoneNumber,
         icon: const Icon(Icons.phone_iphone),
-        label: Text(tr('Continue with phone')),
+        label: OneLineText(tr('Continue with phone')),
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
       ),
       const SizedBox(height: 20),
@@ -440,7 +440,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
           child: FilledButton(
             style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(48)),
             onPressed: _busy ? null : () => _emailLogin(false),
-            child: Text(tr('Log in')),
+            child: OneLineText(tr('Log in')),
           ),
         ),
         const SizedBox(width: 12),
@@ -448,13 +448,13 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
           child: OutlinedButton(
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: _busy ? null : () => _emailLogin(true),
-            child: Text(tr('Sign up')),
+            child: OneLineText(tr('Sign up')),
           ),
         ),
       ]),
       Align(
         alignment: AlignmentDirectional.centerEnd,
-        child: TextButton(onPressed: _busy ? null : _forgotPassword, child: Text(tr('Forgot password?'))),
+        child: TextButton(onPressed: _busy ? null : _forgotPassword, child: OneLineText(tr('Forgot password?'))),
       ),
     ];
   }
@@ -480,7 +480,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
           decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(12)),
           child: Row(children: [
             Expanded(child: Text(tr('Please confirm your email (we sent you a link).'))),
-            TextButton(onPressed: _resendVerification, child: Text(tr('Resend'))),
+            TextButton(onPressed: _resendVerification, child: OneLineText(tr('Resend'))),
           ]),
         ),
       const SizedBox(height: 12),
@@ -525,13 +525,13 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
       FilledButton(
         style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(48)),
         onPressed: _busy ? null : _saveProfile,
-        child: Text(tr('Save details')),
+        child: OneLineText(tr('Save details')),
       ),
       const SizedBox(height: 24),
       OutlinedButton.icon(
         onPressed: _busy ? null : _confirmSignOut,
         icon: const Icon(Icons.logout),
-        label: Text(tr('Log out')),
+        label: OneLineText(tr('Log out')),
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
       ),
     ];

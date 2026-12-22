@@ -257,14 +257,14 @@ class _NewsPostDialogState extends State<_NewsPostDialog> {
             ),
           Row(children: [
             TextButton.icon(
-                onPressed: _pick, icon: const Icon(Icons.add_photo_alternate_outlined), label: Text(tr('Add photo'))),
+                onPressed: _pick, icon: const Icon(Icons.add_photo_alternate_outlined), label: OneLineText(tr('Add photo'))),
             if (hasPhoto)
               TextButton(
                 onPressed: () => setState(() {
                   _photo = null;
                   _imageUrl = null;
                 }),
-                child: Text(tr('Remove')),
+                child: OneLineText(tr('Remove')),
               ),
           ]),
           SwitchListTile(
@@ -276,8 +276,8 @@ class _NewsPostDialogState extends State<_NewsPostDialog> {
         ]),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
-        FilledButton(onPressed: _save, child: Text(tr('Save'))),
+        TextButton(onPressed: () => Navigator.pop(context), child: OneLineText(tr('Cancel'))),
+        FilledButton(onPressed: _save, child: OneLineText(tr('Save'))),
       ],
     );
   }

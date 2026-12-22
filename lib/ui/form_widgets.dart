@@ -224,7 +224,7 @@ Future<void> showSubmitError(BuildContext context, Object error) {
               'Your answers are still on the form.')
           : trf('Couldn’t submit: {error}\n\nCheck your internet connection and try again. '
               'Your answers are still on the form.', {'error': _message(error)})),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK')))],
     ),
   );
 }
@@ -240,10 +240,10 @@ Future<bool> askSubmitWithoutPhotos(BuildContext context, {bool single = false})
           : tr('Photo uploads aren’t available right now. Submit your restaurant without photos? '
               'You can send photos later.')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: OneLineText(tr('Cancel'))),
         FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(single ? tr('Submit without photo') : tr('Submit without photos'))),
+            child: OneLineText(single ? tr('Submit without photo') : tr('Submit without photos'))),
       ],
     ),
   );
@@ -258,7 +258,7 @@ Future<void> showSubmitted(BuildContext context, {required String title, require
     builder: (ctx) => AlertDialog(
       title: Text(title),
       content: Text(body),
-      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
+      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK')))],
     ),
   );
   if (context.mounted) Navigator.pop(context);

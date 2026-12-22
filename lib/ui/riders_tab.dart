@@ -260,35 +260,31 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
                       const SizedBox(height: 6),
                       Text(
                         tr(
-                          'Riders deliver food and also things from stores, pharmacies or parcels in your city. '
-                          'They have verified their profile and agreed to show their contact details. '
-                          'City Food Cart does not assign riders or take bookings — you contact the rider and agree on '
-                          'delivery directly.',
+                          'Verified riders deliver food, shopping, medicines and parcels in your city. '
+                          'Call or WhatsApp a rider and agree on the delivery and charges directly.',
                         ),
+                        style: const TextStyle(height: 1.35),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        tr('What can riders do? ›'),
-                        style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary),
-                      ),
-                      // Pay on delivery, never in advance; report problems.
-                      InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => RiderSafetyDialogs.showTips(context),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 40),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.shield_outlined, color: AppColors.secondary, size: 20),
-                              const SizedBox(width: 6),
-                              Text(
-                                tr('Safety tips'),
-                                style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary),
-                              ),
-                            ],
+                      const SizedBox(height: 10),
+                      // What riders do, and safety tips (pay on delivery, never in advance), side by side.
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _HeaderLink(
+                              icon: Icons.info_outline,
+                              label: tr('What riders do'),
+                              onTap: _showGuide,
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _HeaderLink(
+                              icon: Icons.shield_outlined,
+                              label: tr('Safety tips'),
+                              onTap: () => RiderSafetyDialogs.showTips(context),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       // Tap to check the phone's location again (the city isn't picked by hand).
@@ -330,32 +326,75 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
           list,
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-            child: OutlinedButton.icon(
-              onPressed: () => _openThenRefresh(RiderRegistrationScreen.open(context)),
-              icon: const Icon(Icons.two_wheeler),
-              label: Text(tr('Register as a rider')),
+            child: ListenableBuilder(
+              listenable: MyRegistrations.instance,
+              builder: (context, _) {
+                final riderId = MyRegistrations.instance.riderId;
+                final register = OutlinedButton.icon(
+                  onPressed: () => _openThenRefresh(RiderRegistrationScreen.open(context)),
+                  icon: const Icon(Icons.two_wheeler),
+                  label: OneLineText(tr('Register as a rider')),
+                );
+                // Riders who registered on this phone can manage their profile from here too.
+                if (riderId == null) return register;
+                return Row(
+                  children: [
+                    Expanded(child: register),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => _openThenRefresh(RiderProfileScreen.open(context, riderId)),
+                        icon: const Icon(Icons.manage_accounts_outlined),
+                        label: OneLineText(tr('My rider profile')),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
-          ),
-          // Riders who registered on this phone can manage their profile from here too.
-          ListenableBuilder(
-            listenable: MyRegistrations.instance,
-            builder: (context, _) {
-              final riderId = MyRegistrations.instance.riderId;
-              if (riderId == null) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: TextButton.icon(
-                  onPressed: () => _openThenRefresh(RiderProfileScreen.open(context, riderId)),
-                  icon: const Icon(Icons.manage_accounts_outlined),
-                  label: Text(tr('My rider profile')),
-                ),
-              );
-            },
           ),
         ],
       ),
     );
   }
+}
+
+/// A small tappable link in the Riders header: an icon and one line of bold text.
+class _HeaderLink extends StatelessWidget {
+  const _HeaderLink({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.surface.withAlpha(0xB3),
+    borderRadius: BorderRadius.circular(12),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: AppColors.secondary, size: 18),
+              const SizedBox(width: 6),
+              Flexible(
+                child: OneLineText(
+                  label,
+                  style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// A rider's card: photo, name, New / Online today badges, stars, details, Call and WhatsApp.
@@ -463,8 +502,8 @@ class RiderCard extends StatelessWidget {
           decoration: InputDecoration(hintText: tr('e.g. Model Town')),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, input.text.trim()), child: Text(tr('Continue'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, input.text.trim()), child: OneLineText(tr('Continue'))),
         ],
       ),
     );
@@ -618,7 +657,7 @@ class RiderCard extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: onManage,
                   icon: const Icon(Icons.manage_accounts_outlined),
-                  label: Text(tr('Manage my profile')),
+                  label: OneLineText(tr('Manage my profile')),
                 ),
               )
             else
@@ -629,7 +668,7 @@ class RiderCard extends StatelessWidget {
                       child: FilledButton.icon(
                         onPressed: () => _call(context),
                         icon: const Icon(Icons.call),
-                        label: Text(tr('Call Rider')),
+                        label: OneLineText(tr('Call')),
                       ),
                     ),
                   if (notBlank(r.phoneNumber) && notBlank(r.whatsappNumber)) const SizedBox(width: 8),
@@ -639,7 +678,7 @@ class RiderCard extends StatelessWidget {
                         style: gradientButtonStyle(AppGradients.rider),
                         onPressed: () => _whatsApp(context),
                         icon: const Icon(Icons.chat),
-                        label: const Text('WhatsApp'),
+                        label: const OneLineText('WhatsApp'),
                       ),
                     ),
                 ],
@@ -649,7 +688,7 @@ class RiderCard extends StatelessWidget {
                 child: TextButton.icon(
                   onPressed: onRate,
                   icon: const Icon(Icons.star_outline_rounded),
-                  label: Text(tr('Rate this rider')),
+                  label: OneLineText(tr('Rate this rider')),
                 ),
               ),
           ],

@@ -73,7 +73,7 @@ class _SearchTabState extends State<SearchTab> {
                     Expanded(
                         child: Text(tr('Recent searches'),
                             style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary))),
-                    TextButton(onPressed: _recent.clear, child: Text(tr('Clear'))),
+                    TextButton(onPressed: _recent.clear, child: OneLineText(tr('Clear'))),
                   ]),
                 ),
                 Padding(

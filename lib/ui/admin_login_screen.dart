@@ -143,7 +143,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             onPressed: _busy ? null : _signIn,
-            child: Text(_busy ? tr('Signing in…') : tr('Log in')),
+            child: OneLineText(_busy ? tr('Signing in…') : tr('Log in')),
           ),
         ]),
       ),

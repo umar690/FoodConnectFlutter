@@ -138,7 +138,7 @@ class RestaurantCard extends StatelessWidget {
                       child: OutlinedButton.icon(
                         onPressed: onMenu,
                         icon: const Icon(Icons.menu_book_outlined, size: 18),
-                        label: Text(tr('View menu')),
+                        label: OneLineText(tr('View menu')),
                       ),
                     ),
                   ],
@@ -227,7 +227,7 @@ class SectionHeader extends StatelessWidget {
           Expanded(
               child: Text(title,
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary))),
-          if (onSeeAll != null) TextButton(onPressed: onSeeAll, child: Text(tr('See all'))),
+          if (onSeeAll != null) TextButton(onPressed: onSeeAll, child: OneLineText(tr('See all'))),
         ]),
       );
 }
@@ -285,7 +285,7 @@ class StateMessage extends StatelessWidget {
             ],
             if (action != null) ...[
               const SizedBox(height: 20),
-              FilledButton(onPressed: onAction, child: Text(action!)),
+              FilledButton(onPressed: onAction, child: OneLineText(action!)),
             ],
           ]),
         ),

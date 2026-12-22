@@ -122,9 +122,9 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
               TextButton.icon(
                 onPressed: () => _openIdPhoto(label, path),
                 icon: const Icon(Icons.image_outlined),
-                label: Text(label),
+                label: OneLineText(label),
               ),
-            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('OK'))),
+            TextButton(onPressed: () => Navigator.pop(c), child: OneLineText(tr('OK'))),
           ],
         ),
       );
@@ -163,8 +163,8 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
           title: Text(trf('Reports about {name}', {'name': r.riderName ?? ''})),
           content: SelectableText(sb.isEmpty ? tr('No reports about this rider.') : sb.toString()),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Close'))),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Clear reports'))),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: OneLineText(tr('Close'))),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: OneLineText(tr('Clear reports'))),
           ],
         ),
       );

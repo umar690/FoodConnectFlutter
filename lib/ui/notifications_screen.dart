@@ -99,7 +99,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsB
                     child: ListTile(
                       leading: const Icon(Icons.notifications_off_outlined),
                       title: Text(tr('Notifications are turned off for this app on your phone.')),
-                      trailing: TextButton(onPressed: _n.openPhoneSettings, child: Text(tr('Allow'))),
+                      trailing: TextButton(onPressed: _n.openPhoneSettings, child: OneLineText(tr('Allow'))),
                     ),
                   ),
                 if (items.isEmpty)

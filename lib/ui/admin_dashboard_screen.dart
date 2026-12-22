@@ -103,8 +103,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         content: Text(tr('Import starter data now? Existing starter restaurants and dishes will be '
             'overwritten with the bundled versions.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Import'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: OneLineText(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: OneLineText(tr('Import'))),
         ],
       ),
     );
@@ -223,7 +223,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: _importing ? null : _confirmImport,
-                  child: Text(_importing ? tr('Importing…') : tr('Import starter data')),
+                  child: OneLineText(_importing ? tr('Importing…') : tr('Import starter data')),
                 ),
                 if (_importMessage != null)
                   Padding(padding: const EdgeInsets.only(top: 8), child: Text(_importMessage!)),
@@ -231,7 +231,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          OutlinedButton.icon(onPressed: _signOut, icon: const Icon(Icons.logout), label: Text(tr('Log out'))),
+          OutlinedButton.icon(onPressed: _signOut, icon: const Icon(Icons.logout), label: OneLineText(tr('Log out'))),
         ]),
       ),
     );

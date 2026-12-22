@@ -89,7 +89,7 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
         builder: (ctx) => AlertDialog(
           title: Text(tr('Select area')),
           content: Text(tr('No areas listed yet for this selection.')),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK')))],
         ),
       );
       return;

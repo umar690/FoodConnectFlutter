@@ -44,7 +44,7 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK')))],
     ),
   );
 
@@ -178,8 +178,8 @@ Future<void> _confirmClearCarts(BuildContext context) async {
     builder: (c) => AlertDialog(
       content: Text(tr('Remove every dish from all your carts?')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
-        TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Clear'))),
+        TextButton(onPressed: () => Navigator.pop(c, false), child: OneLineText(tr('Cancel'))),
+        TextButton(onPressed: () => Navigator.pop(c, true), child: OneLineText(tr('Clear'))),
       ],
     ),
   );

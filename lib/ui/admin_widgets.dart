@@ -128,11 +128,11 @@ Future<bool> confirmDelete(BuildContext context, String title, String body) asyn
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: OneLineText(tr('Cancel'))),
           FilledButton(
             style: plainButtonStyle(Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('Delete')),
+            child: OneLineText(tr('Delete')),
           ),
         ],
       ),

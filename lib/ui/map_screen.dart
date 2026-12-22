@@ -93,7 +93,7 @@ class _MapScreenState extends State<MapScreen> {
                   lat: target?.latitude, lon: target?.longitude);
             },
             icon: const Icon(Icons.open_in_new, size: 18),
-            label: Text(tr('Google Maps')),
+            label: OneLineText(tr('Google Maps')),
           ),
         ],
       ),

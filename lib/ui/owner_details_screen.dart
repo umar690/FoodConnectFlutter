@@ -200,7 +200,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
                   final p = await pickPhoto(context, maxSide: 1280);
                   if (p != null && mounted) onPicked(p);
                 },
-          child: Text(has ? tr('Change') : tr('Add')),
+          child: OneLineText(has ? tr('Change') : tr('Add')),
         ),
       ]),
     );
@@ -289,7 +289,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
                 final t = await pickTime(context, title: tr('Opening time'), current: _opening, defaultHour: 11);
                 if (t != null) setState(() => _opening = t);
               },
-              child: Text(trf('Opens: {time}', {'time': _opening ?? '–'})),
+              child: OneLineText(trf('Opens: {time}', {'time': _opening ?? '–'})),
             ),
           ),
           const SizedBox(width: 10),
@@ -299,7 +299,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
                 final t = await pickTime(context, title: tr('Closing time'), current: _closing, defaultHour: 23);
                 if (t != null) setState(() => _closing = t);
               },
-              child: Text(trf('Closes: {time}', {'time': _closing ?? '–'})),
+              child: OneLineText(trf('Closes: {time}', {'time': _closing ?? '–'})),
             ),
           ),
         ]),
@@ -330,7 +330,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
         const SizedBox(height: 16),
         FilledButton(
           onPressed: _busy ? null : _save,
-          child: Text(_busy ? tr('Saving…') : tr('Save changes')),
+          child: OneLineText(_busy ? tr('Saving…') : tr('Save changes')),
         ),
       ]);
     }

@@ -447,7 +447,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
               icon: _locating
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.my_location),
-              label: Text(_locating ? tr('Finding your location…') : tr('Use my location')),
+              label: OneLineText(_locating ? tr('Finding your location…') : tr('Use my location')),
             ),
           ),
 
@@ -476,7 +476,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
           if (_admin && (_openingValue != null || _closingValue != null))
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton(onPressed: _clearHours, child: Text(tr('Hours not known — clear'))),
+              child: TextButton(onPressed: _clearHours, child: OneLineText(tr('Hours not known — clear'))),
             ),
 
           FormSection(tr('Delivery')),
@@ -532,7 +532,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
-                onPressed: () => _editDish(), icon: const Icon(Icons.add), label: Text(tr('Add dish'))),
+                onPressed: () => _editDish(), icon: const Icon(Icons.add), label: OneLineText(tr('Add dish'))),
           ),
           ],
 

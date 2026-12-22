@@ -174,12 +174,12 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
           child: online
               ? OutlinedButton(
                   onPressed: _saving ? null : () => _setOnline(false),
-                  child: Text(tr('Go offline')),
+                  child: OneLineText(tr('Go offline')),
                 )
               : FilledButton(
                   style: plainButtonStyle(RiderColors.online(context)),
                   onPressed: verified && !_saving ? () => _setOnline(true) : null,
-                  child: Text(tr('Go online for today')),
+                  child: OneLineText(tr('Go online for today')),
                 ),
         ),
       ]),
@@ -194,11 +194,11 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
         content: Text(tr('Your profile and photo will be permanently removed from City Food Cart. '
             'This can’t be undone.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: OneLineText(tr('Cancel'))),
           FilledButton(
             style: plainButtonStyle(Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('Delete')),
+            child: OneLineText(tr('Delete')),
           ),
         ],
       ),
@@ -302,14 +302,14 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
         OutlinedButton.icon(
           onPressed: _saving ? null : _editDetails,
           icon: const Icon(Icons.edit_outlined),
-          label: Text(tr('Edit my details')),
+          label: OneLineText(tr('Edit my details')),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
           onPressed: _saving ? null : _delete,
           icon: const Icon(Icons.delete_outline),
-          label: Text(tr('Delete my profile')),
+          label: OneLineText(tr('Delete my profile')),
         ),
       ]);
     }

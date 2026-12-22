@@ -152,8 +152,8 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
           content: Text(tr('You changed your name, phone or WhatsApp number. Customers won’t see your profile '
               'until City Food Cart verifies the new details. Save anyway?')),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Save and verify again'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: OneLineText(tr('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: OneLineText(tr('Save and verify again'))),
           ],
         ),
       );
@@ -322,7 +322,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
             if (p != null && mounted) setState(() => _idPhotos[slot] = p);
           },
           icon: const Icon(Icons.add),
-          label: Text(tr('Add')),
+          label: OneLineText(tr('Add')),
         ),
       ]),
     );
@@ -374,7 +374,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
                 if (p != null) setState(() => _photo = p);
               },
               icon: const Icon(Icons.add_a_photo_outlined),
-              label: Text(_photo == null ? tr('Add photo') : tr('Change photo')),
+              label: OneLineText(_photo == null ? tr('Add photo') : tr('Change photo')),
             ),
           ]),
           ],

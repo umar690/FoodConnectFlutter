@@ -56,14 +56,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
         title: Text(o.restaurantName),
         content: SingleChildScrollView(child: Text(body.toString().trim())),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('Close'))),
           if (o.restaurantId != null)
             FilledButton(
               onPressed: () {
                 Navigator.pop(ctx);
                 MenuScreen.open(context, o.restaurantId!);
               },
-              child: Text(tr('Order again')),
+              child: OneLineText(tr('Order again')),
             ),
         ],
       ),

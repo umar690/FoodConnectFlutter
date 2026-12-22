@@ -176,8 +176,8 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, picked), child: Text(tr('Confirm'))),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, picked), child: OneLineText(tr('Confirm'))),
           ],
         ),
       ),
@@ -241,7 +241,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
               {'city': r.cityName ?? ''},
             ),
           ),
-          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK')))],
         ),
       );
       return;
@@ -299,13 +299,13 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK'))),
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);
               Contact.dial(context, rider.phoneNumber);
             },
-            child: Text(tr('Call')),
+            child: OneLineText(tr('Call')),
           ),
         ],
       ),
@@ -318,8 +318,8 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       title: Text(title),
       content: Text(body),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(yes)),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: OneLineText(tr('Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: OneLineText(yes)),
       ],
     ),
   );
@@ -512,7 +512,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                           child: FilledButton.tonalIcon(
                             onPressed: () => Contact.dial(context, o.customerPhone),
                             icon: const Icon(Icons.call, size: 18),
-                            label: Text(tr('Call')),
+                            label: OneLineText(tr('Call')),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -527,7 +527,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                               ),
                             ),
                             icon: const Icon(Icons.chat, size: 18),
-                            label: const Text('WhatsApp'),
+                            label: const OneLineText('WhatsApp'),
                           ),
                         ),
                       ],
@@ -551,7 +551,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                   children: [
                     Expanded(child: Text(trf('🛵 Rider: {rider}', {'rider': o.riderLine}))),
                     if ((o.riderPhone ?? '').isNotEmpty)
-                      TextButton(onPressed: () => Contact.dial(context, o.riderPhone), child: Text(tr('Call'))),
+                      TextButton(onPressed: () => Contact.dial(context, o.riderPhone), child: OneLineText(tr('Call'))),
                   ],
                 ),
               ),
@@ -560,11 +560,11 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(onPressed: () => _decline(o), child: Text(tr('Can’t take it'))),
+                    child: OutlinedButton(onPressed: () => _decline(o), child: OneLineText(tr('Can’t take it'))),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: FilledButton(onPressed: () => _confirm(o), child: Text(tr('Confirm'))),
+                    child: FilledButton(onPressed: () => _confirm(o), child: OneLineText(tr('Confirm'))),
                   ),
                 ],
               ),
@@ -576,17 +576,14 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => _pickRider(o),
-                      child: Text(o.hasRider ? tr('Change rider') : tr('Pick rider'), maxLines: 1),
+                      child: OneLineText(o.hasRider ? tr('Change rider') : tr('Pick rider')),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: FilledButton(
                       onPressed: next == null ? null : () => _moveOn(o, next),
-                      child: Text(
-                        next == OrderRequests.statusReady ? tr('Mark ready') : tr('Mark delivered'),
-                        maxLines: 1,
-                      ),
+                      child: OneLineText(next == OrderRequests.statusReady ? tr('Mark ready') : tr('Mark delivered')),
                     ),
                   ),
                 ],

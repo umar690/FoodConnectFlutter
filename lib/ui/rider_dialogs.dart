@@ -104,12 +104,12 @@ class RidersGuide {
           const SizedBox(height: 4),
           SizedBox(
             width: double.infinity,
-            child: FilledButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Find a rider'))),
+            child: FilledButton(onPressed: () => Navigator.pop(ctx, false), child: OneLineText(tr('Find a rider'))),
           ),
           if (onRegister != null)
             SizedBox(
               width: double.infinity,
-              child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('I’m a rider: register'))),
+              child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: OneLineText(tr('I’m a rider: register'))),
             ),
         ]),
       ),
@@ -130,7 +130,7 @@ Future<RiderDeliveryKind?> askDeliveryKind(BuildContext context) => showDialog<R
             alignment: AlignmentDirectional.centerEnd,
             child: Padding(
               padding: const EdgeInsetsDirectional.only(end: 16),
-              child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+              child: TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('Cancel'))),
             ),
           ),
         ],
@@ -246,8 +246,8 @@ class _RateRiderDialogState extends State<_RateRiderDialog> {
           ),
         ]),
         actions: [
-          TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: _saving ? null : _save, child: Text(tr('Save'))),
+          TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: OneLineText(tr('Cancel'))),
+          FilledButton(onPressed: _saving ? null : _save, child: OneLineText(tr('Save'))),
         ],
       );
 }

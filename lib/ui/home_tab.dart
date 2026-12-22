@@ -148,7 +148,7 @@ class HomeTab extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: () => RestaurantListScreen.open(context, cityId: cityId),
                   icon: const Icon(Icons.restaurant),
-                  label: Text(
+                  label: OneLineText(
                     inCity.isEmpty
                         ? tr('Browse restaurants')
                         : trn(inCity.length, 'Browse 1 restaurant', 'Browse {n} restaurants'),
@@ -238,7 +238,7 @@ class HomeTab extends StatelessWidget {
               style: plainButtonStyle(Colors.white, foreground: AppColors.palette.deep),
               onPressed: () => MapScreen.open(context, cityId),
               icon: const Icon(Icons.map_outlined, size: 18),
-              label: Text(tr('Map')),
+              label: OneLineText(tr('Map')),
             ),
           ],
         ),
@@ -308,7 +308,7 @@ class HomeTab extends StatelessWidget {
               FilledButton(
                 style: color == AppColors.secondary ? gradientButtonStyle(AppGradients.rider) : null,
                 onPressed: onTap,
-                child: Text(action),
+                child: OneLineText(action),
               ),
             ],
           ),
@@ -478,7 +478,10 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                   children: [
                     Expanded(child: Text(trf('🛵 Your rider: {rider}', {'rider': r.riderLine}))),
                     if ((r.riderPhone ?? '').isNotEmpty)
-                      TextButton(onPressed: () => Contact.dial(context, r.riderPhone), child: Text(tr('Call rider'))),
+                      TextButton(
+                        onPressed: () => Contact.dial(context, r.riderPhone),
+                        child: OneLineText(tr('Call rider')),
+                      ),
                   ],
                 ),
               )
@@ -697,7 +700,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                                 style: gradientButtonStyle(AppGradients.rider),
                                 onPressed: () => Contact.whatsApp(context, o.whatsapp, LastOrder.askMessage(time)),
                                 icon: const Icon(Icons.chat),
-                                label: Text(tr('Ask for update')),
+                                label: OneLineText(tr('Ask for update')),
                               ),
                             ),
                           if (hasWhatsApp && hasPhone) const SizedBox(width: 10),
@@ -706,7 +709,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                               child: FilledButton.icon(
                                 onPressed: () => Contact.dial(context, o.phone),
                                 icon: const Icon(Icons.call),
-                                label: Text(tr('Call')),
+                                label: OneLineText(tr('Call')),
                               ),
                             ),
                         ],
@@ -716,7 +719,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                       child: TextButton.icon(
                         onPressed: () => MenuScreen.open(context, o.restaurantId),
                         icon: const Icon(Icons.receipt_long_outlined),
-                        label: Text(tr('Order again')),
+                        label: OneLineText(tr('Order again')),
                       ),
                     ),
                   ],

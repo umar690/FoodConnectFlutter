@@ -69,8 +69,8 @@ class RiderSafetyDialogs {
           ),
         ),
         actions: [
-          if (withCancel) TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('I understand'))),
+          if (withCancel) TextButton(onPressed: () => Navigator.pop(ctx, false), child: OneLineText(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: OneLineText(tr('I understand'))),
         ],
       ),
     );
@@ -130,8 +130,9 @@ class RiderSafetyDialogs {
         title: Text(trf('Reviews of {name}', {'name': rider.riderName ?? ''})),
         content: Text(sb.isEmpty ? tr('No written reviews yet.') : sb.toString()),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Close'))),
-          if (rate != null) FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Rate this rider'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: OneLineText(tr('Close'))),
+          if (rate != null)
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: OneLineText(tr('Rate this rider'))),
         ],
       ),
     );
@@ -233,13 +234,13 @@ class _ReportDialogState extends State<_ReportDialog> {
             style: TextButton.styleFrom(padding: EdgeInsets.zero),
             onPressed: () => RiderSafetyDialogs.showTips(context),
             icon: const Icon(Icons.shield_outlined, size: 18),
-            label: Text(tr('Safety tips')),
+            label: OneLineText(tr('Safety tips')),
           ),
         ],
       ),
       actions: [
-        TextButton(onPressed: _sending ? null : () => Navigator.pop(context), child: Text(tr('Cancel'))),
-        FilledButton(onPressed: _sending ? null : _send, child: Text(tr('Send report'))),
+        TextButton(onPressed: _sending ? null : () => Navigator.pop(context), child: OneLineText(tr('Cancel'))),
+        FilledButton(onPressed: _sending ? null : _send, child: OneLineText(tr('Send report'))),
       ],
     );
   }

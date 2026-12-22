@@ -5,6 +5,7 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/validators.dart';
 import 'form_widgets.dart' show PickedPhoto, pickPhoto;
+import 'theme.dart' show OneLineText;
 
 /// Add or edit one dish. Returns a new [MenuItem] (the original is untouched), or null on Cancel.
 /// [sections] are the menu sections already used, offered as suggestions.
@@ -117,7 +118,7 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
         TextButton.icon(
           onPressed: _pickPhoto,
           icon: const Icon(Icons.add_photo_alternate_outlined),
-          label: Text(has ? tr('Change photo') : tr('Add photo')),
+          label: OneLineText(has ? tr('Change photo') : tr('Add photo')),
         ),
         if (has)
           TextButton(
@@ -125,7 +126,7 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
               _photo = null;
               _imageUrl = null;
             }),
-            child: Text(tr('Remove')),
+            child: OneLineText(tr('Remove')),
           ),
       ]),
     );
@@ -198,8 +199,8 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
         ]),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
-        FilledButton(onPressed: _save, child: Text(tr('Save'))),
+        TextButton(onPressed: () => Navigator.pop(context), child: OneLineText(tr('Cancel'))),
+        FilledButton(onPressed: _save, child: OneLineText(tr('Save'))),
       ],
     );
   }

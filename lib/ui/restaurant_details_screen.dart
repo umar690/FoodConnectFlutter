@@ -176,13 +176,13 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                 Text(tr('Contact number not available yet.'), style: TextStyle(color: AppColors.textSecondary)),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 if (canCall)
-                  FilledButton.icon(onPressed: call, icon: const Icon(Icons.call), label: Text(tr('Call restaurant'))),
+                  FilledButton.icon(onPressed: call, icon: const Icon(Icons.call), label: OneLineText(tr('Call restaurant'))),
                 if (canChat)
                   FilledButton.icon(
                     style: gradientButtonStyle(AppGradients.rider),
                     onPressed: chat,
                     icon: const Icon(Icons.chat),
-                    label: const Text('WhatsApp'),
+                    label: const OneLineText('WhatsApp'),
                   ),
               ]),
             ]),
@@ -256,7 +256,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                         style: TextStyle(color: AppColors.textSecondary))),
                 TextButton(
                   onPressed: () => setState(() => _menu = MenuRepository.instance.menu(widget.restaurantId)),
-                  child: Text(tr('Retry')),
+                  child: OneLineText(tr('Retry')),
                 ),
               ]),
             );
@@ -286,7 +286,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
               child: FilledButton.tonalIcon(
                 onPressed: () => MenuScreen.open(context, r.restaurantId),
                 icon: const Icon(Icons.menu_book_outlined),
-                label: Text(trn(items.length, 'View full menu (1 item)', 'View full menu ({n} items)')),
+                label: OneLineText(trn(items.length, 'View full menu (1 item)', 'View full menu ({n} items)')),
               ),
             ),
           ]);

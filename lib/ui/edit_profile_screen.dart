@@ -180,12 +180,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   TextButton.icon(
                     onPressed: _busy ? null : _pickPhoto,
                     icon: const Icon(Icons.photo_camera_outlined),
-                    label: Text(tr('Change photo')),
+                    label: OneLineText(tr('Change photo')),
                   ),
                   if (_photo.isNotEmpty)
                     TextButton(
                       onPressed: _busy ? null : () => setState(() => _photo = ''),
-                      child: Text(tr('Remove')),
+                      child: OneLineText(tr('Remove')),
                     ),
                 ]),
                 const SizedBox(height: 12),
@@ -223,7 +223,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 FilledButton(
                   style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(48)),
                   onPressed: _busy ? null : _save,
-                  child: Text(tr('Save profile')),
+                  child: OneLineText(tr('Save profile')),
                 ),
               ]),
             ),

@@ -49,7 +49,7 @@ class MoreTab extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: Text(tr('My Restaurant Registration')),
         content: Text(message),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK')))],
       ),
     );
   }

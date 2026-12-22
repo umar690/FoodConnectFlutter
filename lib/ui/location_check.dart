@@ -107,10 +107,10 @@ class NotAvailableDialog extends StatelessWidget {
         ),
         actions: [
           if (problem == LocationProblem.off)
-            TextButton(onPressed: Geolocator.openLocationSettings, child: Text(tr('Location settings'))),
+            TextButton(onPressed: Geolocator.openLocationSettings, child: OneLineText(tr('Location settings'))),
           if (problem == LocationProblem.denied)
-            TextButton(onPressed: Geolocator.openAppSettings, child: Text(tr('App settings'))),
-          TextButton(onPressed: () => Navigator.pop(context, retry), child: Text(tr('Try again'))),
+            TextButton(onPressed: Geolocator.openAppSettings, child: OneLineText(tr('App settings'))),
+          TextButton(onPressed: () => Navigator.pop(context, retry), child: OneLineText(tr('Try again'))),
         ],
       ),
     );

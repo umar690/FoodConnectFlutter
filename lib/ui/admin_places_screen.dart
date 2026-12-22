@@ -85,7 +85,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                   'Restaurants & menus first.',
               '{n} restaurants registered by their owners are listed in this city. Move or delete them in '
                   'Restaurants & menus first.')),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK')))],
         ),
       );
     } catch (e) {
@@ -131,9 +131,9 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                 Navigator.push(context,
                     MaterialPageRoute(builder: (_) => const AdminRestaurantsScreen(initialTab: 1)));
               },
-              child: Text(tr('Restaurants & menus')),
+              child: OneLineText(tr('Restaurants & menus')),
             ),
-            FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK'))),
           ],
         ),
       );
@@ -151,9 +151,9 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                 Navigator.pop(ctx);
                 _fetchFromMap(city);
               },
-              child: Text(tr('Retry')),
+              child: OneLineText(tr('Retry')),
             ),
-            FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK'))),
           ],
         ),
       );
@@ -213,8 +213,8 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
           ),
           actions: [
             if (existing is City)
-              TextButton(onPressed: () => Navigator.pop(ctx, 'fetch'), child: Text(tr('Fetch from map'))),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+              TextButton(onPressed: () => Navigator.pop(ctx, 'fetch'), child: OneLineText(tr('Fetch from map'))),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('Cancel'))),
             FilledButton(
               onPressed: () {
                 final n = name.text.trim();
@@ -232,7 +232,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
                 });
                 if (nameError == null && locationError == null) Navigator.pop(ctx, 'save');
               },
-              child: Text(tr('Save')),
+              child: OneLineText(tr('Save')),
             ),
           ],
         ),

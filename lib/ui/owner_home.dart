@@ -127,8 +127,8 @@ class _OwnerHomeState extends State<OwnerHome> {
         title: Text(tr('Log out?')),
         content: Text(tr('The app goes back to the customer screens. Log in again to see your orders.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Log out'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: OneLineText(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: OneLineText(tr('Log out'))),
         ],
       ),
     );
@@ -228,7 +228,7 @@ class _OwnerHomeState extends State<OwnerHome> {
             if (saved == true && mounted) _load();
           },
           icon: const Icon(Icons.edit_outlined),
-          label: Text(tr('Edit info and photos')),
+          label: OneLineText(tr('Edit info and photos')),
         ),
         const SizedBox(height: 8),
         Row(
@@ -238,7 +238,7 @@ class _OwnerHomeState extends State<OwnerHome> {
                 child: OutlinedButton.icon(
                   onPressed: () => showOwnerDealDialog(context, r),
                   icon: const Icon(Icons.local_offer_outlined, size: 18),
-                  label: Text(tr('Post a deal')),
+                  label: OneLineText(tr('Post a deal')),
                 ),
               ),
             if (approved) const SizedBox(width: 8),
@@ -247,7 +247,7 @@ class _OwnerHomeState extends State<OwnerHome> {
                 child: OutlinedButton.icon(
                   onPressed: () => RestaurantDetailsScreen.open(context, r.restaurantId),
                   icon: const Icon(Icons.visibility_outlined, size: 18),
-                  label: Text(tr('View page')),
+                  label: OneLineText(tr('View page')),
                 ),
               ),
           ],
@@ -283,7 +283,7 @@ class _OwnerHomeState extends State<OwnerHome> {
           ),
           onPressed: _logout,
           icon: const Icon(Icons.logout),
-          label: Text(tr('Log out')),
+          label: OneLineText(tr('Log out')),
         ),
       ],
     );
@@ -412,9 +412,10 @@ class _OwnerRidersState extends State<OwnerRiders> {
         return RefreshIndicator(
           onRefresh: _refresh,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: const EdgeInsets.fromLTRB(0, 12, 0, 24),
             children: [
               Container(
+                margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(16)),
                 child: Text(
@@ -428,14 +429,14 @@ class _OwnerRidersState extends State<OwnerRiders> {
               ),
               if (list.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 32),
+                  padding: const EdgeInsets.fromLTRB(16, 32, 16, 0),
                   child: Text(
                     tr('No verified riders in your city yet. Pull down to check again.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
-              for (final d in list) Padding(padding: const EdgeInsets.only(top: 12), child: RiderCard(d)),
+              for (final d in list) RiderCard(d),
             ],
           ),
         );

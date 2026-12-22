@@ -425,3 +425,19 @@ ThemeData buildTheme() {
     ),
   );
 }
+
+/// A button label that always stays on one line: when the button is narrow (two buttons side by
+/// side, a small phone, Urdu, large text) it shrinks a little instead of breaking onto a second line.
+class OneLineText extends StatelessWidget {
+  const OneLineText(this.data, {super.key, this.style, this.textAlign});
+
+  final String data;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(data, style: style, textAlign: textAlign, maxLines: 1, softWrap: false),
+  );
+}
