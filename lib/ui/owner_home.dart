@@ -42,7 +42,7 @@ class OwnerHome extends StatefulWidget {
   /// Signed in with restaurants: switch to the owner app, with the switch animation.
   static void switchTo(BuildContext context, List<Restaurant> list, Restaurant first) => ModeSwitch.go(
     context,
-    toOwner: true,
+    to: AppMode.owner,
     name: first.restaurantName ?? '',
     next: (_) => OwnerHome(restaurants: list),
   );
@@ -94,7 +94,7 @@ class _OwnerHomeState extends State<OwnerHome> {
       if (list.isEmpty) {
         // Logged out elsewhere, or no restaurant on this login any more: back to the customer app.
         await OwnerMode.set(false);
-        if (mounted) ModeSwitch.go(context, toOwner: false, next: (_) => const MainShell());
+        if (mounted) ModeSwitch.go(context, to: AppMode.customer, from: AppMode.owner, next: (_) => const MainShell());
         return;
       }
       await _apply(list);
@@ -135,7 +135,7 @@ class _OwnerHomeState extends State<OwnerHome> {
     if (yes != true) return;
     await _repo.signOut();
     await OwnerMode.set(false);
-    if (mounted) ModeSwitch.go(context, toOwner: false, next: (_) => const MainShell());
+    if (mounted) ModeSwitch.go(context, to: AppMode.customer, from: AppMode.owner, next: (_) => const MainShell());
   }
 
   String _tabTitle(OwnerTab t) => switch (t) {

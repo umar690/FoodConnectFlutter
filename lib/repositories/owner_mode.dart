@@ -18,3 +18,15 @@ class OwnerMode {
 
   static Future<void> setSelected(String id) async => (await SharedPreferences.getInstance()).setString(_kSelected, id);
 }
+
+/// Administrator mode: once an administrator signs in, the app opens straight to the
+/// administrator's dashboard instead of the customer screens, until they log out.
+class AdminMode {
+  AdminMode._();
+
+  static const _kOn = 'admin_mode.on';
+
+  static Future<bool> isOn() async => (await SharedPreferences.getInstance()).getBool(_kOn) ?? false;
+
+  static Future<void> set(bool on) async => (await SharedPreferences.getInstance()).setBool(_kOn, on);
+}

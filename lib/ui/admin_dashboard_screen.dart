@@ -3,12 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_language.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/app_data.dart';
+import '../repositories/owner_mode.dart';
 import '../repositories/places_repository.dart';
 import 'admin_news_screen.dart';
 import 'admin_places_screen.dart';
 import 'admin_restaurants_screen.dart';
 import 'admin_riders_screen.dart';
+import 'mode_switch.dart';
 import 'restaurant_registration_screen.dart';
+import 'shell.dart';
 import 'theme.dart';
 
 /// Administrator dashboard: statistics, shortcuts to restaurant / rider / city / category
@@ -117,9 +120,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (mounted) _loadStats();
   }
 
+  /// Asks first, then logs out and switches back to the customer app (with the switch animation).
   Future<void> _signOut() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Log out')),
+        content: Text(tr('Log out of the administrator account on this phone?')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: OneLineText(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: OneLineText(tr('Log out'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
     await _repo.signOut();
-    if (mounted) Navigator.pop(context);
+    await AdminMode.set(false);
+    if (mounted) ModeSwitch.go(context, to: AppMode.customer, from: AppMode.admin, next: (_) => const MainShell());
   }
 
   @override
@@ -158,7 +175,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         );
 
     return Scaffold(
-      appBar: GradientAppBar(title: Text(tr('Administrator'))),
+      appBar: GradientAppBar(
+        title: Row(
+          children: [
+            const Icon(Icons.admin_panel_settings_outlined),
+            const SizedBox(width: 10),
+            Flexible(child: Text(tr('Administrator'), maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
+      ),
       body: RefreshIndicator(
         onRefresh: _loadStats,
         child: ListView(padding: const EdgeInsets.all(16), children: [

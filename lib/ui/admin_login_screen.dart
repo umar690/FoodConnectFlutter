@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_language.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/backend.dart';
+import '../repositories/owner_mode.dart';
 import 'admin_dashboard_screen.dart';
+import 'mode_switch.dart';
 import 'theme.dart';
 
 /// Email/password sign-in for administrators. The account must also be listed in the
@@ -51,8 +53,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     }
   }
 
-  void _openDashboard() => Navigator.pushReplacement(
-      context, MaterialPageRoute(builder: (_) => const AdminDashboardScreen()));
+  /// The app switches to the administrator's app (with the switch animation): the dashboard becomes
+  /// the only screen, and the app opens there until the administrator logs out.
+  Future<void> _openDashboard() async {
+    await AdminMode.set(true);
+    if (!mounted) return;
+    ModeSwitch.go(context, to: AppMode.admin, next: (_) => const AdminDashboardScreen());
+  }
 
   Future<void> _signIn() async {
     FocusScope.of(context).unfocus();

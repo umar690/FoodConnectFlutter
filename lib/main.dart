@@ -10,6 +10,7 @@ import 'repositories/owner_repository.dart';
 import 'repositories/places_repository.dart';
 import 'repositories/registration_repository.dart';
 import 'repositories/selected_city.dart';
+import 'ui/admin_dashboard_screen.dart';
 import 'ui/owner_home.dart';
 import 'ui/shell.dart';
 import 'ui/splash.dart';
@@ -127,6 +128,9 @@ class _StartUpState extends State<StartUp> {
   /// A restaurant owner is signed in: the app is their restaurant's app (orders, riders, menu).
   bool _owner = false;
 
+  /// An administrator is signed in: the app is the administrator's dashboard.
+  bool _admin = false;
+
   @override
   void initState() {
     super.initState();
@@ -155,6 +159,11 @@ class _StartUpState extends State<StartUp> {
       _owner = await OwnerRepository.instance.restoredEmailUser() != null;
       if (!_owner) await OwnerMode.set(false);
     }
+    // Administrator mode, while the administrator's login is still there.
+    if (!_owner && await AdminMode.isOn()) {
+      _admin = await OwnerRepository.instance.restoredEmailUser() != null;
+      if (!_admin) await AdminMode.set(false);
+    }
     await minimum;
     if (mounted) setState(() => _ready = true);
   }
@@ -166,6 +175,8 @@ class _StartUpState extends State<StartUp> {
         ? const SplashView()
         : _owner
         ? const OwnerHome()
+        : _admin
+        ? const AdminDashboardScreen()
         : const MainShell(),
   );
 }

@@ -181,7 +181,7 @@ void main() {
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () =>
-                ModeSwitch.go(context, toOwner: true, name: 'Tandoori House', next: (_) => const Text('OWNER APP')),
+                ModeSwitch.go(context, to: AppMode.owner, name: 'Tandoori House', next: (_) => const Text('OWNER APP')),
             child: const Text('go'),
           ),
         ),
@@ -196,6 +196,29 @@ void main() {
     expect(find.text('OWNER APP'), findsOneWidget);
     expect(find.text('go'), findsNothing);
     expect(Navigator.of(tester.element(find.text('OWNER APP'))).canPop(), isFalse);
+  });
+
+  testWidgets('the administrator switch shows the shield, then the dashboard as the only screen', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => ModeSwitch.go(context, to: AppMode.admin, next: (_) => const Text('ADMIN APP')),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(find.text('Switching to Administrator'), findsOneWidget);
+    expect(find.text('Restaurants, riders, cities and news'), findsOneWidget);
+    expect(find.byIcon(Icons.admin_panel_settings_outlined), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('ADMIN APP'), findsOneWidget);
+    expect(Navigator.of(tester.element(find.text('ADMIN APP'))).canPop(), isFalse);
   });
 
   test('a restaurant without the switch is taking orders', () {

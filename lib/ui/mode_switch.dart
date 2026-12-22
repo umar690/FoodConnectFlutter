@@ -5,24 +5,47 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_language.dart';
 import 'theme.dart';
 
-/// The animated switch between the customer app and a restaurant owner's app: the screen fills
-/// with colour from the middle, the person icon flips round into a shop (or back), the title rises
+/// Which app the phone shows: the customer app, a restaurant owner's app or the administrator's.
+enum AppMode { customer, owner, admin }
+
+/// The animated switch between the customer app and the owner's or administrator's app: the screen
+/// fills with colour from the middle, the icon flips round (person, shop, shield), the title rises
 /// in, and then the other app fades in as the only screen (Back doesn't return to the old one).
 class ModeSwitch extends StatefulWidget {
-  const ModeSwitch({super.key, required this.toOwner, required this.name, required this.next});
+  const ModeSwitch({super.key, required this.to, this.from = AppMode.customer, required this.name, required this.next});
 
-  /// To the owner's restaurant app (true) or back to the customer app.
-  final bool toOwner;
+  /// The app being opened, and the one being left.
+  final AppMode to;
+  final AppMode from;
 
   /// The restaurant's name (to the owner app), shown under the title.
   final String name;
   final WidgetBuilder next;
 
-  static void go(BuildContext context, {required bool toOwner, String name = '', required WidgetBuilder next}) {
+  /// The administrator's colours: deep navy into the theme colour.
+  static LinearGradient get adminGradient => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [const Color(0xFF141B33), const Color(0xFF2B3A67), AppColors.primaryDark],
+  );
+
+  static IconData iconOf(AppMode m) => switch (m) {
+    AppMode.customer => Icons.person,
+    AppMode.owner => Icons.storefront,
+    AppMode.admin => Icons.admin_panel_settings_outlined,
+  };
+
+  static void go(
+    BuildContext context, {
+    required AppMode to,
+    AppMode from = AppMode.customer,
+    String name = '',
+    required WidgetBuilder next,
+  }) {
     Navigator.of(context).pushAndRemoveUntil(
       PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 250),
-        pageBuilder: (_, _, _) => ModeSwitch(toOwner: toOwner, name: name, next: next),
+        pageBuilder: (_, _, _) => ModeSwitch(to: to, from: from, name: name, next: next),
         transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
       ),
       (_) => false,
@@ -77,8 +100,21 @@ class _ModeSwitchState extends State<ModeSwitch> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final cover = math.sqrt(size.width * size.width + size.height * size.height);
-    final title = widget.toOwner ? tr('Switching to your restaurant') : tr('Back to City Food Cart');
-    final sub = widget.toOwner ? widget.name : tr('Find food near you');
+    final title = switch (widget.to) {
+      AppMode.owner => tr('Switching to your restaurant'),
+      AppMode.admin => tr('Switching to Administrator'),
+      AppMode.customer => tr('Back to City Food Cart'),
+    };
+    final sub = switch (widget.to) {
+      AppMode.owner => widget.name,
+      AppMode.admin => tr('Restaurants, riders, cities and news'),
+      AppMode.customer => tr('Find food near you'),
+    };
+    final gradient = switch (widget.to) {
+      AppMode.owner => AppGradients.header,
+      AppMode.admin => ModeSwitch.adminGradient,
+      AppMode.customer => AppGradients.splash,
+    };
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: AnimatedBuilder(
@@ -92,7 +128,7 @@ class _ModeSwitchState extends State<ModeSwitch> with SingleTickerProviderStateM
           final text = Curves.easeOut.transform(_part(t, 0.5, 0.85));
           final showNew = flip >= 0.5;
           final angle = showNew ? (1 - flip) * math.pi : flip * math.pi;
-          final icon = (widget.toOwner ? showNew : !showNew) ? Icons.storefront : Icons.person;
+          final icon = ModeSwitch.iconOf(showNew ? widget.to : widget.from);
           return Stack(
             alignment: Alignment.center,
             children: [
@@ -100,10 +136,7 @@ class _ModeSwitchState extends State<ModeSwitch> with SingleTickerProviderStateM
               Container(
                 width: cover * fill,
                 height: cover * fill,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: widget.toOwner ? AppGradients.header : AppGradients.splash,
-                ),
+                decoration: BoxDecoration(shape: BoxShape.circle, gradient: gradient),
               ),
               // Soft rings behind the icon.
               for (final ring in [1.0, 0.6])
@@ -142,7 +175,14 @@ class _ModeSwitchState extends State<ModeSwitch> with SingleTickerProviderStateM
                             ),
                           ],
                         ),
-                        child: Icon(icon, size: 56, color: AppColors.primary),
+                        child: Icon(
+                          icon,
+                          size: 56,
+                          // The shield in the administrator's navy, the others in the theme colour.
+                          color: (showNew ? widget.to : widget.from) == AppMode.admin
+                              ? const Color(0xFF2B3A67)
+                              : AppColors.primary,
+                        ),
                       ),
                     ),
                   ),

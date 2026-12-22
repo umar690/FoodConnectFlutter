@@ -127,4 +127,7 @@ const Map<String, String> urPart5 = {
       'تصدیق شدہ رائیڈرز آپ کے شہر میں کھانا، خریداری، دوائیں اور پارسل پہنچاتے ہیں۔ '
       'رائیڈر کو کال یا واٹس ایپ کریں اور ڈیلیوری اور چارجز براہِ راست طے کریں۔',
   'What riders do': 'رائیڈرز کیا کرتے ہیں',
+  'Switching to Administrator': 'ایڈمنسٹریٹر پر جا رہے ہیں',
+  'Restaurants, riders, cities and news': 'ریسٹورنٹس، رائیڈرز، شہر اور خبریں',
+  'Log out of the administrator account on this phone?': 'اس فون پر ایڈمنسٹریٹر اکاؤنٹ سے لاگ آؤٹ کریں؟',
 };
