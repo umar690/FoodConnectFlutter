@@ -117,6 +117,17 @@ class OrderSummary {
   final int waiting;
 }
 
+/// The owner's last 7 days: orders taken (not declined), their total, and the dishes sold most.
+class WeekSummary {
+  const WeekSummary({this.orders = 0, this.sales = 0, this.topDishes = const []});
+
+  final int orders;
+  final double sales;
+
+  /// Dish name and how many were sold, most first.
+  final List<(String, int)> topDishes;
+}
+
 /// The owner's order tabs.
 enum OrderTab { newOrders, active, done }
 
@@ -286,6 +297,43 @@ class OrderRequests {
       }
     }
     return OrderSummary(orders: orders, sales: sales, waiting: waiting);
+  }
+
+  /// "Chicken Biryani × 2" → ("Chicken Biryani", 2); a line without a count is one.
+  static (String, int) parseLine(String line) {
+    final i = line.lastIndexOf(' × ');
+    if (i <= 0) return (line.trim(), 1);
+    final n = int.tryParse(line.substring(i + 3).trim());
+    return n == null || n < 1 ? (line.trim(), 1) : (line.substring(0, i).trim(), n);
+  }
+
+  /// The last [historyDays] days (taken orders only) and the [top] dishes sold most.
+  static WeekSummary week(Iterable<OrderRequest> all, DateTime now, {int top = 5}) {
+    final days = lastDays(now, historyDays).toSet();
+    var orders = 0;
+    var sales = 0.0;
+    final dishes = <String, int>{};
+    final names = <String, String>{};
+    for (final r in all) {
+      if (!(r.isConfirmed || r.isReady || r.isDelivered)) continue;
+      if (!days.contains(dayKey(r.createdAt ?? now))) continue;
+      orders++;
+      sales += r.total;
+      for (final line in r.lines) {
+        final (name, n) = parseLine(line);
+        if (name.isEmpty) continue;
+        final key = name.toLowerCase();
+        names.putIfAbsent(key, () => name);
+        dishes[key] = (dishes[key] ?? 0) + n;
+      }
+    }
+    final sorted = dishes.entries.toList()
+      ..sort((a, b) => b.value != a.value ? b.value.compareTo(a.value) : a.key.compareTo(b.key));
+    return WeekSummary(
+      orders: orders,
+      sales: sales,
+      topDishes: [for (final e in sorted.take(top)) (names[e.key]!, e.value)],
+    );
   }
 
   /// What the customer has been told about: the step plus the rider, so a new step or a newly

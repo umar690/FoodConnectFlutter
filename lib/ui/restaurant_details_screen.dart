@@ -10,6 +10,7 @@ import '../utils/opening_hours.dart';
 import '../utils/share_text.dart';
 import 'favorite_button.dart';
 import 'menu_screen.dart';
+import 'restaurant_ratings.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -153,6 +154,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
               SectionHeaderPadless(tr('About')),
               Text(r.description!, style: TextStyle(color: AppColors.textSecondary, height: 1.4)),
             ],
+            RestaurantReviewsSection(r.restaurantId),
             SectionHeaderPadless(tr('Food Menu')),
           ]),
         ),

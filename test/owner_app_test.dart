@@ -74,6 +74,27 @@ void main() {
       expect(s.waiting, 2);
     });
 
+    test('a dish line is read as name and count', () {
+      expect(OrderRequests.parseLine('Chicken Biryani × 2'), ('Chicken Biryani', 2));
+      expect(OrderRequests.parseLine('Naan'), ('Naan', 1));
+      expect(OrderRequests.parseLine('Tea × x'), ('Tea × x', 1));
+    });
+
+    test('the last 7 days count taken orders and rank the dishes sold most', () {
+      OrderRequest withLines(String id, String status, List<String> lines, {Duration ago = const Duration(hours: 1)}) =>
+          OrderRequest(id: id, status: status, total: 1000, lines: lines, createdAt: now.subtract(ago));
+      final week = OrderRequests.week([
+        withLines('a', OrderRequests.statusDelivered, ['Biryani × 2', 'Naan × 4']),
+        withLines('b', OrderRequests.statusConfirmed, ['biryani × 3']),
+        withLines('c', OrderRequests.statusDeclined, ['Naan × 50']),
+        withLines('d', OrderRequests.statusSent, ['Naan × 50']),
+        withLines('old', OrderRequests.statusDelivered, ['Naan × 50'], ago: const Duration(days: 9)),
+      ], now);
+      expect(week.orders, 2);
+      expect(week.sales, 2000);
+      expect(week.topDishes, [('Biryani', 5), ('Naan', 4)]);
+    });
+
     test('the same order from two lists is shown once', () {
       final a = order('x', OrderRequests.statusSent);
       final b = order('x', OrderRequests.statusConfirmed);

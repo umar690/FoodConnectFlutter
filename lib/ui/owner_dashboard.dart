@@ -502,7 +502,19 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                     bold: true,
                   ),
                   if (hasPhone) line('📞 ${o.customerPhone}', color: AppColors.textSecondary),
-                  if ((o.deliveryAddress ?? '').isNotEmpty) line('📍 ${o.deliveryAddress}'),
+                  if ((o.deliveryAddress ?? '').isNotEmpty)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: line('📍 ${o.deliveryAddress}')),
+                        TextButton.icon(
+                          onPressed: () =>
+                              Contact.openAddress(context, o.deliveryAddress!, city: widget.restaurant.cityName),
+                          icon: const Icon(Icons.place_outlined, size: 18),
+                          label: OneLineText(tr('Map')),
+                        ),
+                      ],
+                    ),
                   if ((o.note ?? '').isNotEmpty) line('📝 ${o.note}'),
                   if (hasPhone) ...[
                     const SizedBox(height: 8),
@@ -552,6 +564,11 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                     Expanded(child: Text(trf('🛵 Rider: {rider}', {'rider': o.riderLine}))),
                     if ((o.riderPhone ?? '').isNotEmpty)
                       TextButton(onPressed: () => Contact.dial(context, o.riderPhone), child: OneLineText(tr('Call'))),
+                    if ((o.riderPhone ?? '').isNotEmpty && active)
+                      TextButton(
+                        onPressed: () => Contact.whatsApp(context, o.riderPhone, _riderMessage(o)),
+                        child: OneLineText(tr('Send details')),
+                      ),
                   ],
                 ),
               ),
@@ -655,6 +672,87 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
             ),
           ),
         for (final o in shown) _orderCard(o, now),
+        _weekCard(OrderRequests.week(all, now)),
+      ],
+    );
+  }
+
+  /// The delivery details for the rider on WhatsApp: order, customer, address with a map link.
+  String _riderMessage(OrderRequest o) {
+    final address = (o.deliveryAddress ?? '').trim();
+    return [
+      trf('🛵 Delivery for order {code} from {restaurant}', {
+        'code': o.pickupCode ?? '',
+        'restaurant': widget.restaurant.restaurantName ?? o.restaurantName,
+      }),
+      '',
+      ...o.lines.map((l) => '• $l'),
+      trf('Total: {amount}', {'amount': Formatters.pkr(o.total)}),
+      '',
+      if ((o.customerName ?? '').isNotEmpty) '👤 ${o.customerName}',
+      if ((o.customerPhone ?? '').isNotEmpty) '📞 ${o.customerPhone}',
+      if (address.isNotEmpty) '📍 $address',
+      if (address.isNotEmpty) Contact.mapsLink(address, city: widget.restaurant.cityName),
+      if ((o.note ?? '').isNotEmpty) '📝 ${o.note}',
+    ].join('\n').trim();
+  }
+
+  /// "Last 7 days": orders, sales, average a day, and the best-selling dishes.
+  Widget _weekCard(WeekSummary w) {
+    final muted = TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary);
+    Widget stat(String value, String label, {Color? color}) => Expanded(
+      child: Column(
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color ?? AppColors.textPrimary),
+            ),
+          ),
+          Text(label, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 24),
+        Text(tr('Last 7 days'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+          decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(16)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  stat('${w.orders}', tr('Orders')),
+                  stat(Formatters.pkr(w.sales), tr('Sales'), color: AppColors.primary),
+                  stat(Formatters.pkr(w.sales / OrderRequests.historyDays), tr('Per day')),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(tr('🏆 Best sellers'), style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              if (w.topDishes.isEmpty)
+                Text(tr('Your best-selling dishes show here once you confirm some orders.'), style: muted)
+              else
+                for (final (i, (name, n)) in w.topDishes.indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        SizedBox(width: 22, child: Text('${i + 1}.', style: muted)),
+                        Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                        Text('× $n', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+            ],
+          ),
+        ),
       ],
     );
   }

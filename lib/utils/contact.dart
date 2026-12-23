@@ -89,6 +89,29 @@ class Contact {
     await _openMapsSearch(context, query);
   }
 
+  /// A Google Maps link for an address typed by a customer, with the city and country added so the
+  /// search lands in the right place ("House 5, Model Town" → "..., Lahore, Pakistan").
+  static String mapsLink(String address, {String? city}) => Uri.https('www.google.com', '/maps/search/', {
+    'api': '1',
+    'query': addressQuery(address, city: city),
+  }).toString();
+
+  static String addressQuery(String address, {String? city}) {
+    final a = address.trim();
+    final c = (city ?? '').trim();
+    final parts = [a, if (c.isNotEmpty && !a.toLowerCase().contains(c.toLowerCase())) c];
+    if (!a.toLowerCase().contains('pakistan')) parts.add('Pakistan');
+    return parts.join(', ');
+  }
+
+  /// A customer's delivery address in a maps app.
+  static Future<void> openAddress(BuildContext context, String address, {String? city}) async {
+    final query = addressQuery(address, city: city);
+    if (_isAndroid && await _open(Uri.parse('geo:0,0?q=${Uri.encodeComponent(query)}'))) return;
+    if (!context.mounted) return;
+    await _openMapsSearch(context, query);
+  }
+
   static Future<void> _openMapsSearch(BuildContext context, String query) async {
     final uri = Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': query});
     if (!await _open(uri) && context.mounted) _toast(context, tr('No maps app or browser found on this device.'));

@@ -24,6 +24,7 @@ import 'news_screen.dart';
 import 'notifications_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'restaurant_list_screen.dart';
+import 'restaurant_ratings.dart';
 import 'restaurant_registration_screen.dart';
 import 'rider_dialogs.dart';
 import 'shell.dart';
@@ -509,6 +510,20 @@ class _LastOrderCardState extends State<_LastOrderCard> {
             children: [
               row(step(tr('✓ Delivered'), RiderColors.onlineContainer(context), green), green),
               hint(trf('🎉 Delivered. Enjoy your meal from {restaurant}!', {'restaurant': restaurant})),
+              if (r.restaurantId.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => showRateRestaurantDialog(
+                      context,
+                      restaurantId: r.restaurantId,
+                      restaurantName: restaurant,
+                      orderId: r.id,
+                    ),
+                    icon: const Icon(Icons.star_outline_rounded),
+                    label: OneLineText(trf('Rate {name}', {'name': restaurant})),
+                  ),
+                ),
             ],
           );
         }
