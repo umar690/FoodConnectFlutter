@@ -275,8 +275,8 @@ class StateMessage extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 56, color: AppColors.primary),
-            const SizedBox(height: 16),
+            StateIllustration(icon),
+            const SizedBox(height: 18),
             Text(title,
                 textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             if (body != null) ...[
@@ -404,3 +404,72 @@ Future<int?> pickOne(BuildContext context, String title, List<String> options, i
         ],
       ),
     );
+
+/// The picture on empty and error screens, drawn in code: the icon on a soft gradient disc with
+/// rings and dots around it, springing in when the screen opens.
+class StateIllustration extends StatelessWidget {
+  const StateIllustration(this.icon, {super.key, this.size = 132});
+
+  final IconData icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: Duration(milliseconds: MediaQuery.of(context).disableAnimations ? 1 : 700),
+        curve: Curves.easeOutBack,
+        builder: (context, v, child) => Opacity(
+          opacity: v.clamp(0.0, 1.0),
+          child: Transform.scale(scale: 0.6 + 0.4 * v, child: child),
+        ),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: CustomPaint(
+            painter: _IllustrationPainter(AppColors.primary, AppColors.primaryContainer),
+            child: Center(
+              child: Container(
+                width: size * 0.5,
+                height: size * 0.5,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: AppGradients.button,
+                  boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 6))],
+                ),
+                child: Icon(icon, size: size * 0.26, color: Colors.white),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+class _IllustrationPainter extends CustomPainter {
+  _IllustrationPainter(this.color, this.container);
+
+  final Color color;
+  final Color container;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    canvas.drawCircle(c, r * 0.92, Paint()..color = container);
+    canvas.drawCircle(
+      c,
+      r * 0.98,
+      Paint()
+        ..color = color.withValues(alpha: 0.18)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    final dot = Paint()..color = color.withValues(alpha: 0.55);
+    canvas.drawCircle(c + Offset(r * 0.78, -r * 0.55), r * 0.06, dot);
+    canvas.drawCircle(c + Offset(-r * 0.85, r * 0.35), r * 0.045, dot);
+    canvas.drawCircle(c + Offset(-r * 0.55, -r * 0.8), r * 0.035, dot);
+    canvas.drawCircle(c + Offset(r * 0.5, r * 0.85), r * 0.05, Paint()..color = color.withValues(alpha: 0.3));
+  }
+
+  @override
+  bool shouldRepaint(_IllustrationPainter old) => old.color != color || old.container != container;
+}

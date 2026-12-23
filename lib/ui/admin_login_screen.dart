@@ -6,8 +6,10 @@ import '../repositories/admin_repository.dart';
 import '../repositories/backend.dart';
 import '../repositories/owner_mode.dart';
 import 'admin_dashboard_screen.dart';
+import 'form_widgets.dart';
 import 'mode_switch.dart';
 import 'theme.dart';
+import 'welcome_popup.dart';
 
 /// Email/password sign-in for administrators. The account must also be listed in the
 /// Firestore "Admins" collection; no credentials are stored in the app.
@@ -58,6 +60,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   Future<void> _openDashboard() async {
     await AdminMode.set(true);
     if (!mounted) return;
+    WelcomePopup.forget(AppMode.admin);
     ModeSwitch.go(context, to: AppMode.admin, next: (_) => const AdminDashboardScreen());
   }
 
@@ -112,15 +115,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
-          TextField(
-            controller: _email,
-            enabled: !_busy,
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email, AutofillHints.username],
-            autocorrect: false,
-            textInputAction: TextInputAction.next,
-            decoration: InputDecoration(labelText: tr('Email'), border: const OutlineInputBorder()),
-          ),
+          EmailField(controller: _email, enabled: !_busy, outlined: true),
           const SizedBox(height: 16),
           TextField(
             controller: _password,

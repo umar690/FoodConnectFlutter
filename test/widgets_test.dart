@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodconnect_pakistan/models/models.dart';
+import 'package:foodconnect_pakistan/ui/form_widgets.dart';
+import 'package:foodconnect_pakistan/ui/home_tab.dart';
 import 'package:foodconnect_pakistan/ui/theme.dart';
+import 'package:foodconnect_pakistan/ui/welcome_popup.dart';
 import 'package:foodconnect_pakistan/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,5 +54,40 @@ void main() {
     expect(find.text('Available'), findsOneWidget);
     await tester.tap(find.byTooltip('Ask about Zinger Burger on WhatsApp'));
     expect(asked, 1);
+  });
+
+  test('email endings are suggested while typing', () {
+    expect(EmailSuggest.suggestions('ali'), ['ali@gmail.com', 'ali@yahoo.com', 'ali@hotmail.com', 'ali@outlook.com']);
+    expect(EmailSuggest.suggestions('ali@ya'), ['ali@yahoo.com']);
+    expect(EmailSuggest.suggestions('ali@gmail.com'), isEmpty);
+    expect(EmailSuggest.suggestions('@gm'), isEmpty);
+    expect(EmailSuggest.suggestions(''), isEmpty);
+  });
+
+  test('the welcome greets by the time of day in Pakistan', () {
+    expect(WelcomePopup.greeting(DateTime.utc(2026, 12, 23, 4)), 'Good morning'); // 9 am
+    expect(WelcomePopup.greeting(DateTime.utc(2026, 12, 23, 9)), 'Good afternoon'); // 2 pm
+    expect(WelcomePopup.greeting(DateTime.utc(2026, 12, 23, 15)), 'Good evening'); // 8 pm
+  });
+
+  testWidgets('the eye button shows and hides the password', (tester) async {
+    final c = TextEditingController(text: 'secret1');
+    await tester.pumpWidget(host(PasswordField(controller: c)));
+    bool hidden() => tester.widget<TextField>(find.byType(TextField)).obscureText;
+    expect(hidden(), isTrue);
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pumpAndSettle();
+    expect(hidden(), isFalse);
+    await tester.tap(find.byTooltip('Hide password'));
+    await tester.pumpAndSettle();
+    expect(hidden(), isTrue);
+  });
+
+  testWidgets('order tracker shows the four steps', (tester) async {
+    await tester.pumpWidget(host(const OrderTracker(step: 3)));
+    await tester.pumpAndSettle();
+    for (final s in ['Sent', 'Preparing', 'Ready', 'Delivered']) {
+      expect(find.text(s), findsOneWidget);
+    }
   });
 }

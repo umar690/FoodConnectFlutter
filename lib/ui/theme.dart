@@ -353,6 +353,13 @@ ThemeData buildTheme() {
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.background,
     canvasColor: AppColors.background,
+    // The same back arrow at the top left on every screen, on Android and iPhone.
+    actionIconTheme: ActionIconThemeData(backButtonIconBuilder: (_) => const Icon(Icons.arrow_back)),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: SlideFadePageTransitionsBuilder(),
+      },
+    ),
     appBarTheme: const AppBarTheme(
       foregroundColor: Colors.white,
       elevation: 0,
@@ -440,4 +447,73 @@ class OneLineText extends StatelessWidget {
     fit: BoxFit.scaleDown,
     child: Text(data, style: style, textAlign: textAlign, maxLines: 1, softWrap: false),
   );
+}
+
+/// Fades and lifts its child in again whenever [tab] changes (bottom-tab switches), keeping the
+/// child's state (the tabs stay alive in their IndexedStack).
+class TabFade extends StatefulWidget {
+  const TabFade({super.key, required this.tab, required this.child});
+
+  final Object tab;
+  final Widget child;
+
+  @override
+  State<TabFade> createState() => _TabFadeState();
+}
+
+class _TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+    value: 1,
+  );
+  late final Animation<double> _v = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+
+  @override
+  void didUpdateWidget(TabFade old) {
+    super.didUpdateWidget(old);
+    if (old.tab != widget.tab && !MediaQuery.of(context).disableAnimations) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _v,
+        child: widget.child,
+        builder: (context, child) => Opacity(
+          opacity: 0.2 + 0.8 * _v.value,
+          child: Transform.translate(offset: Offset(0, 14 * (1 - _v.value)), child: child),
+        ),
+      );
+}
+
+/// Android screen changes: the new screen slides in a little from the side and fades in; going back
+/// slides it out again. (iPhone keeps its own swipe-back slide.)
+class SlideFadePageTransitionsBuilder extends PageTransitionsBuilder {
+  const SlideFadePageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final inCurve = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    final outCurve = CurvedAnimation(parent: secondaryAnimation, curve: Curves.easeOutCubic);
+    return SlideTransition(
+      position: Tween(begin: Offset.zero, end: Offset(rtl ? 0.08 : -0.08, 0)).animate(outCurve),
+      child: SlideTransition(
+        position: Tween(begin: Offset(rtl ? -0.18 : 0.18, 0), end: Offset.zero).animate(inCurve),
+        child: FadeTransition(opacity: inCurve, child: child),
+      ),
+    );
+  }
 }

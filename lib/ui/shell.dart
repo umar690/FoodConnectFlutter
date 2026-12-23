@@ -9,12 +9,14 @@ import '../repositories/order_cart.dart';
 import 'cart_tab.dart';
 import 'home_tab.dart';
 import 'location_check.dart';
+import 'mode_switch.dart';
 import 'more_tab.dart';
 import 'offline_banner.dart';
 import 'profile_tab.dart';
 import 'riders_tab.dart';
 import 'search_tab.dart';
 import 'theme.dart';
+import 'welcome_popup.dart';
 
 enum ShellTab { home, search, riders, cart, profile, more }
 
@@ -51,6 +53,8 @@ class MainShellState extends State<MainShell> {
     // Show the restaurants in the user's city (asks for location access the first time).
     // Then, once, ask to allow notifications (as on Android, after the city check).
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await WelcomePopup.showOnce(context, AppMode.customer);
       if (!mounted) return;
       await checkUserCity(context);
       if (mounted) await AppNotifications.instance.askOnce(context);
@@ -109,7 +113,9 @@ class MainShellState extends State<MainShell> {
           body: Column(
             children: [
               Expanded(
-                child: IndexedStack(
+                child: TabFade(
+                  tab: _tab,
+                  child: IndexedStack(
                   index: _tab.index,
                   children: [
                     const HomeTab(),
@@ -119,6 +125,7 @@ class MainShellState extends State<MainShell> {
                     const ProfileTab(),
                     const MoreTab(),
                   ],
+                ),
                 ),
               ),
               // "You're offline · showing saved info", just above the tabs (as on Android).

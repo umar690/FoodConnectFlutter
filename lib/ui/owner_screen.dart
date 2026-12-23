@@ -10,6 +10,7 @@ import '../repositories/backend.dart';
 import '../repositories/news_repository.dart';
 import '../repositories/owner_mode.dart';
 import '../repositories/owner_repository.dart';
+import 'form_widgets.dart';
 import 'owner_home.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -198,21 +199,9 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
         ),
       ),
       const SizedBox(height: 16),
-      TextField(
-        controller: _email,
-        keyboardType: TextInputType.emailAddress,
-        autocorrect: false,
-        autofillHints: const [AutofillHints.email],
-        decoration: InputDecoration(labelText: tr('Email'), border: const OutlineInputBorder()),
-      ),
+      EmailField(controller: _email, outlined: true),
       const SizedBox(height: 12),
-      TextField(
-        controller: _password,
-        obscureText: true,
-        autofillHints: const [AutofillHints.password],
-        decoration: InputDecoration(labelText: tr('Password'), border: const OutlineInputBorder()),
-        onSubmitted: (_) => _submit(false),
-      ),
+      PasswordField(controller: _password, outlined: true, onSubmitted: (_) => _submit(false)),
       if (_error != null)
         Padding(
           padding: const EdgeInsets.only(top: 10),

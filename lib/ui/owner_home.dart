@@ -17,6 +17,7 @@ import 'restaurant_details_screen.dart';
 import 'riders_tab.dart';
 import 'shell.dart';
 import 'theme.dart';
+import 'welcome_popup.dart';
 import 'widgets.dart';
 
 enum OwnerTab { orders, menu, riders, profile }
@@ -40,12 +41,15 @@ class OwnerHome extends StatefulWidget {
   }
 
   /// Signed in with restaurants: switch to the owner app, with the switch animation.
-  static void switchTo(BuildContext context, List<Restaurant> list, Restaurant first) => ModeSwitch.go(
-    context,
-    to: AppMode.owner,
-    name: first.restaurantName ?? '',
-    next: (_) => OwnerHome(restaurants: list),
-  );
+  static void switchTo(BuildContext context, List<Restaurant> list, Restaurant first) {
+    WelcomePopup.forget(AppMode.owner);
+    ModeSwitch.go(
+      context,
+      to: AppMode.owner,
+      name: first.restaurantName ?? '',
+      next: (_) => OwnerHome(restaurants: list),
+    );
+  }
 
   @override
   State<OwnerHome> createState() => _OwnerHomeState();
@@ -109,6 +113,10 @@ class _OwnerHomeState extends State<OwnerHome> {
     setState(() {
       _list = list;
       _sel = list.firstWhere((r) => r.restaurantId == want, orElse: () => list.first);
+    });
+    final name = _sel?.restaurantName ?? '';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) WelcomePopup.showOnce(context, AppMode.owner, name: name);
     });
   }
 
@@ -298,20 +306,23 @@ class _OwnerHomeState extends State<OwnerHome> {
     } else if (r == null) {
       body = const Center(child: CircularProgressIndicator());
     } else {
-      body = IndexedStack(
-        index: _tab.index,
-        children: [
-          _orders(r),
-          MenuEditorScreen(
-            key: ValueKey('menu-${r.restaurantId}'),
-            restaurantId: r.restaurantId,
-            restaurantName: r.restaurantName ?? '',
-            owner: true,
-            embedded: true,
-          ),
-          OwnerRiders(key: ValueKey('riders-${r.restaurantId}'), restaurant: r),
-          _profile(r),
-        ],
+      body = TabFade(
+        tab: _tab,
+        child: IndexedStack(
+          index: _tab.index,
+          children: [
+            _orders(r),
+            MenuEditorScreen(
+              key: ValueKey('menu-${r.restaurantId}'),
+              restaurantId: r.restaurantId,
+              restaurantName: r.restaurantName ?? '',
+              owner: true,
+              embedded: true,
+            ),
+            OwnerRiders(key: ValueKey('riders-${r.restaurantId}'), restaurant: r),
+            _profile(r),
+          ],
+        ),
       );
     }
     final badge = _waiting > 99 ? '99+' : '$_waiting';

@@ -13,6 +13,7 @@ import 'mode_switch.dart';
 import 'restaurant_registration_screen.dart';
 import 'shell.dart';
 import 'theme.dart';
+import 'welcome_popup.dart';
 
 enum AdminTab { home, restaurants, riders, more }
 
@@ -47,6 +48,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void initState() {
     super.initState();
     _loadStats();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) WelcomePopup.showOnce(context, AppMode.admin);
+    });
   }
 
   @override
@@ -429,21 +433,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         if (!didPop) _go(AdminTab.home);
       },
       child: Scaffold(
-        body: IndexedStack(
-          index: _tab.index,
-          children: [
-            _home(),
-            lazy(
-              AdminTab.restaurants,
-              () =>
-                  AdminRestaurantsScreen(key: ValueKey('restaurants-$_restaurantsVisit'), initialTab: _restaurantsList),
-            ),
-            lazy(
-              AdminTab.riders,
-              () => AdminRidersScreen(key: ValueKey('riders-$_ridersVisit'), initialTab: _ridersList),
-            ),
-            lazy(AdminTab.more, _more),
-          ],
+        body: TabFade(
+          tab: _tab,
+          child: IndexedStack(
+            index: _tab.index,
+            children: [
+              _home(),
+              lazy(
+                AdminTab.restaurants,
+                () => AdminRestaurantsScreen(
+                  key: ValueKey('restaurants-$_restaurantsVisit'),
+                  initialTab: _restaurantsList,
+                ),
+              ),
+              lazy(
+                AdminTab.riders,
+                () => AdminRidersScreen(key: ValueKey('riders-$_ridersVisit'), initialTab: _ridersList),
+              ),
+              lazy(AdminTab.more, _more),
+            ],
+          ),
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab.index,

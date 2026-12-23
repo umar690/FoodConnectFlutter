@@ -268,3 +268,181 @@ String _message(Object e) {
   final text = e.toString();
   return text.startsWith('Exception: ') ? text.substring(11) : text;
 }
+
+/// Email endings offered while typing an email ("ali" → ali@gmail.com, "ali@ya" → ali@yahoo.com).
+class EmailSuggest {
+  EmailSuggest._();
+
+  static const domains = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com'];
+
+  static List<String> suggestions(String text, {int max = 4}) {
+    final t = text.trim();
+    if (t.isEmpty || t.contains(' ')) return const [];
+    final at = t.indexOf('@');
+    final local = at < 0 ? t : t.substring(0, at);
+    final typed = at < 0 ? '' : t.substring(at + 1).toLowerCase();
+    if (local.isEmpty || typed.contains('@')) return const [];
+    return [
+      for (final d in domains)
+        if (d.startsWith(typed) && d != typed) '$local@$d',
+    ].take(max).toList();
+  }
+}
+
+/// An email box with the email keyboard and autofill, and tappable endings under it while typing.
+class EmailField extends StatefulWidget {
+  const EmailField({
+    super.key,
+    required this.controller,
+    this.label,
+    this.errorText,
+    this.enabled = true,
+    this.outlined = false,
+    this.textInputAction = TextInputAction.next,
+  });
+
+  final TextEditingController controller;
+  final String? label;
+  final String? errorText;
+  final bool enabled;
+  final bool outlined;
+  final TextInputAction textInputAction;
+
+  @override
+  State<EmailField> createState() => _EmailFieldState();
+}
+
+class _EmailFieldState extends State<EmailField> {
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_changed);
+    _focus.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_changed);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  void _pick(String email) {
+    widget.controller.value = TextEditingValue(
+      text: email,
+      selection: TextSelection.collapsed(offset: email.length),
+    );
+    FocusScope.of(context).nextFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tips = _focus.hasFocus ? EmailSuggest.suggestions(widget.controller.text) : const <String>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: widget.controller,
+          focusNode: _focus,
+          enabled: widget.enabled,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email, AutofillHints.username],
+          autocorrect: false,
+          textInputAction: widget.textInputAction,
+          decoration: InputDecoration(
+            labelText: widget.label ?? tr('Email'),
+            errorText: widget.errorText,
+            border: widget.outlined ? const OutlineInputBorder() : null,
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          child: tips.isEmpty
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final e in tips)
+                        ActionChip(
+                          label: Text(e, style: const TextStyle(fontSize: 13)),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _pick(e),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A password box with the eye button to show or hide what was typed.
+class PasswordField extends StatefulWidget {
+  const PasswordField({
+    super.key,
+    required this.controller,
+    this.label,
+    this.errorText,
+    this.enabled = true,
+    this.outlined = false,
+    this.newPassword = false,
+    this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final String? label;
+  final String? errorText;
+  final bool enabled;
+  final bool outlined;
+
+  /// Sign-up: the phone may offer to save or suggest a strong password.
+  final bool newPassword;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  State<PasswordField> createState() => _PasswordFieldState();
+}
+
+class _PasswordFieldState extends State<PasswordField> {
+  bool _hide = true;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: widget.controller,
+    enabled: widget.enabled,
+    obscureText: _hide,
+    autocorrect: false,
+    enableSuggestions: false,
+    autofillHints: [widget.newPassword ? AutofillHints.newPassword : AutofillHints.password],
+    textInputAction: TextInputAction.done,
+    onSubmitted: widget.onSubmitted,
+    decoration: InputDecoration(
+      labelText: widget.label ?? tr('Password'),
+      errorText: widget.errorText,
+      border: widget.outlined ? const OutlineInputBorder() : null,
+      suffixIcon: IconButton(
+        tooltip: _hide ? tr('Show password') : tr('Hide password'),
+        icon: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+          child: Icon(
+            _hide ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+            key: ValueKey(_hide),
+          ),
+        ),
+        onPressed: () => setState(() => _hide = !_hide),
+      ),
+    ),
+  );
+}

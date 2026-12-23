@@ -465,7 +465,6 @@ class _LastOrderCardState extends State<_LastOrderCard> {
         final r = snap.data;
         // Seen here: the background check won't announce it again.
         if (r != null && !r.isWaiting) OrderAlerts.answerSeen(OrderRequests.progressKey(r));
-        final green = RiderColors.onlineText(context);
         // The rider the restaurant picked (while it's on the way, not after it's delivered).
         final rider = r != null && r.hasRider && OrderRequests.canAssignRider(r.status)
             ? Container(
@@ -491,7 +490,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              row(step(tr('🛍️ Ready'), RiderColors.onlineContainer(context), green), green),
+              const OrderTracker(step: 2),
               hint(
                 r.hasRider
                     ? trf('{restaurant} says your order is ready. {rider} is bringing it.', {
@@ -508,7 +507,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              row(step(tr('✓ Delivered'), RiderColors.onlineContainer(context), green), green),
+              const OrderTracker(step: 3),
               hint(trf('🎉 Delivered. Enjoy your meal from {restaurant}!', {'restaurant': restaurant})),
               if (r.restaurantId.isNotEmpty)
                 Padding(
@@ -538,7 +537,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              row(step(tr('👨‍🍳 Preparing'), RiderColors.onlineContainer(context), green), green),
+              const OrderTracker(step: 1),
               hint(
                 time == null
                     ? trf('🎉 {restaurant} confirmed your order.', {'restaurant': restaurant})
@@ -568,7 +567,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            row(step(tr('⏳ Waiting'), AppColors.primaryContainer, AppColors.primaryDark), AppColors.outline),
+            const OrderTracker(step: 0),
             hint(
               trf('{restaurant} confirms your order here in the app. You’ll see it on this card as soon as they do.', {
                 'restaurant': restaurant,
@@ -746,4 +745,133 @@ class _LastOrderCardState extends State<_LastOrderCard> {
       );
     },
   );
+}
+
+/// The order's progress for the customer: Sent → Preparing → Ready → Delivered. Done steps are
+/// filled, the line grows to the current step, and the current step gently pulses.
+class OrderTracker extends StatefulWidget {
+  const OrderTracker({super.key, required this.step});
+
+  /// 0 sent (waiting), 1 preparing, 2 ready, 3 delivered.
+  final int step;
+
+  @override
+  State<OrderTracker> createState() => _OrderTrackerState();
+}
+
+class _OrderTrackerState extends State<OrderTracker> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !MediaQuery.of(context).disableAnimations && widget.step < 3) _pulse.repeat(reverse: true);
+    });
+  }
+
+  @override
+  void didUpdateWidget(OrderTracker old) {
+    super.didUpdateWidget(old);
+    if (widget.step >= 3) _pulse.stop();
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final green = RiderColors.onlineText(context);
+    final steps = [
+      (Icons.receipt_long_outlined, tr('Sent')),
+      (Icons.restaurant_menu, tr('Preparing')),
+      (Icons.delivery_dining, tr('Ready')),
+      (Icons.home, tr('Delivered')),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: widget.step / (steps.length - 1)),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeOutCubic,
+        builder: (context, progress, _) => LayoutBuilder(
+          builder: (context, box) {
+            const dot = 34.0;
+            final lineWidth = box.maxWidth - dot;
+            return Stack(
+              children: [
+                // The track and the filled part, behind the dots.
+                Positioned(
+                  left: dot / 2,
+                  right: dot / 2,
+                  top: dot / 2 - 2,
+                  child: Container(height: 4, decoration: BoxDecoration(color: AppColors.outline, borderRadius: BorderRadius.circular(2))),
+                ),
+                Positioned(
+                  left: dot / 2,
+                  top: dot / 2 - 2,
+                  child: Container(
+                    width: lineWidth * progress,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [AppColors.primary, green]),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final (i, (icon, label)) in steps.indexed)
+                      SizedBox(
+                        width: 64,
+                        child: Column(
+                          children: [
+                            AnimatedBuilder(
+                              animation: _pulse,
+                              builder: (context, child) => Transform.scale(
+                                scale: i == widget.step && widget.step < 3 ? 1 + 0.08 * _pulse.value : 1,
+                                child: child,
+                              ),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 400),
+                                width: dot,
+                                height: dot,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: i <= widget.step ? (i == 3 ? green : AppColors.primary) : AppColors.surface,
+                                  border: Border.all(color: i <= widget.step ? Colors.transparent : AppColors.outline, width: 2),
+                                  boxShadow: i == widget.step
+                                      ? [BoxShadow(color: AppColors.primary.withValues(alpha: 0.35), blurRadius: 10)]
+                                      : null,
+                                ),
+                                child: Icon(icon, size: 18, color: i <= widget.step ? Colors.white : AppColors.textSecondary),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: i == widget.step ? FontWeight.bold : FontWeight.normal,
+                                color: i <= widget.step ? AppColors.textPrimary : AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
 }

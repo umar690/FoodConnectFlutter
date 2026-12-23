@@ -11,6 +11,7 @@ import '../repositories/selected_city.dart';
 import '../utils/phone_utils.dart';
 import 'account_favorites_screen.dart';
 import 'account_widgets.dart';
+import 'form_widgets.dart';
 import 'orders_screen.dart';
 import 'theme.dart';
 
@@ -415,20 +416,9 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
         const Expanded(child: Divider()),
       ]),
       const SizedBox(height: 12),
-      TextField(
-        controller: _email,
-        keyboardType: TextInputType.emailAddress,
-        autofillHints: const [AutofillHints.email],
-        autocorrect: false,
-        decoration: InputDecoration(labelText: tr('Email'), errorText: _emailError),
-      ),
+      EmailField(controller: _email, errorText: _emailError),
       const SizedBox(height: 12),
-      TextField(
-        controller: _password,
-        obscureText: true,
-        autofillHints: const [AutofillHints.password],
-        decoration: InputDecoration(labelText: tr('Password (6+ characters)'), errorText: _passwordError),
-      ),
+      PasswordField(controller: _password, label: tr('Password (6+ characters)'), errorText: _passwordError),
       if (_loginError != null)
         Padding(
           padding: const EdgeInsets.only(top: 12),
