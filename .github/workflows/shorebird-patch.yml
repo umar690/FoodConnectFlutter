@@ -23,11 +23,6 @@ on:
         type: choice
         options: [stable, beta, staging]
         default: stable
-      mac:
-        description: "iPhone build machine: Apple chip (usual), or Intel when GitHub has no Apple-chip Macs free"
-        type: choice
-        options: [macos-latest, macos-15-intel]
-        default: macos-latest
 
 env:
   SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
@@ -102,7 +97,7 @@ jobs:
   ios:
     needs: test
     if: ${{ inputs.platform != 'android' }}
-    runs-on: ${{ inputs.mac || 'macos-latest' }}
+    runs-on: macos-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
