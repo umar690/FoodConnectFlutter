@@ -177,4 +177,7 @@ const Map<String, String> urPart5 = {
   '✅ Order sent to {restaurant}': '✅ آرڈر {restaurant} کو بھیج دیا گیا',
   'We’ll tell you when they confirm it.': 'جب وہ تصدیق کریں گے ہم آپ کو بتائیں گے۔',
   'Order sounds': 'آرڈر کی آوازیں',
+  '⚠️ {restaurant} didn’t get your order in the app': '⚠️ {restaurant} کو ایپ میں آپ کا آرڈر نہیں ملا',
+  'Check your internet, then call or WhatsApp them to confirm.':
+      'اپنا انٹرنیٹ چیک کریں، پھر تصدیق کے لیے انہیں کال یا واٹس ایپ کریں۔',
 };

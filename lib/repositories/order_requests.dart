@@ -347,9 +347,19 @@ class OrderRequests {
     return i < 0 ? key : key.substring(0, i);
   }
 
+  /// Called when an order for a restaurant that confirms in the app could not be saved even after
+  /// retrying (the order still went out on WhatsApp). Set by the app to tell the customer.
+  static void Function(String restaurantName)? onNotDelivered;
+
   /// Saves the request for an order just sent on WhatsApp and returns its id, or null when the
   /// restaurant can't confirm in the app or saving failed (the order already went out on WhatsApp,
   /// so the app simply works as before).
+  ///
+  /// The restaurant is checked again on the server first: this phone's copy may be old (saved
+  /// before the owner registered) or the bundled one (no owner) when the list couldn't load. That
+  /// mismatch made an order reach only some phones. When the server can't be reached, the request
+  /// is sent anyway and the security rules decide. Sign-in and saving are retried on network
+  /// errors, so an order from any phone (Android or iPhone) reaches the restaurant's app.
   static Future<String?> create(
     Restaurant r,
     List<CartLine> cartLines,
@@ -357,33 +367,90 @@ class OrderRequests {
     String pickupCode, {
     OrderCustomer? customer,
   }) async {
-    if (!Backend.isConfigured || !canConfirmInApp(r) || !r.acceptingOrders || cartLines.isEmpty) return null;
+    if (!Backend.isConfigured || r.restaurantId.isEmpty || cartLines.isEmpty) return null;
     // Now: the cart may change while signing in.
     final lines = [for (final l in cartLines) '${l.item.itemName} × ${l.quantity}'];
     final count = cartLines.fold(0, (n, l) => n + l.quantity);
     final day = dayKey(DateTime.now());
-    try {
-      final user = await Backend.withUser();
-      final doc = _col.doc();
-      await doc.set(
-        newRequest(
-          customerUid: user.uid,
-          restaurantId: r.restaurantId,
-          restaurantName: r.restaurantName,
-          lines: lines,
-          itemCount: count,
-          total: total,
-          pickupCode: pickupCode,
-          createdAt: FieldValue.serverTimestamp(),
-          customer: customer,
-          day: day,
-        ),
-      );
-      return doc.id;
-    } catch (e) {
-      debugPrint('Order request: $e');
+    final (known, fresh) = await _freshRestaurant(r.restaurantId);
+    if (known) {
+      if (fresh == null || !canConfirmInApp(fresh) || !fresh.acceptingOrders) return null;
+    } else if (r.approvalStatus != Restaurant.statusApproved) {
       return null;
     }
+    final name = fresh?.restaurantName ?? r.restaurantName ?? '';
+    // One id for every try: a try that timed out may still arrive, and is never doubled.
+    final doc = _col.doc();
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        if (attempt > 0 && await _arrived(doc)) return doc.id;
+        final user = await Backend.withUser();
+        await doc
+            .set(
+              newRequest(
+                customerUid: user.uid,
+                restaurantId: r.restaurantId,
+                restaurantName: name,
+                lines: lines,
+                itemCount: count,
+                total: total,
+                pickupCode: pickupCode,
+                createdAt: FieldValue.serverTimestamp(),
+                customer: customer,
+                day: day,
+              ),
+            )
+            .timeout(const Duration(seconds: 20));
+        return doc.id;
+      } on FirebaseException catch (e) {
+        debugPrint('Order request: $e');
+        // Refused by the rules: this restaurant doesn't take orders in the app (no retry).
+        if (e.code == 'permission-denied') {
+          if (attempt > 0 && await _arrived(doc)) return doc.id;
+          return known ? _notDelivered(name) : null;
+        }
+      } catch (e) {
+        debugPrint('Order request: $e');
+      }
+      await Future<void>.delayed(Duration(seconds: 2 * (attempt + 1)));
+    }
+    return _notDelivered(name);
+  }
+
+  /// An earlier try of this request reached the server.
+  static Future<bool> _arrived(DocumentReference<Map<String, dynamic>> doc) async {
+    try {
+      return (await doc.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8))).exists;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static String? _notDelivered(String name) {
+    onNotDelivered?.call(name);
+    return null;
+  }
+
+  /// The restaurant as the server has it now: (true, restaurant) or (true, null) when it isn't
+  /// in Firestore or isn't approved; (false, null) when the server couldn't be reached.
+  static Future<(bool, Restaurant?)> _freshRestaurant(String id) async {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        final d = await Backend.db
+            .collection(Backend.restaurants)
+            .doc(id)
+            .get(const GetOptions(source: Source.server))
+            .timeout(const Duration(seconds: 8));
+        final data = d.data();
+        return (true, data == null ? null : Restaurant.fromMap(d.id, data));
+      } on FirebaseException catch (e) {
+        if (e.code == 'permission-denied') return (true, null);
+      } catch (_) {
+        // Network: try again.
+      }
+      await Future<void>.delayed(Duration(milliseconds: 700 * (attempt + 1)));
+    }
+    return (false, null);
   }
 
   /// Follows one request (the customer's order card).

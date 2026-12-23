@@ -5,6 +5,7 @@ import 'l10n/app_language.dart';
 import 'notifications/app_notifications.dart';
 import 'repositories/backend.dart';
 import 'repositories/map_places.dart';
+import 'repositories/order_requests.dart';
 import 'repositories/owner_mode.dart';
 import 'repositories/owner_repository.dart';
 import 'repositories/places_repository.dart';
@@ -22,6 +23,12 @@ Future<void> main() async {
   await AppLanguage.instance.load();
   // Phone notifications (news, rider approval, order reminder); doesn't hold up the splash.
   AppNotifications.instance.init();
+  // An order that couldn't reach the restaurant's app (it still went out on WhatsApp): say so.
+  OrderRequests.onNotDelivered = (name) => AppNotifications.instance.ping(
+    trf('⚠️ {restaurant} didn’t get your order in the app', {'restaurant': name}),
+    tr('Check your internet, then call or WhatsApp them to confirm.'),
+    clearAfter: const Duration(minutes: 10),
+  );
   runApp(const FoodConnectApp());
 }
 
