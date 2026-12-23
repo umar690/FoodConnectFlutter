@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
+import 'app_sounds.dart';
 import 'mode_switch.dart';
 import 'theme.dart';
 
@@ -23,6 +24,7 @@ class WelcomePopup {
   /// Shows the welcome for [mode] once per app open; completes when it is closed.
   static Future<void> showOnce(BuildContext context, AppMode mode, {String name = ''}) async {
     if (_skip || !_shown.add(mode) || !context.mounted) return;
+    AppSounds.welcome();
     await show(context, mode, name: name);
   }
 

@@ -17,6 +17,7 @@ import '../repositories/user_location.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/rider_safety.dart';
+import 'app_sounds.dart';
 import 'location_check.dart';
 import 'map_screen.dart';
 import 'menu_screen.dart';
@@ -424,6 +425,24 @@ class _LastOrderCardState extends State<_LastOrderCard> {
   Stream<OrderRequest?>? _answer;
   String? _answerId;
 
+  /// The order's step as last seen on this card (null until the first answer arrives).
+  String? _heard;
+
+  /// A sound when the order moves on (confirmed, rider, ready, delivered) while it's on screen.
+  void _soundIfMoved(OrderRequest? r) {
+    if (r == null) return;
+    final key = OrderRequests.progressKey(r);
+    final before = _heard;
+    _heard = key;
+    if (before == null || before == key || r.isWaiting) return;
+    final m = OrderAlerts.answerMessage(
+      LastOrder.instance.recent(DateTime.now())?.restaurantName ?? '',
+      r,
+      before: OrderRequests.statusOfKey(before),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => AppSounds.orderStep(m.title, m.body));
+  }
+
   Stream<OrderRequest?> _answerFor(String id) {
     if (_answerId != id || _answer == null) {
       _answerId = id;
@@ -465,6 +484,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
         final r = snap.data;
         // Seen here: the background check won't announce it again.
         if (r != null && !r.isWaiting) OrderAlerts.answerSeen(OrderRequests.progressKey(r));
+        _soundIfMoved(r);
         // The rider the restaurant picked (while it's on the way, not after it's delivered).
         final rider = r != null && r.hasRider && OrderRequests.canAssignRider(r.status)
             ? Container(
@@ -760,7 +780,10 @@ class OrderTracker extends StatefulWidget {
 }
 
 class _OrderTrackerState extends State<OrderTracker> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
 
   @override
   void initState() {
@@ -808,7 +831,10 @@ class _OrderTrackerState extends State<OrderTracker> with SingleTickerProviderSt
                   left: dot / 2,
                   right: dot / 2,
                   top: dot / 2 - 2,
-                  child: Container(height: 4, decoration: BoxDecoration(color: AppColors.outline, borderRadius: BorderRadius.circular(2))),
+                  child: Container(
+                    height: 4,
+                    decoration: BoxDecoration(color: AppColors.outline, borderRadius: BorderRadius.circular(2)),
+                  ),
                 ),
                 Positioned(
                   left: dot / 2,
@@ -843,12 +869,19 @@ class _OrderTrackerState extends State<OrderTracker> with SingleTickerProviderSt
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: i <= widget.step ? (i == 3 ? green : AppColors.primary) : AppColors.surface,
-                                  border: Border.all(color: i <= widget.step ? Colors.transparent : AppColors.outline, width: 2),
+                                  border: Border.all(
+                                    color: i <= widget.step ? Colors.transparent : AppColors.outline,
+                                    width: 2,
+                                  ),
                                   boxShadow: i == widget.step
                                       ? [BoxShadow(color: AppColors.primary.withValues(alpha: 0.35), blurRadius: 10)]
                                       : null,
                                 ),
-                                child: Icon(icon, size: 18, color: i <= widget.step ? Colors.white : AppColors.textSecondary),
+                                child: Icon(
+                                  icon,
+                                  size: 18,
+                                  color: i <= widget.step ? Colors.white : AppColors.textSecondary,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 4),

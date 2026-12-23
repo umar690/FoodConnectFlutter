@@ -179,6 +179,9 @@ class AppNotifications extends ChangeNotifier {
       await android?.createNotificationChannel(
         AndroidNotificationChannel(typeAdmin, tr('Admin: waiting for approval'), importance: Importance.high),
       );
+      await android?.createNotificationChannel(
+        AndroidNotificationChannel(_typeSound, tr('Order sounds'), importance: Importance.high),
+      );
       _plugin = plugin;
       // Opened by tapping a notification while the app was closed.
       final launch = await plugin.getNotificationAppLaunchDetails();
@@ -281,6 +284,40 @@ class AppNotifications extends ChangeNotifier {
     } catch (e) {
       // Not allowed or removed meanwhile; it stays in the in-app list.
       debugPrint('Notification: $e');
+    }
+  }
+
+  static const _typeSound = 'sounds';
+  static const _soundNotificationId = 4200;
+
+  /// Plays the phone's notification sound with a short notice ([title], [body]) that clears
+  /// itself after [clearAfter]: a new order for the restaurant, the customer's order sent or
+  /// moving on. Not kept in the in-app list. Silent if notifications aren't allowed.
+  Future<void> ping(String title, String body, {Duration clearAfter = const Duration(seconds: 8)}) async {
+    await init();
+    final plugin = _plugin;
+    if (plugin == null) return;
+    try {
+      await plugin.show(
+        id: _soundNotificationId,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            _typeSound,
+            tr('Order sounds'),
+            importance: Importance.high,
+            priority: Priority.high,
+            timeoutAfter: clearAfter.inMilliseconds,
+          ),
+          iOS: const DarwinNotificationDetails(presentAlert: true, presentBanner: true, presentSound: true),
+        ),
+      );
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        unawaited(Future<void>.delayed(clearAfter, () => plugin.cancel(id: _soundNotificationId)));
+      }
+    } catch (e) {
+      debugPrint('Sound: $e');
     }
   }
 

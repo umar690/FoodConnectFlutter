@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
@@ -11,6 +10,7 @@ import '../repositories/order_requests.dart';
 import '../repositories/owner_repository.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
+import 'app_sounds.dart';
 import 'rider_dialogs.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -104,15 +104,12 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     final now = DateTime.now();
     final waiting = OrderRequests.inTab(_all, OrderTab.newOrders, now);
     widget.onWaiting?.call(waiting.length);
-    var fresh = false;
+    var fresh = 0;
     for (final o in waiting) {
       final justNow = o.createdAt == null || now.difference(o.createdAt!) < const Duration(minutes: 2);
-      if (_shown.add(o.id) && justNow) fresh = true;
+      if (_shown.add(o.id) && justNow) fresh++;
     }
-    if (fresh) {
-      SystemSound.play(SystemSoundType.alert);
-      HapticFeedback.heavyImpact();
-    }
+    if (fresh > 0) AppSounds.newOrder(fresh);
     // Seen here: the background check won't announce these again.
     OrderAlerts.markSeen(waiting);
   }

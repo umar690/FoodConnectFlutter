@@ -135,15 +135,18 @@ const Map<String, String> urPart5 = {
   '{n} restaurants waiting for approval': '{n} ریسٹورنٹس منظوری کے منتظر',
   '1 rider waiting for approval': '1 رائیڈر منظوری کا منتظر',
   '{n} riders waiting for approval': '{n} رائیڈرز منظوری کے منتظر',
-  'How was the food and service? Your stars help other customers choose.': 'کھانا اور سروس کیسی رہی؟ آپ کے ستارے دوسرے کسٹمرز کو انتخاب میں مدد دیتے ہیں۔',
+  'How was the food and service? Your stars help other customers choose.':
+      'کھانا اور سروس کیسی رہی؟ آپ کے ستارے دوسرے کسٹمرز کو انتخاب میں مدد دیتے ہیں۔',
   'Ratings & reviews': 'ریٹنگز اور ریویوز',
-  'No ratings yet. Customers can rate a restaurant after it delivers their order.': 'ابھی کوئی ریٹنگ نہیں۔ آرڈر ڈیلیور ہونے کے بعد کسٹمرز ریسٹورنٹ کو ریٹ کر سکتے ہیں۔',
+  'No ratings yet. Customers can rate a restaurant after it delivers their order.':
+      'ابھی کوئی ریٹنگ نہیں۔ آرڈر ڈیلیور ہونے کے بعد کسٹمرز ریسٹورنٹ کو ریٹ کر سکتے ہیں۔',
   '1 rating': '1 ریٹنگ',
   '{n} ratings': '{n} ریٹنگز',
   'Last 7 days': 'پچھلے 7 دن',
   'Per day': 'روزانہ',
   '🏆 Best sellers': '🏆 سب سے زیادہ بکنے والے',
-  'Your best-selling dishes show here once you confirm some orders.': 'کچھ آرڈرز کنفرم کرنے کے بعد آپ کی سب سے زیادہ بکنے والی ڈشز یہاں نظر آئیں گی۔',
+  'Your best-selling dishes show here once you confirm some orders.':
+      'کچھ آرڈرز کنفرم کرنے کے بعد آپ کی سب سے زیادہ بکنے والی ڈشز یہاں نظر آئیں گی۔',
   'Send details': 'تفصیلات بھیجیں',
   '🛵 Delivery for order {code} from {restaurant}': '🛵 {restaurant} سے آرڈر {code} کی ڈیلیوری',
   'Good morning': 'صبح بخیر',
@@ -168,4 +171,10 @@ const Map<String, String> urPart5 = {
   'Open my kitchen': 'میرا کچن کھولیں',
   'Let’s go': 'چلیں',
   'Sent': 'بھیج دیا',
+  '🔔 {n} new orders': '🔔 {n} نئے آرڈرز',
+  '🔔 New order!': '🔔 نیا آرڈر!',
+  'Open Orders to confirm it.': 'تصدیق کے لیے آرڈرز کھولیں۔',
+  '✅ Order sent to {restaurant}': '✅ آرڈر {restaurant} کو بھیج دیا گیا',
+  'We’ll tell you when they confirm it.': 'جب وہ تصدیق کریں گے ہم آپ کو بتائیں گے۔',
+  'Order sounds': 'آرڈر کی آوازیں',
 };

@@ -12,6 +12,7 @@ import '../repositories/order_requests.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/rider_safety.dart';
+import 'app_sounds.dart';
 import 'theme.dart';
 
 /// The "Your order" sheet: change quantities, add a delivery note, send on WhatsApp.
@@ -133,6 +134,7 @@ class _OrderSheetState extends State<_OrderSheet> {
         .then((id) {
           if (id != null) LastOrder.instance.setRequestId(sentAt, id);
         });
+    AppSounds.orderPlaced(r.restaurantName ?? '');
     // "Did they confirm?" 30 minutes later (replaces the reminder for an earlier order).
     AppNotifications.instance.scheduleOrderReminder(
       restaurantName: r.restaurantName ?? '',

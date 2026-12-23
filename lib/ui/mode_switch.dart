@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
+import 'app_sounds.dart';
 import 'theme.dart';
 
 /// Which app the phone shows: the customer app, a restaurant owner's app or the administrator's.
@@ -66,6 +67,7 @@ class _ModeSwitchState extends State<ModeSwitch> with SingleTickerProviderStateM
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // "Reduce motion": a short fade only.
       if (MediaQuery.of(context).disableAnimations) _c.duration = const Duration(milliseconds: 400);
+      AppSounds.modeSwitch();
       _c.forward().whenComplete(_done);
     });
   }
