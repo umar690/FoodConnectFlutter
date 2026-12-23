@@ -4,6 +4,7 @@ import 'package:foodconnect_pakistan/notifications/order_alerts.dart';
 import 'package:foodconnect_pakistan/repositories/customer_contact.dart';
 import 'package:foodconnect_pakistan/repositories/order_cart.dart';
 import 'package:foodconnect_pakistan/repositories/order_requests.dart';
+import 'package:foodconnect_pakistan/ui/admin_dashboard_screen.dart';
 import 'package:foodconnect_pakistan/ui/mode_switch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -224,5 +225,21 @@ void main() {
   test('a restaurant without the switch is taking orders', () {
     expect(Restaurant.fromMap('r1', {'restaurantName': 'A'}).acceptingOrders, isTrue);
     expect(Restaurant.fromMap('r1', {'restaurantName': 'A', 'acceptingOrders': false}).acceptingOrders, isFalse);
+  });
+
+  testWidgets('the administrator app has Home, Restaurants, Riders and More tabs', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: AdminDashboardScreen()));
+    await tester.pump();
+    final bar = find.byType(NavigationBar);
+    expect(bar, findsOneWidget);
+    for (final t in ['Home', 'Restaurants', 'Riders', 'More']) {
+      expect(find.descendant(of: bar, matching: find.text(t)), findsOneWidget);
+    }
+    expect(find.text('Overview'), findsOneWidget);
+    await tester.tap(find.descendant(of: bar, matching: find.text('More')));
+    await tester.pump();
+    expect(find.text('Cities'), findsOneWidget);
+    expect(find.text('Categories'), findsOneWidget);
+    expect(find.text('Starter data'), findsOneWidget);
   });
 }

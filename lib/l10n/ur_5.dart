@@ -130,4 +130,9 @@ const Map<String, String> urPart5 = {
   'Switching to Administrator': 'ایڈمنسٹریٹر پر جا رہے ہیں',
   'Restaurants, riders, cities and news': 'ریسٹورنٹس، رائیڈرز، شہر اور خبریں',
   'Log out of the administrator account on this phone?': 'اس فون پر ایڈمنسٹریٹر اکاؤنٹ سے لاگ آؤٹ کریں؟',
+  'Nothing waiting. All caught up!': 'کچھ بھی زیرِ التوا نہیں۔ سب مکمل!',
+  '1 restaurant waiting for approval': '1 ریسٹورنٹ منظوری کا منتظر',
+  '{n} restaurants waiting for approval': '{n} ریسٹورنٹس منظوری کے منتظر',
+  '1 rider waiting for approval': '1 رائیڈر منظوری کا منتظر',
+  '{n} riders waiting for approval': '{n} رائیڈرز منظوری کے منتظر',
 };
