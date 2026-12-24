@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
@@ -45,6 +47,10 @@ class _OrderSheetState extends State<_OrderSheet> {
   final _phone = TextEditingController();
   final _address = TextEditingController();
   bool _checked = false;
+  bool _sending = false;
+
+  /// The longest WhatsApp waits for the order to reach the restaurant's app.
+  static const _saveWait = Duration(seconds: 6);
 
   @override
   void initState() {
@@ -92,7 +98,10 @@ class _OrderSheetState extends State<_OrderSheet> {
     }
   }
 
-  void _send() {
+  /// Saves the order for the restaurant's app, then opens WhatsApp. In that order: once WhatsApp
+  /// is in front, an iPhone pauses this app, which could stop the order from being saved.
+  Future<void> _send() async {
+    if (_sending) return;
     final r = widget.restaurant;
     final c = widget.cart;
     final name = _name.text.trim(), phone = _phone.text.trim();
@@ -113,13 +122,15 @@ class _OrderSheetState extends State<_OrderSheet> {
       address: address,
       pickupCode: pickupCode,
     );
-    Contact.whatsApp(context, r.whatsappNumber, message);
+    // Still there if the customer closes this sheet while the order is being saved.
+    final app = Navigator.of(context, rootNavigator: true).context;
+    setState(() => _sending = true);
     // For the order card on Home (this phone, guests too).
     final sentAt = DateTime.now();
     // Restaurants with an owner login confirm it in the app too; the order card follows.
     final lines = List.of(c.lines);
     final total = c.total;
-    LastOrder.instance
+    final saved = LastOrder.instance
         .save(
           restaurantId: r.restaurantId,
           restaurantName: r.restaurantName,
@@ -154,7 +165,14 @@ class _OrderSheetState extends State<_OrderSheet> {
         total: c.total,
       ),
     );
-    Navigator.pop(context);
+    try {
+      await saved.timeout(_saveWait);
+    } catch (e) {
+      // Slow internet: saving goes on, and WhatsApp doesn't wait any longer.
+      debugPrint('Order request: $e');
+    }
+    if (app.mounted) unawaited(Contact.whatsApp(app, r.whatsappNumber, message));
+    if (mounted) Navigator.pop(context);
   }
 
   void _clear() {
@@ -171,133 +189,136 @@ class _OrderSheetState extends State<_OrderSheet> {
     return Padding(
       // Keep the note field and Send button above the keyboard.
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              tr('Your order'),
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-            ),
-            Text(
-              trf('from {restaurant}', {'restaurant': r.restaurantName ?? ''}),
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            for (final line in c.lines) _line(t, line),
-            Divider(height: 17, color: AppColors.outline),
-            Row(
-              children: [
-                Expanded(
+      child: AbsorbPointer(
+        absorbing: _sending,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                tr('Your order'),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+              ),
+              Text(
+                trf('from {restaurant}', {'restaurant': r.restaurantName ?? ''}),
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              for (final line in c.lines) _line(t, line),
+              Divider(height: 17, color: AppColors.outline),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      estimated ? tr('Estimated total') : tr('Total'),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  Text(
+                    Formatters.pkr(c.total),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary),
+                  ),
+                ],
+              ),
+              if (estimated)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
                   child: Text(
-                    estimated ? tr('Estimated total') : tr('Total'),
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    tr('Prices are estimates from a sample menu.'),
+                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                   ),
                 ),
-                Text(
-                  Formatters.pkr(c.total),
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary),
+              const SizedBox(height: 18),
+              Text(tr('Your details'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _name,
+                maxLength: OrderRequests.maxName,
+                textCapitalization: TextCapitalization.words,
+                autofillHints: const [AutofillHints.name],
+                onChanged: (_) => _checked ? setState(() {}) : null,
+                decoration: InputDecoration(
+                  labelText: tr('Your name'),
+                  counterText: '',
+                  errorText: _checked && !CustomerContact.isValidName(_name.text) ? tr('Please type your name') : null,
                 ),
-              ],
-            ),
-            if (estimated)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  tr('Prices are estimates from a sample menu.'),
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _phone,
+                maxLength: 20,
+                keyboardType: TextInputType.phone,
+                autofillHints: const [AutofillHints.telephoneNumber],
+                onChanged: (_) => _checked ? setState(() {}) : null,
+                decoration: InputDecoration(
+                  labelText: tr('Phone number'),
+                  hintText: '0300 1234567',
+                  counterText: '',
+                  errorText: _checked && !CustomerContact.isValidPhone(_phone.text)
+                      ? tr('Please type a phone number the restaurant can call, like 0300 1234567')
+                      : null,
+                  errorMaxLines: 2,
                 ),
               ),
-            const SizedBox(height: 18),
-            Text(tr('Your details'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _name,
-              maxLength: OrderRequests.maxName,
-              textCapitalization: TextCapitalization.words,
-              autofillHints: const [AutofillHints.name],
-              onChanged: (_) => _checked ? setState(() {}) : null,
-              decoration: InputDecoration(
-                labelText: tr('Your name'),
-                counterText: '',
-                errorText: _checked && !CustomerContact.isValidName(_name.text) ? tr('Please type your name') : null,
+              const SizedBox(height: 10),
+              TextField(
+                controller: _address,
+                maxLength: OrderRequests.maxAddress,
+                minLines: 1,
+                maxLines: 3,
+                keyboardType: TextInputType.streetAddress,
+                textCapitalization: TextCapitalization.sentences,
+                autofillHints: const [AutofillHints.fullStreetAddress],
+                decoration: InputDecoration(
+                  labelText: tr('Delivery address (optional)'),
+                  helperText: tr('House, street, area, nearby landmark. Leave empty to pick up.'),
+                  helperMaxLines: 2,
+                  counterText: '',
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _phone,
-              maxLength: 20,
-              keyboardType: TextInputType.phone,
-              autofillHints: const [AutofillHints.telephoneNumber],
-              onChanged: (_) => _checked ? setState(() {}) : null,
-              decoration: InputDecoration(
-                labelText: tr('Phone number'),
-                hintText: '0300 1234567',
-                counterText: '',
-                errorText: _checked && !CustomerContact.isValidPhone(_phone.text)
-                    ? tr('Please type a phone number the restaurant can call, like 0300 1234567')
-                    : null,
-                errorMaxLines: 2,
+              const SizedBox(height: 10),
+              TextField(
+                controller: _note,
+                maxLength: OrderRequests.maxNote,
+                minLines: 1,
+                maxLines: 3,
+                keyboardType: TextInputType.multiline,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(labelText: tr('Note for the restaurant (optional)'), counterText: ''),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _address,
-              maxLength: OrderRequests.maxAddress,
-              minLines: 1,
-              maxLines: 3,
-              keyboardType: TextInputType.streetAddress,
-              textCapitalization: TextCapitalization.sentences,
-              autofillHints: const [AutofillHints.fullStreetAddress],
-              decoration: InputDecoration(
-                labelText: tr('Delivery address (optional)'),
-                helperText: tr('House, street, area, nearby landmark. Leave empty to pick up.'),
-                helperMaxLines: 2,
-                counterText: '',
+              const SizedBox(height: 4),
+              Text(
+                tr(
+                  '🔒 Your name, phone and address go only to this restaurant, so they can call you and deliver. '
+                  'They’re saved on this phone for your next order.',
+                ),
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _note,
-              maxLength: OrderRequests.maxNote,
-              minLines: 1,
-              maxLines: 3,
-              keyboardType: TextInputType.multiline,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(labelText: tr('Note for the restaurant (optional)'), counterText: ''),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              tr(
-                '🔒 Your name, phone and address go only to this restaurant, so they can call you and deliver. '
-                'They’re saved on this phone for your next order.',
+              const SizedBox(height: 10),
+              Text(
+                tr(
+                  'WhatsApp opens with your order written for you. Check it, then tap send. The restaurant confirms '
+                  'the final price and delivery. You pay them directly.',
+                ),
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              tr(
-                'WhatsApp opens with your order written for you. Check it, then tap send. The restaurant confirms '
-                'the final price and delivery. You pay them directly.',
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                style: gradientButtonStyle(AppGradients.rider),
+                onPressed: _send,
+                icon: const Icon(Icons.chat),
+                label: OneLineText(_sending ? tr('Sending…') : tr('Send order on WhatsApp')),
               ),
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              style: gradientButtonStyle(AppGradients.rider),
-              onPressed: _send,
-              icon: const Icon(Icons.chat),
-              label: OneLineText(tr('Send order on WhatsApp')),
-            ),
-            TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
-              onPressed: _clear,
-              icon: const Icon(Icons.delete_outline),
-              label: OneLineText(tr('Clear order')),
-            ),
-          ],
+              TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
+                onPressed: _clear,
+                icon: const Icon(Icons.delete_outline),
+                label: OneLineText(tr('Clear order')),
+              ),
+            ],
+          ),
         ),
       ),
     );
