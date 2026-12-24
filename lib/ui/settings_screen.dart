@@ -18,7 +18,7 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   /// Shown in Settings and under More; keep in step with `version:` in pubspec.yaml.
-  static const version = '1.0.0';
+  static const version = '1.1.0';
 
   static const privacyUrl = 'https://umar690.github.io/foodconnect-legal/';
   static const supportEmail = 'cityfoodcart@gmail.com';

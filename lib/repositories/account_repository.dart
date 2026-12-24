@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../l10n/app_language.dart';
 import '../models/user_profile.dart';
+import '../notifications/owner_push.dart';
 import 'backend.dart';
 import 'registration_repository.dart';
 
@@ -167,7 +168,8 @@ class AccountRepository extends ChangeNotifier {
       try {
         user = (await guest.linkWithCredential(credential)).user;
       } on FirebaseAuthException catch (e) {
-        if (e.code != 'credential-already-in-use' && e.code != 'email-already-in-use' &&
+        if (e.code != 'credential-already-in-use' &&
+            e.code != 'email-already-in-use' &&
             e.code != 'account-exists-with-different-credential') {
           rethrow;
         }
@@ -180,6 +182,7 @@ class AccountRepository extends ChangeNotifier {
 
   Future<void> signOut() async {
     if (!Backend.isConfigured) return;
+    await OwnerPush.unregister();
     await FirebaseAuth.instance.signOut();
     notifyListeners();
   }
@@ -286,8 +289,10 @@ class AccountRepository extends ChangeNotifier {
   }
 
   /// Ids of saved items of one type (for showing hearts in a list).
-  Future<Set<String>> getFavoriteIds(String type) async =>
-      {for (final f in await getFavorites()) if (f.type == type) f.itemId};
+  Future<Set<String>> getFavoriteIds(String type) async => {
+    for (final f in await getFavorites())
+      if (f.type == type) f.itemId,
+  };
 
   // ---- Order history ----
 

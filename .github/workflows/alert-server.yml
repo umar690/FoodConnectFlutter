@@ -1,0 +1,21 @@
+# Runs the alert server's tests (alert-server/test.html) in a browser whenever it changes.
+name: Alert server
+
+on:
+  push:
+    paths: ['alert-server/**', '.github/workflows/alert-server.yml']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: |
+          python3 -m http.server 8080 --directory alert-server &
+          sleep 1
+          timeout 20 google-chrome --headless --no-sandbox --disable-gpu --enable-logging=stderr \
+            --remote-debugging-port=0 --user-data-dir="$RUNNER_TEMP/chrome" http://localhost:8080/test.html 2> log.txt || true
+          grep -aoE 'T: [^"]*' log.txt | tee result.txt
+          grep -q 'T: DONE' result.txt && ! grep -q 'T: FAIL' result.txt

@@ -21,6 +21,7 @@ import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import 'admin_alerts.dart';
 import 'order_alerts.dart';
+import 'owner_push.dart';
 
 /// One notification in the in-app list (the Home bell).
 class AppNotification {
@@ -182,6 +183,10 @@ class AppNotifications extends ChangeNotifier {
       await android?.createNotificationChannel(
         AndroidNotificationChannel(_typeSound, tr('Order sounds'), importance: Importance.high),
       );
+      // New-order alerts from the alert server, shown by the phone itself.
+      await android?.createNotificationChannel(
+        AndroidNotificationChannel(OwnerPush.channel, tr('New orders (restaurant)'), importance: Importance.max),
+      );
       _plugin = plugin;
       // Opened by tapping a notification while the app was closed.
       final launch = await plugin.getNotificationAppLaunchDetails();
@@ -259,6 +264,7 @@ class AppNotifications extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     await p.setBool('$_kEnabled$type', enabled);
     if (type == typeOrder && !enabled) await cancelOrderReminder();
+    if (type == typeOrder) unawaited(OwnerPush.settingChanged());
   }
 
   // ---------------------------------------------------------------- posting
@@ -452,6 +458,9 @@ class AppNotifications extends ChangeNotifier {
   void detachShell(VoidCallback openHome) {
     if (_openHome == openHome) _openHome = null;
   }
+
+  /// A new-order alert was tapped: the owner's orders.
+  void showNewOrders() => _route(payload(typeOrder, OrderAlerts.targetOwner), null);
 
   void _route(String? payload, String? actionId) {
     final context = navigatorKey.currentContext;

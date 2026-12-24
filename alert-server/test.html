@@ -1,0 +1,141 @@
+<!doctype html><meta charset="utf-8"><title>Alert server tests</title><pre id="out">RUNNING</pre>
+<!-- Runs worker.js against a pretend Firestore and FCM (no network, a throwaway key).
+     Open through a local web server, or see the "Alert server" workflow. -->
+<script type="module">
+import worker, { checkNewOrders, message, toOrder } from './worker.js';
+const out = [];
+const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(extra)}`);
+
+const pair = await crypto.subtle.generateKey(
+  { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+const der = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+const pem = `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...der)).replace(/(.{64})/g, '$1\n')}\n-----END PRIVATE KEY-----\n`;
+const env = { FIREBASE_KEY: JSON.stringify({ project_id: 'p1', client_email: 'a@p1.test', private_key: pem }) };
+
+let docs, sent, fcm, signIns, jwtOk, reads;
+const s = (v) => ({ stringValue: v });
+const order = (id, over = {}) => ({ [`OrderRequests/${id}`]: {
+  restaurantId: s('r1'), restaurantName: s('Tandoori'), status: s('sent'), pickupCode: s('4821'),
+  itemCount: { integerValue: '3' }, total: { doubleValue: 1850.4 }, customerPhone: s('+923001234567'),
+  createdAt: { timestampValue: new Date().toISOString() }, ...over } });
+const device = (id, token, over = {}) => ({ [`OwnerDevices/${id}`]: {
+  restaurantId: s('r1'), email: s("o@x.pk"), [over.app ? "token" : "fid"]: s(token), app: s('flutter'), lang: s('en'), ...over } });
+const reset = (...parts) => {
+  docs = Object.assign({ 'Restaurants/r1': { ownerEmail: s('O@x.pk') } }, ...parts);
+  sent = []; reads = 0; fcm = () => [200, {}];
+};
+const PRE = 'https://firestore.googleapis.com/v1/projects/p1/databases/(default)/documents';
+const asDoc = (k) => ({ name: `projects/p1/databases/(default)/documents/${k}`, fields: docs[k] });
+const reply = (status, body) => new Response(JSON.stringify(body), { status });
+window.fetch = async (url, o = {}) => {
+  url = String(url);
+  if (url.startsWith('https://oauth2.googleapis.com/token')) {
+    signIns = (signIns || 0) + 1;
+    const [h, c, g] = new URLSearchParams(o.body).get('assertion').split('.');
+    const raw = Uint8Array.from(atob(g.replace(/-/g, '+').replace(/_/g, '/')), (x) => x.charCodeAt(0));
+    jwtOk = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pair.publicKey, raw, new TextEncoder().encode(`${h}.${c}`));
+    return reply(200, { access_token: 'tok' });
+  }
+  if (o.headers.authorization !== 'Bearer tok') return reply(401, {});
+  if (url.startsWith('https://fcm.googleapis.com/v1/projects/p1/messages:send')) {
+    const m = JSON.parse(o.body).message;
+    const [status, body] = fcm(m);
+    if (status === 200) sent.push(m);
+    return reply(status, body);
+  }
+  if (!url.startsWith(PRE)) throw new Error('Unexpected ' + url);
+  const u = new URL(url); const path = u.pathname.split('/documents')[1];
+  if (path === ':runQuery') {
+    const q = JSON.parse(o.body).structuredQuery, f = q.where.fieldFilter, name = f.field.fieldPath;
+    const hit = Object.keys(docs).filter((k) => k.startsWith(q.from[0].collectionId + '/')).filter((k) =>
+      f.op === 'EQUAL' ? docs[k][name].stringValue === f.value.stringValue : docs[k][name].timestampValue > f.value.timestampValue);
+    reads += Math.max(1, hit.length);
+    return reply(200, hit.length ? hit.slice(0, q.limit).map((k) => ({ document: asDoc(k) })) : [{ readTime: 'x' }]);
+  }
+  const key = decodeURIComponent(path.slice(1));
+  if (o.method === 'GET') { reads++; return docs[key] ? reply(200, asDoc(key)) : reply(404, {}); }
+  if (o.method === 'DELETE') { delete docs[key]; return reply(200, {}); }
+  const id = `${key}/${u.searchParams.get('documentId')}`;
+  if (docs[id]) return reply(409, {});
+  docs[id] = JSON.parse(o.body).fields;
+  return reply(200, asDoc(id));
+};
+let ip = 0;
+const ping = (body, from = `ip${ip++}`) => worker.fetch(new Request('https://w.test/', {
+  method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'cf-connecting-ip': from } }), env);
+const cron = () => worker.scheduled({}, env);
+const ID = 'AbCdEfGhIj1234567890';
+try {
+  reset(order(ID), device('d1', 't1'), device('d2', 't2', { lang: s('ur') }), device('d3', 't3', { app: s('java') }));
+  let r = await ping({ orderId: ID });
+  check('a ping alerts every phone of the owner', r.status === 200 && sent.length === 3, sent);
+  check('the sign-in is signed with the key', jwtOk === true);
+  const en = sent.find((m) => (m.fid || m.token) === 't1');
+  check("English text", en.fid === "t1" && en.notification.title === '🧾 New order for Tandoori' && en.notification.body === 'Order 4821 · 3 items · Rs. 1,850. Tap to confirm it.', en);
+  check('Urdu text', sent.find((m) => (m.fid || m.token) === 't2').notification.title.includes('نیا آرڈر'));
+  const java = sent.find((m) => (m.fid || m.token) === 't3');
+  check('the Java app gets data only', java.token === "t3" && !java.notification && java.data.title && java.data.orderId === ID, java);
+  check('data values are all text', sent.every((m) => Object.values(m.data).every((v) => typeof v === 'string')));
+  check('no customer details', !JSON.stringify(sent).includes('923001234567'));
+  await ping({ orderId: ID }); await cron();
+  check('announced once', sent.length === 3, sent.length);
+
+  reset(order(ID), device('d1', 't1'));
+  await Promise.all([ping({ orderId: ID }), cron(), cron()]);
+  check('ping and check at the same moment: once', sent.length === 1, sent.length);
+
+  reset(order(ID), device('d1', 't1'));
+  await cron();
+  check('the minute check finds a missed order', sent.length === 1);
+
+  reset(order(ID), device('d1', 't1')); fcm = () => [503, { error: 'busy' }];
+  r = await ping({ orderId: ID });
+  check('a failed push is not marked as sent', r.status === 502 && !docs[`OrderAlerts/${ID}`]);
+  fcm = () => [200, {}]; await cron();
+  check('and goes out on the next check', sent.length === 1);
+
+  reset(order(ID), device('d1', 't1'), device('d2', 't2'));
+  fcm = (m) => (m.fid || m.token) === 't1' ? [404, { error: { details: [{ errorCode: 'UNREGISTERED' }] } }] : [200, {}];
+  await cron();
+  check('a removed app is forgotten, the other phone still rings', sent.length === 1 && !docs['OwnerDevices/d1'] && docs['OwnerDevices/d2']);
+
+  reset(order(ID), device('d1', 't1', { email: s('former@x.pk') }));
+  await cron();
+  check("a former owner's phone gets nothing", sent.length === 0);
+
+  reset(order(ID, { status: s('confirmed') }), order('OldOrder1234567890ab', { createdAt: { timestampValue: new Date(Date.now() - 3600e3).toISOString() } }), device('d1', 't1'));
+  await cron(); await ping({ orderId: ID }); await ping({ orderId: 'OldOrder1234567890ab' });
+  check('answered and old orders are left alone', sent.length === 0);
+
+  reset(order('Order1Order1Order1aa'), order('Order2Order2Order2aa'), device('d1', 't1')); let n = 0;
+  fcm = () => ++n === 1 ? [500, {}] : [200, {}];
+  await cron();
+  check('one failure does not stop the next order', sent.length === 1);
+
+  const many = Array.from({ length: 12 }, (_, i) => order(`Busy${String(i).padStart(16, "0")}`));
+  reset(...many, device("d1", "t1"));
+  await cron(); const first = sent.length;
+  for (let i = 0; i < 4; i++) await cron();
+  check("a rush is spread over the next minutes, each order once", first === 3 && sent.length === 12 && new Set(sent.map((m) => m.data.orderId)).size === 12, [first, sent.length]);
+
+  reset(); r = await ping({ orderId: 'NoSuchOrder123456789' });
+  check('an unknown order looks the same', r.status === 200 && sent.length === 0);
+  const bad = [await ping('nonsense'), await ping({ orderId: '../Admins/x' }), await ping({}), await ping('null')].map((x) => x.status);
+  check('bad requests are refused', bad.every((x) => x === 400), bad);
+  let last; for (let i = 0; i < 21; i++) last = await ping({ orderId: 'x' }, 'same');
+  check('too many from one caller are refused', last.status === 429);
+  r = await worker.fetch(new Request('https://w.test/'), {}); const h = await r.json();
+  check('status page shows a missing key', h.ok === true && h.keySet === false);
+
+  reset(); reads = 0; await cron();
+  check('a quiet minute costs one read', reads === 1, reads);
+  check('one sign-in is reused', signIns === 1, signIns);
+  let t = performance.now(); for (let i = 0; i < 200; i++) message(toOrder({ name: 'a/b', fields: order(ID)[`OrderRequests/${ID}`] }), { lang: 'ur' });
+  out.push(`INFO building a message: ${((performance.now() - t) / 200).toFixed(3)} ms`);
+  t = performance.now(); for (let i = 0; i < 50; i++) await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new Uint8Array(400));
+  out.push(`INFO signing in: ${((performance.now() - t) / 50).toFixed(3)} ms`);
+} catch (e) { out.push('FAIL ' + e.stack); }
+out.push('DONE');
+document.getElementById('out').textContent = out.join('\n');
+for (const line of out) console.log('T: ' + line);
+</script>

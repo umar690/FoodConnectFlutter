@@ -3,6 +3,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../models/models.dart';
+import '../notifications/owner_push.dart';
 import 'backend.dart';
 import 'registration_repository.dart' show PhotoUploadException;
 
@@ -149,7 +150,10 @@ class OwnerRepository {
   Future<void> sendPasswordReset(String email) =>
       _auth.sendPasswordResetEmail(email: OwnerAccess.normalizeEmail(email)!);
 
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    await OwnerPush.unregister();
+    await _auth.signOut();
+  }
 
   /// Restaurants (any status) whose owner login is the signed-in email, by name.
   Future<List<Restaurant>> myRestaurants() async {

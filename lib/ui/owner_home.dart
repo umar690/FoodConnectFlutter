@@ -1,8 +1,12 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../notifications/app_notifications.dart';
+import '../notifications/owner_push.dart';
 import '../repositories/data_repository.dart';
 import '../repositories/owner_mode.dart';
 import '../repositories/owner_repository.dart';
@@ -114,9 +118,12 @@ class _OwnerHomeState extends State<OwnerHome> {
       _list = list;
       _sel = list.firstWhere((r) => r.restaurantId == want, orElse: () => list.first);
     });
+    unawaited(OwnerPush.register([for (final r in list) r.restaurantId]));
     final name = _sel?.restaurantName ?? '';
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) WelcomePopup.showOnce(context, AppMode.owner, name: name);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (mounted) await WelcomePopup.showOnce(context, AppMode.owner, name: name);
+      // New orders need notifications: ask once, if the customer screens didn't.
+      if (mounted) await AppNotifications.instance.askOnce(context);
     });
   }
 
@@ -126,6 +133,43 @@ class _OwnerHomeState extends State<OwnerHome> {
       _waiting = 0;
     });
     OwnerMode.setSelected(r.restaurantId);
+  }
+
+  /// How to be sure of new-order alerts while the app is closed.
+  Future<void> _alertHelp() async {
+    final n = AppNotifications.instance;
+    final allowed = await n.phoneAllows();
+    if (!mounted) return;
+    final iPhone = defaultTargetPlatform == TargetPlatform.iOS;
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('New order alerts')),
+        content: SingleChildScrollView(
+          child: Text(
+            [
+              allowed
+                  ? tr('✅ Notifications are allowed on this phone.')
+                  : tr('⚠️ Notifications are off on this phone. Turn them on, or you’ll miss orders.'),
+              if (iPhone)
+                tr('On iPhone, keep the app open at busy times: alerts can come late while it’s closed.')
+              else
+                tr(
+                  'Some phones (Xiaomi, Redmi, Oppo, Vivo, Realme, Infinix, Tecno) stop closed apps. In the phone’s '
+                  'settings for City Food Cart, turn on Autostart and set Battery to “No restrictions”.',
+                ),
+              tr('Every order also comes to you on WhatsApp.'),
+            ].join('\n\n'),
+            style: const TextStyle(height: 1.4),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: OneLineText(tr('OK'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: OneLineText(tr('Phone settings'))),
+        ],
+      ),
+    );
+    if (open == true) await n.openPhoneSettings();
   }
 
   Future<void> _logout() async {
@@ -259,6 +303,12 @@ class _OwnerHomeState extends State<OwnerHome> {
                 ),
               ),
           ],
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _alertHelp,
+          icon: const Icon(Icons.notifications_active_outlined, size: 18),
+          label: OneLineText(tr('New order alerts')),
         ),
         if (list.length > 1) ...[
           const SizedBox(height: 24),

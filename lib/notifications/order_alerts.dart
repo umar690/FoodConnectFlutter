@@ -153,16 +153,20 @@ class OrderAlerts {
   }
 
   static Future<Set<String>> known() async {
-    final raw = (await SharedPreferences.getInstance()).getString(_kKnown) ?? '';
+    final p = await SharedPreferences.getInstance();
+    // A push alert may have added some while the app was in the background.
+    await p.reload();
+    final raw = p.getString(_kKnown) ?? '';
     return raw.isEmpty ? <String>{} : raw.split(',').toSet();
   }
 
   /// Orders the owner already saw (owner screen or notification) aren't announced again.
-  static Future<void> markSeen(Iterable<OrderRequest> orders) async {
-    final ids = [
-      for (final o in orders)
-        if (o.id.isNotEmpty) o.id,
-    ];
+  static Future<void> markSeen(Iterable<OrderRequest> orders) => markSeenIds([
+    for (final o in orders)
+      if (o.id.isNotEmpty) o.id,
+  ]);
+
+  static Future<void> markSeenIds(List<String> ids) async {
     if (ids.isEmpty) return;
     final merged = {...ids, ...await known()}.take(maxKnown).toList();
     await (await SharedPreferences.getInstance()).setString(_kKnown, merged.join(','));

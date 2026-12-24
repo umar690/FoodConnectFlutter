@@ -6,6 +6,7 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../models/user_profile.dart';
 import '../notifications/app_notifications.dart';
+import '../notifications/owner_push.dart';
 import '../repositories/account_repository.dart';
 import '../repositories/customer_contact.dart';
 import '../repositories/last_order.dart';
@@ -142,8 +143,10 @@ class _OrderSheetState extends State<_OrderSheet> {
           now: sentAt,
         )
         .then((_) => OrderRequests.create(r, lines, total, pickupCode, customer: customer))
-        .then((id) {
-          if (id != null) LastOrder.instance.setRequestId(sentAt, id);
+        .then((id) async {
+          if (id == null) return;
+          await LastOrder.instance.setRequestId(sentAt, id);
+          await AlertServer.ping(id);
         });
     AppSounds.orderPlaced(r.restaurantName ?? '');
     // "Did they confirm?" 30 minutes later (replaces the reminder for an earlier order).

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n/app_language.dart';
 
 import 'notifications/app_notifications.dart';
+import 'notifications/owner_push.dart';
 import 'repositories/backend.dart';
 import 'repositories/map_places.dart';
 import 'repositories/order_requests.dart';
@@ -148,6 +151,7 @@ class _StartUpState extends State<StartUp> {
     final minimum = Future<void>.delayed(const Duration(seconds: 2));
     try {
       await Backend.init();
+      unawaited(OwnerPush.start());
       await Future.wait([
         CityRepository.instance.refresh(),
         CategoryRepository.instance.refresh(),

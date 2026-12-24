@@ -180,4 +180,14 @@ const Map<String, String> urPart5 = {
   '⚠️ {restaurant} didn’t get your order in the app': '⚠️ {restaurant} کو ایپ میں آپ کا آرڈر نہیں ملا',
   'Check your internet, then call or WhatsApp them to confirm.':
       'اپنا انٹرنیٹ چیک کریں، پھر تصدیق کے لیے انہیں کال یا واٹس ایپ کریں۔',
+  'New orders (restaurant)': 'نئے آرڈر (ریسٹورنٹ)',
+  'New order alerts': 'نئے آرڈر کی اطلاع',
+  'Phone settings': 'فون کی سیٹنگز',
+  '✅ Notifications are allowed on this phone.': '✅ اس فون پر نوٹیفکیشن کی اجازت ہے۔',
+  '⚠️ Notifications are off on this phone. Turn them on, or you’ll miss orders.':
+      '⚠️ اس فون پر نوٹیفکیشن بند ہیں۔ انہیں آن کریں، ورنہ آرڈر رہ جائیں گے۔',
+  'On iPhone, keep the app open at busy times: alerts can come late while it’s closed.':
+      'آئی فون پر مصروف اوقات میں ایپ کھلی رکھیں: بند ہونے پر اطلاع دیر سے آ سکتی ہے۔',
+  'Some phones (Xiaomi, Redmi, Oppo, Vivo, Realme, Infinix, Tecno) stop closed apps. In the phone’s settings for City Food Cart, turn on Autostart and set Battery to “No restrictions”.': 'کچھ فون (Xiaomi، Redmi، Oppo، Vivo، Realme، Infinix، Tecno) بند ایپس کو روک دیتے ہیں۔ فون کی سیٹنگز میں City Food Cart کے لیے Autostart آن کریں اور Battery کو “No restrictions” پر رکھیں۔',
+  'Every order also comes to you on WhatsApp.': 'ہر آرڈر آپ کو واٹس ایپ پر بھی آتا ہے۔',
 };
