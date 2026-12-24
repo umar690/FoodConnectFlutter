@@ -252,6 +252,23 @@ class RiderRepository {
     return riders..sort((a, b) => _byName(a.riderName, b.riderName));
   }
 
+  /// The number a rider uses on WhatsApp: their WhatsApp number, or else their phone number.
+  static String? whatsAppOf(DeliveryRider r) =>
+      (r.whatsappNumber ?? '').trim().isNotEmpty ? r.whatsappNumber : r.phoneNumber;
+
+  /// The WhatsApp number of an order's rider. The order only keeps their phone number ([fallback]),
+  /// which is used when the profile can't be read quickly.
+  Future<String?> whatsAppNumber(String? riderId, {String? fallback}) async {
+    if (riderId == null || !Backend.isConfigured) return fallback;
+    try {
+      final doc = await Backend.db.collection(Backend.riders).doc(riderId).get().timeout(const Duration(seconds: 3));
+      final data = doc.data();
+      return data == null ? fallback : whatsAppOf(DeliveryRider.fromMap(doc.id, data)) ?? fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
   /// A customer reports a rider (once per customer). In the same transaction the rider's report
   /// count goes up by one; the third different customer's report also takes the verification away,
   /// which hides the rider until an administrator checks (see firestore.rules).

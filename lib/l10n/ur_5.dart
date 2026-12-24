@@ -10,9 +10,9 @@ const Map<String, String> urPart5 = {
   'House, street, area, nearby landmark. Leave empty to pick up.':
       'مکان، گلی، علاقہ، قریبی نشانی۔ خود لینے کے لیے خالی چھوڑ دیں۔',
   'Note for the restaurant (optional)': 'ریسٹورنٹ کے لیے نوٹ (اختیاری)',
-  '🔒 Your name, phone and address go only to this restaurant, so they can call you and deliver. '
+  '🔒 Your name, phone and address go only to this restaurant and the rider who brings your order. '
           'They’re saved on this phone for your next order.':
-      '🔒 آپ کا نام، فون اور پتہ صرف اسی ریسٹورنٹ کو جاتا ہے تاکہ وہ آپ کو کال کر کے ڈیلیور کر سکے۔ '
+      '🔒 آپ کا نام، فون اور پتہ صرف اس ریسٹورنٹ اور آپ کا آرڈر لانے والے رائیڈر کو جاتا ہے۔ '
       'یہ اگلے آرڈر کے لیے اسی فون پر محفوظ رہتے ہیں۔',
 
   // ---- WhatsApp order message (repositories/order_cart.dart) ----
@@ -110,8 +110,18 @@ const Map<String, String> urPart5 = {
       '{city} میں اس وقت کوئی تصدیق شدہ رائیڈر آرڈر نہیں لے رہا۔ خود ڈیلیور کریں یا چند منٹ بعد دوبارہ کوشش کریں۔',
   'Rider for order {code}': 'آرڈر {code} کے لیے رائیڈر',
   '{rider} is your rider': '{rider} آپ کے رائیڈر ہیں',
-  'The customer can see the rider now. Call the rider to collect order {code}, and give the food only to them.':
-      'کسٹمر اب رائیڈر کو دیکھ سکتا ہے۔ آرڈر {code} لینے کے لیے رائیڈر کو کال کریں، اور کھانا صرف انہی کو دیں۔',
+  'WhatsApp opens with order {code}, the map links and the dishes written for the rider. Tap send there. Give the food only to this rider.':
+      'واٹس ایپ میں رائیڈر کے لیے آرڈر {code}، نقشے کے لنک اور ڈشز لکھی ہوئی کھلیں گی۔ وہاں بھیجیں پر ٹیپ کریں۔ کھانا صرف اسی رائیڈر کو دیں۔',
+  'Marked ready. Tap send in WhatsApp to tell the rider.': 'تیار کر دیا گیا۔ رائیڈر کو بتانے کے لیے واٹس ایپ میں بھیجیں پر ٹیپ کریں۔',
+  'Marked ready. Now pick the rider.': 'تیار کر دیا گیا۔ اب رائیڈر چنیں۔',
+  'Send again': 'دوبارہ بھیجیں',
+  '✅ The food is ready. Please collect it now.': '✅ کھانا تیار ہے۔ براہ کرم ابھی لے جائیں۔',
+  '⏳ The food will be ready by {time}.': '⏳ کھانا {time} تک تیار ہو جائے گا۔',
+  '⏳ The food is being prepared.': '⏳ کھانا تیار ہو رہا ہے۔',
+  'COLLECT FROM': 'یہاں سے لیں',
+  'DELIVER TO': 'یہاں پہنچائیں',
+  'ORDER': 'آرڈر',
+  '📍 No address given. Ask the restaurant or call the customer.': '📍 پتہ نہیں دیا گیا۔ ریسٹورنٹ سے پوچھیں یا کسٹمر کو کال کریں۔',
   'Nothing being prepared. Confirmed orders show here until they’re delivered.':
       'ابھی کچھ تیار نہیں ہو رہا۔ کنفرم آرڈرز پہنچنے تک یہاں نظر آتے ہیں۔',
   'Delivered and declined orders from the last 7 days show here.':

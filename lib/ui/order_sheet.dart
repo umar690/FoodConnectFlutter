@@ -294,7 +294,7 @@ class _OrderSheetState extends State<_OrderSheet> {
               const SizedBox(height: 4),
               Text(
                 tr(
-                  '🔒 Your name, phone and address go only to this restaurant, so they can call you and deliver. '
+                  '🔒 Your name, phone and address go only to this restaurant and the rider who brings your order. '
                   'They’re saved on this phone for your next order.',
                 ),
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary),

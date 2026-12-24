@@ -56,7 +56,7 @@ class Contact {
 
   static bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  static String _ll(double lat, double lon) => '${lat.toStringAsFixed(6)},${lon.toStringAsFixed(6)}';
+  static String latLng(double lat, double lon) => '${lat.toStringAsFixed(6)},${lon.toStringAsFixed(6)}';
 
   /// The restaurant in a maps app: a labelled pin at its saved coordinates, or a search for its
   /// address. On Android any maps app can answer (geo: link); otherwise Google Maps (app or browser).
@@ -66,7 +66,7 @@ class Contact {
         .map((p) => p!.trim())
         .join(', ');
     if (r.hasLocation) {
-      final ll = _ll(r.latitude, r.longitude);
+      final ll = latLng(r.latitude, r.longitude);
       final label = (r.restaurantName ?? '').replaceAll(RegExp(r'[()]'), '').trim();
       final geo = Uri.parse('geo:$ll?q=${Uri.encodeComponent(label.isEmpty ? ll : '$ll($label)')}');
       if (_isAndroid && await _open(geo)) return;
@@ -82,20 +82,19 @@ class Contact {
   /// A maps search such as "restaurants" around a city centre, or "restaurants in Hasilpur, Pakistan".
   static Future<void> nearbySearch(BuildContext context, String query, {double? lat, double? lon}) async {
     if (_isAndroid && lat != null && lon != null && (lat != 0 || lon != 0)) {
-      final geo = Uri.parse('geo:${_ll(lat, lon)}?q=${Uri.encodeComponent(query)}');
+      final geo = Uri.parse('geo:${latLng(lat, lon)}?q=${Uri.encodeComponent(query)}');
       if (await _open(geo)) return;
     }
     if (!context.mounted) return;
     await _openMapsSearch(context, query);
   }
 
-  /// A Google Maps link for an address typed by a customer, with the city and country added so the
-  /// search lands in the right place ("House 5, Model Town" → "..., Lahore, Pakistan").
-  static String mapsLink(String address, {String? city}) => Uri.https('www.google.com', '/maps/search/', {
-    'api': '1',
-    'query': addressQuery(address, city: city),
-  }).toString();
+  /// A Google Maps link that shows the way to [destination]: an [addressQuery] or a [latLng].
+  static String directionsLink(String destination) =>
+      Uri.https('www.google.com', '/maps/dir/', {'api': '1', 'destination': destination}).toString();
 
+  /// An address typed by a customer with the city and country added, so the search lands in the
+  /// right place ("House 5, Model Town" → "..., Lahore, Pakistan").
   static String addressQuery(String address, {String? city}) {
     final a = address.trim();
     final c = (city ?? '').trim();

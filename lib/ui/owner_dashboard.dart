@@ -10,6 +10,7 @@ import '../repositories/order_requests.dart';
 import '../repositories/owner_repository.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
+import '../utils/rider_message.dart';
 import 'app_sounds.dart';
 import 'rider_dialogs.dart';
 import 'theme.dart';
@@ -197,7 +198,8 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     await _save(() => OrderRequests.respond(o.id, confirm: false), tr('Done. The customer can see your answer.'));
   }
 
-  /// Ready, then delivered (delivered asks first: it ends the order).
+  /// Ready, then delivered (delivered asks first: it ends the order). Ready also tells the rider:
+  /// their WhatsApp chat opens with the order written, after picking one if there's none yet.
   Future<void> _moveOn(OrderRequest o, String status) async {
     if (status == OrderRequests.statusDelivered) {
       final yes = await _ask(
@@ -207,16 +209,44 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       );
       if (yes != true || !mounted) return;
     }
-    await _save(
+    final ready = status == OrderRequests.statusReady;
+    final tellRider = ready && o.hasRider && (o.riderPhone ?? '').isNotEmpty;
+    // No address: the customer collects it, so no rider is needed.
+    final needsRider = ready && !o.hasRider && (o.deliveryAddress ?? '').trim().isNotEmpty;
+    final saved = await _save(
       () => OrderRequests.setStatus(o.id, status),
-      status == OrderRequests.statusReady
-          ? tr('Marked ready. The customer can see it.')
-          : tr('Delivered. It’s in Done now.'),
+      !ready
+          ? tr('Delivered. It’s in Done now.')
+          : tellRider
+          ? tr('Marked ready. Tap send in WhatsApp to tell the rider.')
+          : needsRider
+          ? tr('Marked ready. Now pick the rider.')
+          : tr('Marked ready. The customer can see it.'),
     );
+    if (!saved || !mounted) return;
+    if (tellRider) await _tellRider(o, ready: true);
+    if (needsRider) await _pickRider(o, ready: true);
   }
 
-  /// Riders taking orders in the restaurant's city; the one picked is shown to the customer.
-  Future<void> _pickRider(OrderRequest o) async {
+  /// Opens the rider's WhatsApp chat with the order written; the owner taps send.
+  Future<void> _tellRider(OrderRequest o, {required bool ready, DeliveryRider? rider}) async {
+    final number = rider != null
+        ? RiderRepository.whatsAppOf(rider)
+        : await RiderRepository.instance.whatsAppNumber(o.riderId, fallback: o.riderPhone);
+    if (!mounted) return;
+    final readyAt = o.readyAt;
+    final message = RiderMessage.build(
+      o,
+      widget.restaurant,
+      ready: ready,
+      readyBy: readyAt == null ? null : _time(readyAt),
+    );
+    await Contact.whatsApp(context, number, message);
+  }
+
+  /// Riders taking orders in the restaurant's city; the one picked is shown to the customer and
+  /// gets the order on WhatsApp.
+  Future<void> _pickRider(OrderRequest o, {required bool ready}) async {
     final r = widget.restaurant;
     List<DeliveryRider> riders;
     try {
@@ -284,29 +314,30 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       return;
     }
     if (!mounted) return;
-    await showDialog<void>(
+    // Behind WhatsApp, for when the owner comes back.
+    final back = showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(trf('{rider} is your rider', {'rider': rider.riderName ?? ''})),
         content: Text(
           trf(
-            'The customer can see the rider now. Call the rider to collect order {code}, and give the food only to '
-            'them.',
+            'WhatsApp opens with order {code}, the map links and the dishes written for the rider. Tap send there. '
+            'Give the food only to this rider.',
             {'code': o.pickupCode ?? ''},
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK'))),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              Contact.dial(context, rider.phoneNumber);
-            },
-            child: OneLineText(tr('Call')),
+          TextButton(onPressed: () => Contact.dial(ctx, rider.phoneNumber), child: OneLineText(tr('Call'))),
+          TextButton(
+            onPressed: () => _tellRider(o, ready: ready, rider: rider),
+            child: OneLineText(tr('Send again')),
           ),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK'))),
         ],
       ),
     );
+    await _tellRider(o, ready: ready, rider: rider);
+    await back;
   }
 
   Future<bool?> _ask(String title, String body, String yes) => showDialog<bool>(
@@ -321,12 +352,15 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     ),
   );
 
-  Future<void> _save(Future<void> Function() action, String done) async {
+  /// Whether it was saved.
+  Future<bool> _save(Future<void> Function() action, String done) async {
     try {
       await action();
       if (mounted) toast(context, done);
+      return true;
     } catch (e) {
       if (mounted) toast(context, trf('Couldn’t save: {error}', {'error': e}));
+      return false;
     }
   }
 
@@ -563,7 +597,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                       TextButton(onPressed: () => Contact.dial(context, o.riderPhone), child: OneLineText(tr('Call'))),
                     if ((o.riderPhone ?? '').isNotEmpty && active)
                       TextButton(
-                        onPressed: () => Contact.whatsApp(context, o.riderPhone, _riderMessage(o)),
+                        onPressed: () => _tellRider(o, ready: o.isReady),
                         child: OneLineText(tr('Send details')),
                       ),
                   ],
@@ -589,7 +623,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => _pickRider(o),
+                      onPressed: () => _pickRider(o, ready: o.isReady),
                       child: OneLineText(o.hasRider ? tr('Change rider') : tr('Pick rider')),
                     ),
                   ),
@@ -672,26 +706,6 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
         _weekCard(OrderRequests.week(all, now)),
       ],
     );
-  }
-
-  /// The delivery details for the rider on WhatsApp: order, customer, address with a map link.
-  String _riderMessage(OrderRequest o) {
-    final address = (o.deliveryAddress ?? '').trim();
-    return [
-      trf('🛵 Delivery for order {code} from {restaurant}', {
-        'code': o.pickupCode ?? '',
-        'restaurant': widget.restaurant.restaurantName ?? o.restaurantName,
-      }),
-      '',
-      ...o.lines.map((l) => '• $l'),
-      trf('Total: {amount}', {'amount': Formatters.pkr(o.total)}),
-      '',
-      if ((o.customerName ?? '').isNotEmpty) '👤 ${o.customerName}',
-      if ((o.customerPhone ?? '').isNotEmpty) '📞 ${o.customerPhone}',
-      if (address.isNotEmpty) '📍 $address',
-      if (address.isNotEmpty) Contact.mapsLink(address, city: widget.restaurant.cityName),
-      if ((o.note ?? '').isNotEmpty) '📝 ${o.note}',
-    ].join('\n').trim();
   }
 
   /// "Last 7 days": orders, sales, average a day, and the best-selling dishes.
