@@ -10,10 +10,8 @@ const Map<String, String> urPart5 = {
   'House, street, area, nearby landmark. Leave empty to pick up.':
       'مکان، گلی، علاقہ، قریبی نشانی۔ خود لینے کے لیے خالی چھوڑ دیں۔',
   'Note for the restaurant (optional)': 'ریسٹورنٹ کے لیے نوٹ (اختیاری)',
-  '🔒 Your name, phone and address go only to this restaurant and the rider who brings your order. '
-          'They’re saved on this phone for your next order.':
-      '🔒 آپ کا نام، فون اور پتہ صرف اس ریسٹورنٹ اور آپ کا آرڈر لانے والے رائیڈر کو جاتا ہے۔ '
-      'یہ اگلے آرڈر کے لیے اسی فون پر محفوظ رہتے ہیں۔',
+  '🔒 Your name, phone, address and location go only to this restaurant and the rider who brings your order. All but the location are saved on this phone for your next order.':
+      '🔒 آپ کا نام، فون، پتہ اور مقام صرف اس ریسٹورنٹ اور آپ کا آرڈر لانے والے رائیڈر کو جاتا ہے۔ مقام کے علاوہ باقی اگلے آرڈر کے لیے اس فون پر محفوظ رہتا ہے۔',
 
   // ---- WhatsApp order message (repositories/order_cart.dart) ----
   'Delivery address: {address}': 'ڈیلیوری کا پتہ: {address}',
@@ -221,4 +219,44 @@ const Map<String, String> urPart5 = {
       'آئی فون پر مصروف اوقات میں ایپ کھلی رکھیں: بند ہونے پر اطلاع دیر سے آ سکتی ہے۔',
   'Some phones (Xiaomi, Redmi, Oppo, Vivo, Realme, Infinix, Tecno) stop closed apps. In the phone’s settings for City Food Cart, turn on Autostart and set Battery to “No restrictions”.': 'کچھ فون (Xiaomi، Redmi، Oppo، Vivo، Realme، Infinix، Tecno) بند ایپس کو روک دیتے ہیں۔ فون کی سیٹنگز میں City Food Cart کے لیے Autostart آن کریں اور Battery کو “No restrictions” پر رکھیں۔',
   'Every order also comes to you on WhatsApp.': 'ہر آرڈر آپ کو واٹس ایپ پر بھی آتا ہے۔',
+  'Exact location: {link}': 'درست مقام: {link}',
+  '📌 Exact location shared by the customer:': '📌 کسٹمر کا بھیجا ہوا درست مقام:',
+  '📌 Exact location shared': '📌 درست مقام بھیجا گیا ہے',
+  '📌 Exact location added': '📌 درست مقام شامل ہو گیا',
+  'Within about {n} m': 'تقریباً {n} میٹر کے اندر',
+  'Share my exact location': 'میرا درست مقام بھیجیں',
+  'Finding you…': 'آپ کا مقام تلاش ہو رہا ہے…',
+  'Helps the rider find you. Use it only if you’re at the delivery place now.':
+      'رائیڈر کو آپ تک پہنچنے میں مدد دیتا ہے۔ صرف تب استعمال کریں جب آپ ابھی ڈیلیوری کی جگہ پر ہوں۔',
+  'Couldn’t get your location. Turn on location and try again, or just type your address.':
+      'آپ کا مقام نہیں مل سکا۔ لوکیشن آن کر کے دوبارہ کوشش کریں، یا صرف اپنا پتہ لکھیں۔',
+  'Your phone only gave a rough location. Turn on precise location and try again, or just type your address.':
+      'فون نے صرف اندازاً مقام دیا۔ درست لوکیشن آن کر کے دوبارہ کوشش کریں، یا صرف اپنا پتہ لکھیں۔',
+  '🛵 {rider} has your order and is on the way': '🛵 {rider} آپ کا آرڈر لے کر راستے میں ہے',
+  '🛍️ Has your food, on the way to you': '🛍️ آپ کا کھانا لے لیا، راستے میں ہے',
+  '{rider} collected your order from {restaurant}. Keep your phone near you.':
+      '{rider} نے {restaurant} سے آپ کا آرڈر لے لیا۔ اپنا فون پاس رکھیں۔',
+  '🛍️ Picked up, on the way to the customer': '🛍️ آرڈر لے لیا، کسٹمر کی طرف جا رہا ہے',
+  '🛍️ {rider} picked up order {code}': '🛍️ {rider} نے آرڈر {code} لے لیا',
+  'It’s on the way to the customer.': 'یہ کسٹمر کی طرف راستے میں ہے۔',
+  'My deliveries': 'میری ڈیلیوریز',
+  'My deliveries ({n})': 'میری ڈیلیوریز ({n})',
+  'Couldn’t load your deliveries': 'آپ کی ڈیلیوریز لوڈ نہیں ہو سکیں',
+  'No deliveries right now': 'ابھی کوئی ڈیلیوری نہیں',
+  'When a restaurant picks you and you tap “I’m available”, the order shows here until it’s delivered.':
+      'جب کوئی ریسٹورنٹ آپ کو چنے اور آپ “میں دستیاب ہوں” دبائیں تو آرڈر پہنچنے تک یہاں نظر آتا ہے۔',
+  'Do you have order {code}?': 'کیا آرڈر {code} آپ کے پاس ہے؟',
+  'The restaurant and the customer will see that you’re on the way.':
+      'ریسٹورنٹ اور کسٹمر دیکھیں گے کہ آپ راستے میں ہیں۔',
+  'Not yet': 'ابھی نہیں',
+  'Yes, picked up': 'جی، لے لیا',
+  'Picked up': 'آرڈر لے لیا',
+  '🛵 On the way! The restaurant and customer can see it.': '🛵 راستے میں! ریسٹورنٹ اور کسٹمر دیکھ سکتے ہیں۔',
+  'This order isn’t yours anymore. Ask the restaurant.': 'یہ آرڈر اب آپ کا نہیں رہا۔ ریسٹورنٹ سے پوچھیں۔',
+  'Couldn’t save it. Check your internet and try again.': 'محفوظ نہیں ہو سکا۔ انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔',
+  '🛵 You have the food. Take it to the customer.': '🛵 کھانا آپ کے پاس ہے۔ کسٹمر تک پہنچائیں۔',
+  'Assalam-o-Alaikum, I’m your rider for order {code} from {restaurant}.':
+      'السلام علیکم، میں {restaurant} سے آپ کے آرڈر {code} کا رائیڈر ہوں۔',
+  'When the customer has the food, tell the restaurant so they can mark it delivered.':
+      'جب کسٹمر کو کھانا مل جائے تو ریسٹورنٹ کو بتائیں تاکہ وہ اسے ڈیلیور شدہ کر دیں۔',
 };

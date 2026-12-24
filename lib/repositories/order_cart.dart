@@ -93,10 +93,12 @@ class OrderCart {
     String? pickupCode,
     String? customerPhone,
     String? address,
+    String? mapLink,
   }) {
     // With a phone or address, the note is just a note ("less spicy"); otherwise it's the old
     // "delivery address / note" line.
-    final separate = (customerPhone ?? '').trim().isNotEmpty || (address ?? '').trim().isNotEmpty;
+    final separate =
+        (customerPhone ?? '').trim().isNotEmpty || (address ?? '').trim().isNotEmpty || (mapLink ?? '').isNotEmpty;
     final sb = StringBuffer(tr('Assalam-o-Alaikum, I found your restaurant on City Food Cart. I would like to order:'))
       ..write('\n\n');
     var i = 1;
@@ -122,6 +124,9 @@ class OrderCart {
     }
     if (address != null && address.trim().isNotEmpty) {
       sb.write('${trf('Delivery address: {address}', {'address': address.trim()})}\n');
+    }
+    if (mapLink != null && mapLink.isNotEmpty) {
+      sb.write('${trf('Exact location: {link}', {'link': mapLink})}\n');
     }
     if (separate && note != null && note.trim().isNotEmpty) {
       sb.write('${trf('Note: {note}', {'note': note.trim()})}\n');

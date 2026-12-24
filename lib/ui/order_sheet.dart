@@ -16,6 +16,8 @@ import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/rider_safety.dart';
 import 'app_sounds.dart';
+import 'form_widgets.dart';
+import 'rider_dialogs.dart';
 import 'theme.dart';
 
 /// The "Your order" sheet: change quantities, add a delivery note, send on WhatsApp.
@@ -49,6 +51,11 @@ class _OrderSheetState extends State<_OrderSheet> {
   final _address = TextEditingController();
   bool _checked = false;
   bool _sending = false;
+
+  /// The customer's exact place, once shared for this order (never kept for the next one).
+  ({double lat, double lng, int meters})? _pin;
+  bool _locating = false;
+  String? _pinError;
 
   /// The longest WhatsApp waits for the order to reach the restaurant's app.
   static const _saveWait = Duration(seconds: 6);
@@ -99,6 +106,68 @@ class _OrderSheetState extends State<_OrderSheet> {
     }
   }
 
+  Future<void> _sharePin() async {
+    setState(() {
+      _locating = true;
+      _pinError = null;
+    });
+    final pin = await deliveryLocation((message) {
+      if (mounted) setState(() => _pinError = message);
+    });
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      _pin = pin;
+    });
+    if (pin != null) unawaited(AppSounds.success());
+  }
+
+  /// "Share my exact location", or what was shared with a way to check and remove it.
+  Widget _pinBox() {
+    final pin = _pin;
+    if (pin == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OutlinedButton.icon(
+            onPressed: _locating ? null : _sharePin,
+            icon: const Icon(Icons.my_location),
+            label: OneLineText(_locating ? tr('Finding you…') : tr('Share my exact location')),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              _pinError ?? tr('Helps the rider find you. Use it only if you’re at the delivery place now.'),
+              style: TextStyle(
+                fontSize: 12,
+                color: _pinError == null ? AppColors.textSecondary : Theme.of(context).colorScheme.error,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 4, 6),
+      decoration: BoxDecoration(color: RiderColors.onlineContainer(context), borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${tr('📌 Exact location added')}\n${trf('Within about {n} m', {'n': pin.meters})}',
+              style: const TextStyle(height: 1.35),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Contact.openDelivery(context, pin: Contact.latLng(pin.lat, pin.lng)),
+            child: OneLineText(tr('Map')),
+          ),
+          TextButton(onPressed: () => setState(() => _pin = null), child: OneLineText(tr('Remove'))),
+        ],
+      ),
+    );
+  }
+
   /// Saves the order for the restaurant's app, then opens WhatsApp. In that order: once WhatsApp
   /// is in front, an iPhone pauses this app, which could stop the order from being saved.
   Future<void> _send() async {
@@ -112,7 +181,14 @@ class _OrderSheetState extends State<_OrderSheet> {
       return;
     }
     CustomerContact(name: name, phone: phone, address: address).save();
-    final customer = OrderCustomer(name: name, phone: phone, address: address, note: note);
+    final pin = _pin;
+    final customer = OrderCustomer(
+      name: name,
+      phone: phone,
+      address: address,
+      note: note,
+      pin: pin == null ? null : (pin.lat, pin.lng),
+    );
     // Pickup code: the restaurant gives the food only to the rider who tells it.
     final pickupCode = RiderSafety.newPickupCode();
     final message = c.message(
@@ -121,6 +197,7 @@ class _OrderSheetState extends State<_OrderSheet> {
       customerName: name,
       customerPhone: phone,
       address: address,
+      mapLink: pin == null ? null : Contact.pinLink(Contact.latLng(pin.lat, pin.lng)),
       pickupCode: pickupCode,
     );
     // Still there if the customer closes this sheet while the order is being saved.
@@ -282,6 +359,8 @@ class _OrderSheetState extends State<_OrderSheet> {
                 ),
               ),
               const SizedBox(height: 10),
+              _pinBox(),
+              const SizedBox(height: 12),
               TextField(
                 controller: _note,
                 maxLength: OrderRequests.maxNote,
@@ -294,8 +373,8 @@ class _OrderSheetState extends State<_OrderSheet> {
               const SizedBox(height: 4),
               Text(
                 tr(
-                  '🔒 Your name, phone and address go only to this restaurant and the rider who brings your order. '
-                  'They’re saved on this phone for your next order.',
+                  '🔒 Your name, phone, address and location go only to this restaurant and the rider who brings your '
+                  'order. All but the location are saved on this phone for your next order.',
                 ),
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
@@ -310,7 +389,7 @@ class _OrderSheetState extends State<_OrderSheet> {
               const SizedBox(height: 14),
               FilledButton.icon(
                 style: gradientButtonStyle(AppGradients.rider),
-                onPressed: _send,
+                onPressed: _locating ? null : _send,
                 icon: const Icon(Icons.chat),
                 label: OneLineText(_sending ? tr('Sending…') : tr('Send order on WhatsApp')),
               ),

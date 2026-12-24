@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/models.dart';
+import '../utils/contact.dart';
 import '../utils/phone_utils.dart';
 import 'backend.dart';
 import 'order_cart.dart';
@@ -30,6 +31,9 @@ class OrderRequest {
     this.riderPlate,
     this.riderAcceptedId,
     this.riderDeclinedId,
+    this.riderPickedUpId,
+    this.deliveryLat,
+    this.deliveryLng,
   });
 
   final String id;
@@ -57,6 +61,19 @@ class OrderRequest {
   final String? riderAcceptedId;
   final String? riderDeclinedId;
 
+  /// The rider who tapped "Picked up"; counts only while they're still the picked one.
+  final String? riderPickedUpId;
+
+  /// The exact place, when the customer shared it with the order.
+  final double? deliveryLat;
+  final double? deliveryLng;
+
+  /// "31.520400,74.358700": the customer's exact place for a map link, or null.
+  String? get pin => deliveryLat == null || deliveryLng == null ? null : Contact.latLng(deliveryLat!, deliveryLng!);
+
+  /// It has to be brought somewhere: an address or a pin. Otherwise the customer collects it.
+  bool get isDelivery => pin != null || (deliveryAddress ?? '').trim().isNotEmpty;
+
   bool get isWaiting => status == OrderRequests.statusSent;
   bool get isConfirmed => status == OrderRequests.statusConfirmed;
   bool get isReady => status == OrderRequests.statusReady;
@@ -66,6 +83,7 @@ class OrderRequest {
 
   bool get riderDeclined => hasRider && riderId != null && riderDeclinedId == riderId;
   bool get riderAccepted => hasRider && riderId != null && riderAcceptedId == riderId && !riderDeclined;
+  bool get riderPickedUp => riderAccepted && riderPickedUpId == riderId;
 
   /// "Ali · LEB-1234".
   String get riderLine => '${riderName ?? ''}${(riderPlate ?? '').isEmpty ? '' : ' · $riderPlate'}';
@@ -106,18 +124,24 @@ class OrderRequest {
       riderPlate: text(m['riderPlate']),
       riderAcceptedId: text(m['riderAcceptedId']),
       riderDeclinedId: text(m['riderDeclinedId']),
+      riderPickedUpId: text(m['riderPickedUpId']),
+      deliveryLat: (m['deliveryLat'] as num?)?.toDouble(),
+      deliveryLng: (m['deliveryLng'] as num?)?.toDouble(),
     );
   }
 }
 
 /// What the customer typed in "Your order" (name and phone are needed; the rest is optional).
 class OrderCustomer {
-  const OrderCustomer({required this.name, required this.phone, this.address, this.note});
+  const OrderCustomer({required this.name, required this.phone, this.address, this.note, this.pin});
 
   final String name;
   final String phone;
   final String? address;
   final String? note;
+
+  /// Where to deliver, when the customer shared their location.
+  final (double, double)? pin;
 }
 
 /// Today's numbers for the owner: orders taken (not declined), their total, and how many wait.
@@ -232,6 +256,7 @@ class OrderRequests {
       'customerPhone': ?phone,
       'deliveryAddress': ?address,
       'note': ?note,
+      if (customer?.pin case (final lat, final lng)) ...{'deliveryLat': lat, 'deliveryLng': lng},
     };
   }
 
@@ -348,10 +373,16 @@ class OrderRequests {
     );
   }
 
-  /// What the customer has been told about: the step plus the rider and their "I'm available", so
-  /// a new step, a newly picked rider or their yes is announced once.
+  /// What the customer has been told about: the step plus the rider, their "I'm available" and
+  /// "Picked up", so each is announced once.
   static String progressKey(OrderRequest r) =>
-      r.status + (r.hasRider ? ':${r.riderId ?? r.riderName}' : '') + (r.riderAccepted ? ':accepted' : '');
+      r.status +
+      (r.hasRider ? ':${r.riderId ?? r.riderName}' : '') +
+      (r.riderPickedUp
+          ? ':picked'
+          : r.riderAccepted
+          ? ':accepted'
+          : '');
 
   /// The step part of [progressKey].
   static String statusOfKey(String? key) {
@@ -520,6 +551,8 @@ class OrderRequests {
     'riderAcceptedId': FieldValue.delete(),
     'riderDeclinedId': FieldValue.delete(),
     'riderAnsweredAt': FieldValue.delete(),
+    'riderPickedUpId': FieldValue.delete(),
+    'riderPickedUpAt': FieldValue.delete(),
   });
 
   /// Follows the orders with [status] (preparing or ready) a rider was picked for. The rules let a
@@ -537,6 +570,31 @@ class OrderRequests {
           isRecent(o.createdAt, now))
         o,
   ]..sort((a, b) => (a.createdAt ?? now).compareTo(b.createdAt ?? now));
+
+  /// The orders this rider said yes to and hasn't delivered yet: the ones with the food in hand
+  /// first, then oldest first.
+  static List<OrderRequest> deliveriesOf(Iterable<OrderRequest> orders, String riderId, DateTime now) =>
+      [
+        for (final o in orders)
+          if (o.riderId == riderId && canAssignRider(o.status) && o.riderAccepted && isRecent(o.createdAt, now)) o,
+      ]..sort((a, b) {
+        if (a.riderPickedUp != b.riderPickedUp) return a.riderPickedUp ? -1 : 1;
+        return (a.createdAt ?? now).compareTo(b.createdAt ?? now);
+      });
+
+  /// "I have the food". Needs the internet, like the answer. False when the order is no longer theirs.
+  static Future<bool> pickUpAsRider(String id, String riderId) async {
+    var mine = false;
+    await Backend.db.runTransaction<void>((tx) async {
+      final doc = await tx.get(_col.doc(id));
+      final data = doc.data();
+      final o = data == null ? null : OrderRequest.fromMap(doc.id, data);
+      mine = o != null && o.riderId == riderId && canAssignRider(o.status) && o.riderAccepted;
+      if (o == null || !mine || o.riderPickedUp) return;
+      tx.update(doc.reference, {'riderPickedUpId': riderId, 'riderPickedUpAt': FieldValue.serverTimestamp()});
+    }, timeout: const Duration(seconds: 15));
+    return mine;
+  }
 
   /// The rider's answer. Needs the internet (a transaction), so the rider never sees an answer as
   /// sent when it wasn't. False when the order is no longer theirs to answer.

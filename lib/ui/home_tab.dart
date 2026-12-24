@@ -503,7 +503,9 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                           Text(trf('🛵 Your rider: {rider}', {'rider': r.riderLine})),
                           if (r.riderAccepted || r.riderDeclined)
                             Text(
-                              r.riderAccepted
+                              r.riderPickedUp
+                                  ? tr('🛍️ Has your food, on the way to you')
+                                  : r.riderAccepted
                                   ? tr('✅ Accepted your delivery')
                                   : tr('Can’t come. The restaurant will pick another rider.'),
                               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
@@ -526,7 +528,12 @@ class _LastOrderCardState extends State<_LastOrderCard> {
             children: [
               const OrderTracker(step: 2),
               hint(
-                r.hasRider && !r.riderDeclined
+                r.riderPickedUp
+                    ? trf('{rider} collected your order from {restaurant}. Keep your phone near you.', {
+                        'restaurant': restaurant,
+                        'rider': r.riderName ?? '',
+                      })
+                    : r.hasRider && !r.riderDeclined
                     ? trf('{restaurant} says your order is ready. {rider} is bringing it.', {
                         'restaurant': restaurant,
                         'rider': r.riderName ?? '',

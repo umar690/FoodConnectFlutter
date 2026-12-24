@@ -35,10 +35,13 @@ class RiderMessage {
       '*${tr('DELIVER TO')}*',
       if (text(o.customerName) != null) '👤 ${text(o.customerName)}',
       if (text(o.customerPhone) != null) '📞 ${text(o.customerPhone)}',
-      if (address != null) ...[
-        '📍 $address',
-        Contact.directionsLink(Contact.addressQuery(address, city: r.cityName)),
-      ] else
+      if (address != null) '📍 $address',
+      if (o.pin != null) ...[
+        tr('📌 Exact location shared by the customer:'),
+        Contact.directionsLink(o.pin!),
+      ] else if (address != null)
+        Contact.directionsLink(Contact.addressQuery(address, city: r.cityName))
+      else
         tr('📍 No address given. Ask the restaurant or call the customer.'),
       if (text(o.note) != null) '📝 ${text(o.note)}',
       '',

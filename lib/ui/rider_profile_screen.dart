@@ -6,6 +6,7 @@ import '../repositories/registration_repository.dart';
 import '../repositories/rider_ratings_repository.dart';
 import '../utils/rider_online.dart';
 import '../utils/share_text.dart';
+import 'my_deliveries_screen.dart';
 import 'rider_dialogs.dart';
 import 'rider_registration_screen.dart';
 import 'riders_tab.dart';
@@ -268,6 +269,8 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
         Text(trf('Phone: {phone}', {'phone': r.phoneNumber ?? ''})),
         const SizedBox(height: 16),
         _onlineCard(r),
+        const SizedBox(height: 12),
+        const MyDeliveriesButton(),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(14),

@@ -40,6 +40,9 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
 
   /// Order id to the rider asked and not answered yet, to hear the answer once.
   final _askedRiders = <String, String?>{};
+
+  /// Orders with a rider: whether the food was picked up when last seen.
+  final _onTheWay = <String, bool>{};
   OrderTab _tab = OrderTab.newOrders;
   late bool _taking = widget.restaurant.acceptingOrders;
   bool _savingSwitch = false;
@@ -123,6 +126,17 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
   void _announceRiders() {
     for (final o in _all) {
       if (!OrderRequests.canAssignRider(o.status) || !o.hasRider) continue;
+      if (o.riderPickedUp) {
+        if (_onTheWay[o.id] == false) {
+          AppSounds.orderStep(
+            trf('🛍️ {rider} picked up order {code}', {'rider': o.riderName ?? '', 'code': o.pickupCode ?? ''}),
+            tr('It’s on the way to the customer.'),
+          );
+        }
+        _onTheWay[o.id] = true;
+        continue;
+      }
+      _onTheWay[o.id] = false;
       final answered = o.riderAccepted || o.riderDeclined;
       final waited = _askedRiders[o.id] == o.riderId;
       if (!answered) {
@@ -237,7 +251,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     final ready = status == OrderRequests.statusReady;
     final tellRider = ready && o.hasRider && (o.riderPhone ?? '').isNotEmpty;
     // No address: the customer collects it, so no rider is needed.
-    final needsRider = ready && !o.hasRider && (o.deliveryAddress ?? '').trim().isNotEmpty;
+    final needsRider = ready && !o.hasRider && o.isDelivery;
     final saved = await _save(
       () => OrderRequests.setStatus(o.id, status),
       !ready
@@ -558,14 +572,25 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                     bold: true,
                   ),
                   if (hasPhone) line('📞 ${o.customerPhone}', color: AppColors.textSecondary),
-                  if ((o.deliveryAddress ?? '').isNotEmpty)
+                  if (o.isDelivery)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: line('📍 ${o.deliveryAddress}')),
+                        Expanded(
+                          child: line(
+                            [
+                              if ((o.deliveryAddress ?? '').isNotEmpty) '📍 ${o.deliveryAddress}',
+                              if (o.pin != null) tr('📌 Exact location shared'),
+                            ].join('\n'),
+                          ),
+                        ),
                         TextButton.icon(
-                          onPressed: () =>
-                              Contact.openAddress(context, o.deliveryAddress!, city: widget.restaurant.cityName),
+                          onPressed: () => Contact.openDelivery(
+                            context,
+                            pin: o.pin,
+                            address: o.deliveryAddress,
+                            city: widget.restaurant.cityName,
+                          ),
                           icon: const Icon(Icons.place_outlined, size: 18),
                           label: OneLineText(tr('Map')),
                         ),
@@ -624,7 +649,9 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                           Text(trf('🛵 Rider: {rider}', {'rider': o.riderLine})),
                           if (active || o.riderAccepted)
                             Text(
-                              o.riderAccepted
+                              o.riderPickedUp
+                                  ? tr('🛍️ Picked up, on the way to the customer')
+                                  : o.riderAccepted
                                   ? tr('✅ Accepted, coming for the order')
                                   : o.riderDeclined
                                   ? tr('❌ Can’t take it. Pick another rider.')

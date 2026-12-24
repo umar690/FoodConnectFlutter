@@ -103,6 +103,18 @@ class Contact {
     return parts.join(', ');
   }
 
+  /// A Google Maps link that opens at a [latLng].
+  static String pinLink(String latLng) =>
+      Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': latLng}).toString();
+
+  /// Where an order goes in a maps app: the exact [pin] (a [latLng]) if shared, else the address.
+  static Future<void> openDelivery(BuildContext context, {String? pin, String? address, String? city}) async {
+    if (pin == null) return openAddress(context, address ?? '', city: city);
+    if (_isAndroid && await _open(Uri.parse('geo:$pin?q=$pin'))) return;
+    if (!context.mounted) return;
+    await _openMapsSearch(context, pin);
+  }
+
   /// A customer's delivery address in a maps app.
   static Future<void> openAddress(BuildContext context, String address, {String? city}) async {
     final query = addressQuery(address, city: city);

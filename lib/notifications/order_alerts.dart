@@ -62,6 +62,15 @@ class OrderAlerts {
   static ({String title, String body}) answerMessage(String restaurant, OrderRequest r, {String before = ''}) {
     final name = restaurant.isEmpty ? tr('the restaurant') : restaurant;
     final plate = (r.riderPlate ?? '').isEmpty ? '' : ' (${r.riderPlate})';
+    if (r.riderPickedUp && before == r.status && OrderRequests.canAssignRider(r.status)) {
+      return (
+        title: trf('🛵 {rider} has your order and is on the way', {'rider': r.riderName ?? ''}),
+        body: trf('The rider from {restaurant}{plate}. Open the app to call them.', {
+          'restaurant': name,
+          'plate': plate,
+        }),
+      );
+    }
     if (canTellAccepted(r, before)) {
       return (
         title: trf('✅ {rider} accepted your delivery', {'rider': r.riderName ?? ''}),

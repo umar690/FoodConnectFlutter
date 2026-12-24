@@ -10,6 +10,7 @@ import '../repositories/registration_repository.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import 'app_sounds.dart';
+import 'my_deliveries_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -25,6 +26,12 @@ class RiderOrders with WidgetsBindingObserver {
 
   /// The orders waiting for this rider's answer, oldest first.
   final waiting = ValueNotifier<List<OrderRequest>>(const []);
+
+  /// Everything this rider was picked for and isn't delivered yet; null until loaded.
+  final mine = ValueNotifier<List<OrderRequest>?>(null);
+
+  /// Couldn't follow the orders (offline, or signed in as someone else).
+  final failed = ValueNotifier<bool>(false);
 
   String? _riderId;
   bool _started = false;
@@ -52,11 +59,19 @@ class RiderOrders with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
-    if (_broken) {
-      _unfollow();
-      _sync();
-    }
+    if (_broken) retry();
     _showNext();
+  }
+
+  /// Follows the orders again after an error.
+  void retry() {
+    _unfollow();
+    _sync();
+  }
+
+  void _fail() {
+    _broken = true;
+    failed.value = true;
   }
 
   void _unfollow() {
@@ -67,6 +82,8 @@ class RiderOrders with WidgetsBindingObserver {
     _lists.clear();
     _riderId = null;
     _broken = false;
+    failed.value = false;
+    mine.value = null;
     waiting.value = const [];
   }
 
@@ -80,7 +97,7 @@ class RiderOrders with WidgetsBindingObserver {
     try {
       await Backend.withUser();
     } catch (e) {
-      _broken = true;
+      if (_riderId == id) _fail();
       return;
     }
     if (!_started || _riderId != id || _subs.isNotEmpty) return;
@@ -89,12 +106,14 @@ class RiderOrders with WidgetsBindingObserver {
         OrderRequests.watchRider(id, status).listen(
           (list) {
             _lists[status] = list;
-            waiting.value = OrderRequests.forRider(OrderRequests.merge(_lists.values), id, DateTime.now());
+            final all = OrderRequests.merge(_lists.values);
+            if (_lists.length == 2) mine.value = all;
+            waiting.value = OrderRequests.forRider(all, id, DateTime.now());
             _showNext();
           },
           onError: (Object e) {
             debugPrint('Rider orders: $e');
-            _broken = true;
+            _fail();
           },
         ),
       );
@@ -105,14 +124,20 @@ class RiderOrders with WidgetsBindingObserver {
   Future<void> _showNext() async {
     if (_showing) return;
     _showing = true;
+    var accepted = false;
     try {
       while (_started && waiting.value.isNotEmpty) {
         final context = AppNotifications.navigatorKey.currentContext;
         final id = _riderId;
         if (context == null || !context.mounted || id == null) return;
-        await showRiderOrder(context, waiting, id);
+        accepted = await showRiderOrder(context, waiting, id) || accepted;
         // Let the closing animation finish (and never spin if something closed it at once).
         await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
+      // Said yes: on to the addresses and the "Picked up" button.
+      final context = AppNotifications.navigatorKey.currentContext;
+      if (accepted && _started && context != null && context.mounted) {
+        unawaited(MyDeliveriesScreen.open(context));
       }
     } finally {
       _showing = false;
@@ -121,30 +146,32 @@ class RiderOrders with WidgetsBindingObserver {
 }
 
 /// The popup for the first of the [waiting] orders. It can't be dismissed: it closes when the rider
-/// answers, or when the order is no longer in [waiting].
-Future<void> showRiderOrder(
+/// answers, or when the order is no longer in [waiting]. True when they said yes.
+Future<bool> showRiderOrder(
   BuildContext context,
   ValueNotifier<List<OrderRequest>> waiting,
   String riderId, {
   Future<bool> Function(String id, String riderId, {required bool accept}) answer = OrderRequests.answerAsRider,
-}) => showGeneralDialog<void>(
-  context: context,
-  barrierDismissible: false,
-  barrierColor: Colors.black54,
-  transitionDuration: const Duration(milliseconds: 420),
-  pageBuilder: (_, _, _) =>
-      _RiderOrderCard(order: waiting.value.first, waiting: waiting, riderId: riderId, answer: answer),
-  transitionBuilder: (_, a, _, child) => FadeTransition(
-    opacity: CurvedAnimation(parent: a, curve: Curves.easeOut),
-    child: ScaleTransition(
-      scale: Tween(
-        begin: 0.85,
-        end: 1.0,
-      ).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic)),
-      child: child,
-    ),
-  ),
-);
+}) async =>
+    await showGeneralDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.black54,
+      transitionDuration: const Duration(milliseconds: 420),
+      pageBuilder: (_, _, _) =>
+          _RiderOrderCard(order: waiting.value.first, waiting: waiting, riderId: riderId, answer: answer),
+      transitionBuilder: (_, a, _, child) => FadeTransition(
+        opacity: CurvedAnimation(parent: a, curve: Curves.easeOut),
+        child: ScaleTransition(
+          scale: Tween(
+            begin: 0.85,
+            end: 1.0,
+          ).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic)),
+          child: child,
+        ),
+      ),
+    ) ??
+    false;
 
 class _RiderOrderCard extends StatefulWidget {
   const _RiderOrderCard({required this.order, required this.waiting, required this.riderId, required this.answer});
@@ -208,14 +235,14 @@ class _RiderOrderCardState extends State<_RiderOrderCard> {
 
   bool get _isWaiting => widget.waiting.value.any((o) => o.id == _order.id);
 
-  void _close(String text) {
+  void _close(String text, {bool accepted = false}) {
     if (_closed) return;
     _closed = true;
     final navigator = Navigator.of(context);
     toast(navigator.context, text);
     final route = ModalRoute.of(context);
     if (route == null || route.isCurrent) {
-      navigator.pop();
+      navigator.pop(accepted);
     } else {
       // Another popup is on top of it.
       navigator.removeRoute(route);
@@ -242,6 +269,7 @@ class _RiderOrderCardState extends State<_RiderOrderCard> {
             : accept
             ? tr('✅ Accepted. The restaurant and customer can see you’re coming.')
             : tr('The restaurant knows you can’t take it.'),
+        accepted: mine && accept,
       );
     } catch (e) {
       debugPrint('Rider answer: $e');
@@ -305,12 +333,19 @@ class _RiderOrderCardState extends State<_RiderOrderCard> {
                         Text(o.isReady ? tr('✅ Ready to collect now') : tr('⏳ Being prepared'), style: soft),
                         const SizedBox(height: 12),
                         if ((o.customerName ?? '').isNotEmpty) Text('👤 ${o.customerName}'),
-                        if (address.isNotEmpty)
+                        if (o.isDelivery)
                           Row(
                             children: [
-                              Expanded(child: Text('📍 $address')),
+                              Expanded(
+                                child: Text(
+                                  [
+                                    if (address.isNotEmpty) '📍 $address',
+                                    if (o.pin != null) tr('📌 Exact location shared'),
+                                  ].join('\n'),
+                                ),
+                              ),
                               TextButton(
-                                onPressed: () => Contact.openAddress(context, address),
+                                onPressed: () => Contact.openDelivery(context, pin: o.pin, address: address),
                                 child: OneLineText(tr('Map')),
                               ),
                             ],

@@ -212,6 +212,43 @@ Future<String?> currentLocationText(BuildContext context) async {
   }
 }
 
+/// Where the phone is now, precise enough for a rider to find, or null after [say] explained why
+/// not. Unlike [currentLocationText] it never uses an old or rough location: food would go to the
+/// wrong place.
+Future<({double lat, double lng, int meters})?> deliveryLocation(void Function(String message) say) async {
+  final failed = tr('Couldn’t get your location. Turn on location and try again, or just type your address.');
+  try {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      say(failed);
+      return null;
+    }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+    if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+      say(tr('Location permission is needed to use your current location.'));
+      return null;
+    }
+    final p = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(timeLimit: Duration(seconds: 20)),
+    );
+    if (p.accuracy > maxDeliveryAccuracy) {
+      say(
+        tr(
+          'Your phone only gave a rough location. Turn on precise location and try again, or just type your address.',
+        ),
+      );
+      return null;
+    }
+    return (lat: p.latitude, lng: p.longitude, meters: p.accuracy.ceil());
+  } catch (_) {
+    say(failed);
+    return null;
+  }
+}
+
+/// The least exact location, in metres, that still helps a rider.
+const maxDeliveryAccuracy = 200.0;
+
 /// Explains why a submission failed: not connected, or the error itself.
 Future<void> showSubmitError(BuildContext context, Object error) {
   final notConnected = error is NotConfiguredException;
