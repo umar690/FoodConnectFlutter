@@ -37,6 +37,9 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
   /// The restaurant's orders: those waiting for an answer, and each of the last 7 days.
   final _lists = <String, List<OrderRequest>>{};
   final _shown = <String>{};
+
+  /// Order id to the rider asked and not answered yet, to hear the answer once.
+  final _askedRiders = <String, String?>{};
   OrderTab _tab = OrderTab.newOrders;
   late bool _taking = widget.restaurant.acceptingOrders;
   bool _savingSwitch = false;
@@ -86,6 +89,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
             if (!mounted) return;
             setState(() => _lists[key] = list);
             _announceNew();
+            _announceRiders();
           },
           // Offline, or the rules aren't published yet: what loaded stays.
           onError: (Object e) => debugPrint('Owner orders: $e'),
@@ -113,6 +117,27 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     if (fresh > 0) AppSounds.newOrder(fresh);
     // Seen here: the background check won't announce these again.
     OrderAlerts.markSeen(waiting);
+  }
+
+  /// A picked rider just answered: a sound and what they said.
+  void _announceRiders() {
+    for (final o in _all) {
+      if (!OrderRequests.canAssignRider(o.status) || !o.hasRider) continue;
+      final answered = o.riderAccepted || o.riderDeclined;
+      final waited = _askedRiders[o.id] == o.riderId;
+      if (!answered) {
+        _askedRiders[o.id] = o.riderId;
+      } else if (waited) {
+        _askedRiders.remove(o.id);
+        final values = {'rider': o.riderName ?? '', 'code': o.pickupCode ?? ''};
+        AppSounds.orderStep(
+          o.riderAccepted
+              ? trf('✅ {rider} accepted order {code}', values)
+              : trf('❌ {rider} can’t take order {code}', values),
+          o.riderAccepted ? tr('They’re coming to collect it.') : tr('Open Orders and pick another rider.'),
+        );
+      }
+    }
   }
 
   // ---- Taking orders ----
@@ -592,7 +617,27 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                 ),
                 child: Row(
                   children: [
-                    Expanded(child: Text(trf('🛵 Rider: {rider}', {'rider': o.riderLine}))),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(trf('🛵 Rider: {rider}', {'rider': o.riderLine})),
+                          if (active || o.riderAccepted)
+                            Text(
+                              o.riderAccepted
+                                  ? tr('✅ Accepted, coming for the order')
+                                  : o.riderDeclined
+                                  ? tr('❌ Can’t take it. Pick another rider.')
+                                  : tr('⏳ No answer in the app yet'),
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: o.riderDeclined ? FontWeight.bold : FontWeight.normal,
+                                color: o.riderDeclined ? Theme.of(context).colorScheme.error : AppColors.textSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                     if ((o.riderPhone ?? '').isNotEmpty)
                       TextButton(onPressed: () => Contact.dial(context, o.riderPhone), child: OneLineText(tr('Call'))),
                     if ((o.riderPhone ?? '').isNotEmpty && active)

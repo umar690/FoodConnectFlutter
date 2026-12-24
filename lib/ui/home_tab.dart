@@ -496,7 +496,21 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                 ),
                 child: Row(
                   children: [
-                    Expanded(child: Text(trf('🛵 Your rider: {rider}', {'rider': r.riderLine}))),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(trf('🛵 Your rider: {rider}', {'rider': r.riderLine})),
+                          if (r.riderAccepted || r.riderDeclined)
+                            Text(
+                              r.riderAccepted
+                                  ? tr('✅ Accepted your delivery')
+                                  : tr('Can’t come. The restaurant will pick another rider.'),
+                              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                            ),
+                        ],
+                      ),
+                    ),
                     if ((r.riderPhone ?? '').isNotEmpty)
                       TextButton(
                         onPressed: () => Contact.dial(context, r.riderPhone),
@@ -512,7 +526,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
             children: [
               const OrderTracker(step: 2),
               hint(
-                r.hasRider
+                r.hasRider && !r.riderDeclined
                     ? trf('{restaurant} says your order is ready. {rider} is bringing it.', {
                         'restaurant': restaurant,
                         'rider': r.riderName ?? '',

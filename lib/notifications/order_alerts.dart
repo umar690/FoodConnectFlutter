@@ -62,6 +62,15 @@ class OrderAlerts {
   static ({String title, String body}) answerMessage(String restaurant, OrderRequest r, {String before = ''}) {
     final name = restaurant.isEmpty ? tr('the restaurant') : restaurant;
     final plate = (r.riderPlate ?? '').isEmpty ? '' : ' (${r.riderPlate})';
+    if (canTellAccepted(r, before)) {
+      return (
+        title: trf('✅ {rider} accepted your delivery', {'rider': r.riderName ?? ''}),
+        body: trf('The rider from {restaurant}{plate}. Open the app to call them.', {
+          'restaurant': name,
+          'plate': plate,
+        }),
+      );
+    }
     if (r.isConfirmed && before == r.status && r.hasRider) {
       return (
         title: trf('🛵 {rider} is bringing your order', {'rider': r.riderName ?? ''}),
@@ -99,6 +108,10 @@ class OrderAlerts {
       body: tr('Call them, or order from another restaurant.'),
     );
   }
+
+  /// The step didn't change but the rider said yes.
+  static bool canTellAccepted(OrderRequest r, String before) =>
+      r.riderAccepted && before == r.status && OrderRequests.canAssignRider(r.status);
 
   /// "7:45 PM" (no BuildContext here).
   static String clock(DateTime t) {

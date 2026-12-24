@@ -13,6 +13,7 @@ import 'mode_switch.dart';
 import 'more_tab.dart';
 import 'offline_banner.dart';
 import 'profile_tab.dart';
+import 'rider_order_popup.dart';
 import 'riders_tab.dart';
 import 'search_tab.dart';
 import 'theme.dart';
@@ -63,6 +64,8 @@ class MainShellState extends State<MainShell> {
     AppNotifications.instance.attachShell(_openHome);
     // News and rider approval: now and whenever the app comes back to the screen.
     UpdateChecks.instance.start();
+    // A rider's phone: deliveries a restaurant picked them for pop up until they answer.
+    RiderOrders.instance.start();
   }
 
   void _openHome() {
@@ -73,6 +76,7 @@ class MainShellState extends State<MainShell> {
   void dispose() {
     AppNotifications.instance.detachShell(_openHome);
     UpdateChecks.instance.stop();
+    RiderOrders.instance.stop();
     _query.dispose();
     _searchFocus.dispose();
     super.dispose();

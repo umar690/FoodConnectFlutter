@@ -28,6 +28,8 @@ class OrderRequest {
     this.riderName,
     this.riderPhone,
     this.riderPlate,
+    this.riderAcceptedId,
+    this.riderDeclinedId,
   });
 
   final String id;
@@ -50,12 +52,20 @@ class OrderRequest {
   final String? riderPhone;
   final String? riderPlate;
 
+  /// The rider who answered "I'm available" or "Can't take it". Counts only while that rider is
+  /// still the picked one.
+  final String? riderAcceptedId;
+  final String? riderDeclinedId;
+
   bool get isWaiting => status == OrderRequests.statusSent;
   bool get isConfirmed => status == OrderRequests.statusConfirmed;
   bool get isReady => status == OrderRequests.statusReady;
   bool get isDelivered => status == OrderRequests.statusDelivered;
   bool get isDeclined => status == OrderRequests.statusDeclined;
   bool get hasRider => (riderName ?? '').trim().isNotEmpty;
+
+  bool get riderDeclined => hasRider && riderId != null && riderDeclinedId == riderId;
+  bool get riderAccepted => hasRider && riderId != null && riderAcceptedId == riderId && !riderDeclined;
 
   /// "Ali · LEB-1234".
   String get riderLine => '${riderName ?? ''}${(riderPlate ?? '').isEmpty ? '' : ' · $riderPlate'}';
@@ -94,6 +104,8 @@ class OrderRequest {
       riderName: text(m['riderName']),
       riderPhone: text(m['riderPhone']),
       riderPlate: text(m['riderPlate']),
+      riderAcceptedId: text(m['riderAcceptedId']),
+      riderDeclinedId: text(m['riderDeclinedId']),
     );
   }
 }
@@ -336,9 +348,10 @@ class OrderRequests {
     );
   }
 
-  /// What the customer has been told about: the step plus the rider, so a new step or a newly
-  /// picked rider is announced once.
-  static String progressKey(OrderRequest r) => r.status + (r.hasRider ? ':${r.riderId ?? r.riderName}' : '');
+  /// What the customer has been told about: the step plus the rider and their "I'm available", so
+  /// a new step, a newly picked rider or their yes is announced once.
+  static String progressKey(OrderRequest r) =>
+      r.status + (r.hasRider ? ':${r.riderId ?? r.riderName}' : '') + (r.riderAccepted ? ':accepted' : '');
 
   /// The step part of [progressKey].
   static String statusOfKey(String? key) {
@@ -503,5 +516,43 @@ class OrderRequests {
     'riderPhone': rider.phoneNumber,
     'riderPlate': (rider.vehicleNumber ?? '').trim(),
     'updatedAt': FieldValue.serverTimestamp(),
+    // A fresh question for this rider, even if they (or another one) answered before.
+    'riderAcceptedId': FieldValue.delete(),
+    'riderDeclinedId': FieldValue.delete(),
+    'riderAnsweredAt': FieldValue.delete(),
   });
+
+  /// Follows the orders with [status] (preparing or ready) a rider was picked for. The rules let a
+  /// rider see only those.
+  static Stream<List<OrderRequest>> watchRider(String riderId, String status) =>
+      _col.where('riderId', isEqualTo: riderId).where('status', isEqualTo: status).snapshots().map(_list);
+
+  /// The orders still waiting for this rider's answer, oldest first (not ones forgotten since yesterday).
+  static List<OrderRequest> forRider(Iterable<OrderRequest> orders, String riderId, DateTime now) => [
+    for (final o in orders)
+      if (o.riderId == riderId &&
+          canAssignRider(o.status) &&
+          !o.riderAccepted &&
+          !o.riderDeclined &&
+          isRecent(o.createdAt, now))
+        o,
+  ]..sort((a, b) => (a.createdAt ?? now).compareTo(b.createdAt ?? now));
+
+  /// The rider's answer. Needs the internet (a transaction), so the rider never sees an answer as
+  /// sent when it wasn't. False when the order is no longer theirs to answer.
+  static Future<bool> answerAsRider(String id, String riderId, {required bool accept}) async {
+    var mine = false;
+    await Backend.db.runTransaction<void>((tx) async {
+      final doc = await tx.get(_col.doc(id));
+      final data = doc.data();
+      final o = data == null ? null : OrderRequest.fromMap(doc.id, data);
+      mine = o != null && o.riderId == riderId && canAssignRider(o.status);
+      if (o == null || !mine || o.riderAccepted || o.riderDeclined) return;
+      tx.update(doc.reference, {
+        accept ? 'riderAcceptedId' : 'riderDeclinedId': riderId,
+        'riderAnsweredAt': FieldValue.serverTimestamp(),
+      });
+    }, timeout: const Duration(seconds: 15));
+    return mine;
+  }
 }

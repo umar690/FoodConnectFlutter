@@ -43,6 +43,23 @@ class AppSounds {
     }
   }
 
+  /// A delivery for this rider: as loud as a new order.
+  static Future<void> riderOrder(String restaurant) async {
+    if (!_on) return;
+    unawaited(
+      AppNotifications.instance.ping(
+        tr('🛵 New delivery for you!'),
+        trf('From {restaurant}. Open the app to answer.', {'restaurant': restaurant}),
+        clearAfter: const Duration(minutes: 2),
+      ),
+    );
+    SystemSound.play(SystemSoundType.alert);
+    for (var i = 0; i < 3; i++) {
+      await HapticFeedback.heavyImpact();
+      await _pause(180);
+    }
+  }
+
   /// The customer's order went to the restaurant.
   static Future<void> orderPlaced(String restaurant) async {
     if (!_on) return;
