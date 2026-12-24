@@ -283,7 +283,7 @@ class _DeliveryCardState extends State<_DeliveryCard> {
               FilledButton.icon(
                 style: gradientButtonStyle(AppGradients.rider),
                 onPressed: _busy ? null : _pickedUp,
-                icon: const Icon(Icons.shopping_bag_outlined),
+                icon: const Icon(Icons.check_circle_outline),
                 label: OneLineText(_busy ? tr('Sending…') : tr('Picked up')),
               ),
             ] else ...[
