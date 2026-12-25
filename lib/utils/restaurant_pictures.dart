@@ -10,7 +10,7 @@ class RestaurantPictures {
   static const _folder = 'assets/restaurants/';
 
   /// Restaurants whose logo comes with the app. Each has `<id>-logo.jpg` and `<id>-cover.jpg`.
-  static const bundled = {'hasilpur-hfc', 'hasilpur-almaida-pizza-garden'};
+  static const bundled = {'hasilpur-hfc', 'hasilpur-almaida-pizza-garden', 'hasilpur-steam-cafe'};
 
   static String? logo(Restaurant r) => _own(r.logoUrl) ?? _bundled(r, 'logo');
 
