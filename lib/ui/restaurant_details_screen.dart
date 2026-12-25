@@ -8,6 +8,7 @@ import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
 import '../utils/share_text.dart';
+import '../utils/restaurant_pictures.dart';
 import 'favorite_button.dart';
 import 'menu_screen.dart';
 import 'restaurant_ratings.dart';
@@ -120,10 +121,10 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              if (notBlank(r.logoUrl))
+              if (RestaurantPictures.logo(r) case final logo?)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: 12),
-                  child: CircleAvatar(radius: 26, backgroundImage: NetworkImage(r.logoUrl!)),
+                  child: CircleAvatar(radius: 26, backgroundImage: RestaurantPictures.image(logo)),
                 ),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

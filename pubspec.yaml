@@ -80,6 +80,7 @@ flutter:
 
   assets:
     - assets/starter_data.json
+    - assets/restaurants/
     - shorebird.yaml
 
   # To add assets to your application, add an assets section, like this:

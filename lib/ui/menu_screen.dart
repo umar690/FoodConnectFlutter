@@ -14,6 +14,7 @@ import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
 import '../utils/rider_ratings.dart';
 import '../utils/share_text.dart';
+import '../utils/restaurant_pictures.dart';
 import 'dish_sheet.dart';
 import 'favorite_button.dart';
 import 'news_screen.dart';
@@ -343,7 +344,7 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
           Positioned.fill(
             bottom: _logo / 2,
             // No photo at all: a soft color (the emoji is in the logo box below).
-            child: notBlank(r.coverImageUrl) || notBlank(r.logoUrl)
+            child: RestaurantPictures.cover(r) != null
                 ? CoverImage(r, height: _coverHeight + 60)
                 : DecoratedBox(decoration: BoxDecoration(gradient: AppGradients.header)),
           ),
@@ -358,9 +359,9 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
             ),
             clipBehavior: Clip.antiAlias,
             alignment: Alignment.center,
-            child: notBlank(r.logoUrl)
-                ? Image.network(
-                    r.logoUrl!,
+            child: RestaurantPictures.logo(r) != null
+                ? Image(
+                    image: RestaurantPictures.image(RestaurantPictures.logo(r)!),
                     width: _logo,
                     height: _logo,
                     fit: BoxFit.cover,

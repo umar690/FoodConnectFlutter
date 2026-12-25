@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../repositories/backend.dart';
 import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
+import '../utils/restaurant_pictures.dart';
 import 'home_promo.dart';
 import 'theme.dart';
 
@@ -69,7 +70,7 @@ class CoverImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = notBlank(r.coverImageUrl) ? r.coverImageUrl : r.logoUrl;
+    final picture = RestaurantPictures.cover(r);
     final placeholder = Container(
       height: height,
       width: double.infinity,
@@ -77,8 +78,9 @@ class CoverImage extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(CategoryIcons.forRestaurant(r.category), style: TextStyle(fontSize: emojiSize)),
     );
-    if (!notBlank(url)) return placeholder;
-    return Image.network(url!,
+    if (picture == null) return placeholder;
+    return Image(
+        image: RestaurantPictures.image(picture),
         height: height,
         width: double.infinity,
         fit: BoxFit.cover,

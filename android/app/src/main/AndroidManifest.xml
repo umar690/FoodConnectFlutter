@@ -48,7 +48,7 @@
             android:resource="@drawable/ic_notification" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
-            android:resource="@color/brand_orange" />
+            android:resource="@color/brand_red" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="new_orders" />

@@ -9,6 +9,7 @@ import '../repositories/last_order.dart';
 import '../repositories/recent_searches.dart';
 import '../repositories/registration_repository.dart';
 import '../utils/formatters.dart';
+import '../utils/restaurant_pictures.dart';
 import 'account_screen.dart';
 import 'account_widgets.dart';
 import 'edit_profile_screen.dart';
@@ -609,11 +610,7 @@ class _ProfileTabState extends State<ProfileTab> {
 
   Widget _tile(ProfileTile t) {
     final r = t.restaurant;
-    final url = r == null
-        ? null
-        : (r.coverImageUrl?.isNotEmpty ?? false)
-        ? r.coverImageUrl
-        : ((r.logoUrl?.isNotEmpty ?? false) ? r.logoUrl : null);
+    final picture = r == null ? null : RestaurantPictures.tile(r);
     final emoji = t.favorite.isRider ? '🛵' : CategoryIcons.forRestaurant(r?.category);
     Widget fallback() => Container(
       decoration: BoxDecoration(gradient: AppGradients.soft),
@@ -632,8 +629,12 @@ class _ProfileTabState extends State<ProfileTab> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (url != null)
-                Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback())
+              if (picture != null)
+                Image(
+                  image: RestaurantPictures.image(picture),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => fallback(),
+                )
               else
                 fallback(),
               Positioned(
