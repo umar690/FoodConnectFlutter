@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
+import 'restaurant_card.dart';
 import 'theme.dart';
 
 /// What is being loaded, so the grey shapes match the real content that replaces them.
@@ -142,7 +143,7 @@ class SkeletonShapes {
   };
 
   static double _itemHeight(SkeletonKind kind, double w) => switch (kind) {
-    SkeletonKind.restaurants => 360,
+    SkeletonKind.restaurants => (w - 32) / RestaurantCard.photoShape + 122,
     SkeletonKind.rows => 82,
     SkeletonKind.menu || SkeletonKind.details => 84,
     SkeletonKind.profile => 108,
@@ -200,23 +201,14 @@ class SkeletonShapes {
     final long = _long[i % 4], short = _short[i % 4];
     switch (kind) {
       case SkeletonKind.restaurants:
-        _card(16, y + 6, w - 32, 348);
-        bones.add(
-          RRect.fromRectAndCorners(
-            Rect.fromLTWH(16, y + 6, w - 32, 140),
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-          ),
-        );
-        final inner = w - 60;
-        _bone(30, y + 160, inner * long, 16);
-        _bone(30, y + 184, inner * .3, 12);
-        _bone(30, y + 210, inner * .8, 10);
-        _bone(30, y + 229, inner * .55, 10);
-        _bone(30, y + 248, inner * .45, 10);
-        _bone(30, y + 270, 72, 22, 11);
-        _bone(108, y + 270, 92, 22, 11);
-        _bone(30, y + 304, inner, 38, 19);
+        final photo = (w - 32) / RestaurantCard.photoShape;
+        _bone(16, y + 12, w - 32, photo, 16);
+        final below = y + photo + 22;
+        _bone(16, below + 2, (w - 32) * long * .8, 16);
+        _bone(w - 76, below + 2, 60, 14);
+        _bone(16, below + 27, (w - 32) * .6, 11);
+        _bone(16, below + 48, (w - 32) * .4, 11);
+        _bone(16, below + 68, 120, 22, 11);
       case SkeletonKind.rows:
         _card(12, y + 5, w - 24, 72);
         _bone(24, y + 19, 44, 44, 22);

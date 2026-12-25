@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Plate + cutlery, drawn inside the 66dp adaptive-icon safe zone (offset 21dp) -->
+<!-- The smiling food cart, inside the adaptive icon's 66dp safe zone -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,24a30,30 0,1 1,0 60a30,30 0,1 1,0 -60z" />
-    <path
-        android:fillColor="#FFE7D6"
-        android:pathData="M54,32a22,22 0,1 1,0 44a22,22 0,1 1,0 -44z" />
-    <path
-        android:fillColor="#E65100"
-        android:pathData="M44.5,38h2v9h1.5v-9h2v9h1.5v-9h2v10.5c0,2 -1.3,3.6 -3,4.1V71h-4V52.6c-1.7,-0.5 -3,-2.1 -3,-4.1V38z" />
-    <path
-        android:fillColor="#E65100"
-        android:pathData="M60,38c3.3,0 5,4.8 5,10.8v4.7h-2.4V71H59V38z" />
-    <path
-        android:fillColor="#1B5E20"
-        android:pathData="M73,28a7,7 0,1 0,5 12a5.5,5.5 0,1 1,-5 -12z" />
+    <group android:scaleX="0.54" android:scaleY="0.54" android:translateX="26.2" android:translateY="24.8">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M83,60h6c4,0 6,-3 6,-7" />
+        <path android:fillColor="#FFFFFF" android:pathData="M23,86a10,10 0 1,0 20,0a10,10 0 1,0 -20,0zM57,86a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z" />
+        <path android:fillColor="#DE1F33" android:pathData="M28.8,86a4.2,4.2 0 1,0 8.4,0a4.2,4.2 0 1,0 -8.4,0zM62.8,86a4.2,4.2 0 1,0 8.4,0a4.2,4.2 0 1,0 -8.4,0z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M16,30h68v36c0,8 -5,13 -13,13H29c-8,0 -13,-5 -13,-13z" />
+        <path android:fillColor="#FFC21A" android:pathData="M17,12h66l8,20H9z" />
+        <path android:fillColor="#FFF0C2" android:pathData="M30.2,12h13.2l-1.6,20H25.4zM56.6,12h13.2l4.8,20H58.2z" />
+        <path android:fillColor="#FFC21A" android:pathData="M9,31h16.4v4a8.2,8.2 0,0 1,-16.4 0zM41.8,31h16.4v4a8.2,8.2 0,0 1,-16.4 0zM74.6,31H91v4a8.2,8.2 0,0 1,-16.4 0z" />
+        <path android:fillColor="#FFF0C2" android:pathData="M25.4,31h16.4v4a8.2,8.2 0,0 1,-16.4 0zM58.2,31h16.4v4a8.2,8.2 0,0 1,-16.4 0z" />
+        <path android:fillColor="#4A0E17" android:pathData="M42,60h16c0,6 -3,10 -8,10s-8,-4 -8,-10z" />
+        <path android:fillColor="#FF6B6B" android:pathData="M45,67.5c2.5,-3 7.5,-3 10,0c-1.3,1.7 -3,2.5 -5,2.5s-3.7,-0.8 -5,-2.5z" />
+        <path android:fillColor="#FFC9C2" android:pathData="M24.5,62a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0zM68.5,62a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0z" />
+        <path android:fillColor="#4A0E17" android:pathData="M32,54a5,5 0 1,0 10,0a5,5 0 1,0 -10,0zM58,54a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M37.1,52.3a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0zM63.1,52.3a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0z" />
+    </group>
 </vector>

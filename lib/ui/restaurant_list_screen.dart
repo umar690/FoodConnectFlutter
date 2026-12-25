@@ -1,16 +1,20 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/app_data.dart';
+import '../repositories/home_news.dart';
 import '../repositories/map_places.dart';
 import '../repositories/places_repository.dart';
+import '../repositories/restaurant_ratings_repository.dart';
 import '../repositories/selected_city.dart';
 import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
+import '../utils/rider_ratings.dart';
 import 'map_screen.dart';
 import 'menu_screen.dart';
-import 'restaurant_details_screen.dart';
+import 'restaurant_card.dart';
 import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -62,6 +66,9 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
   void initState() {
     super.initState();
     data.addListener(_changed);
+    HomeNews.instance.addListener(_changed);
+    HomeNews.instance.want(filter.cityId);
+    _loadRatings();
     MapPlacesCache.instance.refreshActiveCities(CityRepository.instance.findById(filter.cityId));
     if (!data.loaded) data.reload();
   }
@@ -69,11 +76,40 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
   @override
   void dispose() {
     data.removeListener(_changed);
+    HomeNews.instance.removeListener(_changed);
     super.dispose();
   }
 
-  void _changed() => setState(() {});
+  void _changed() {
+    setState(() {});
+    _loadRatings();
+  }
 
+  Map<String, RatingSummary> _ratings = const {};
+
+  /// The restaurants whose ratings were asked for, so each is asked for once.
+  Set<String> _rated = const {};
+
+  /// Stars for this city's restaurants. Ratings are extra: without them the list still shows.
+  Future<void> _loadRatings({bool again = false}) async {
+    final ids = {
+      for (final r in data.restaurants)
+        if (filter.cityId == null || r.cityId == filter.cityId) r.restaurantId,
+    };
+    if (ids.isEmpty || (!again && _rated.containsAll(ids))) return;
+    _rated = ids;
+    try {
+      final found = await RestaurantRatingsRepository.instance.summaries(ids.toList());
+      if (mounted) setState(() => _ratings = found);
+    } catch (e) {
+      debugPrint('List ratings: $e');
+    }
+  }
+
+  Future<void> _refresh() async {
+    await Future.wait([data.reload(), HomeNews.instance.want(filter.cityId, refresh: true)]);
+    await _loadRatings(again: true);
+  }
 
   Future<void> _pickCategory() async {
     final names = [for (final c in CategoryRepository.instance.activeCategories) c.categoryName];
@@ -107,12 +143,19 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
     final shown = _apply(data.restaurants);
     final count = restaurantCount(shown.length);
     return Scaffold(
-      appBar: GradientAppBar(
+      backgroundColor: AppColors.surface,
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        foregroundColor: AppColors.textPrimary,
+        surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: AppColors.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        shape: Border(bottom: BorderSide(color: AppColors.outline)),
+        titleTextStyle: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(filter.category ?? trf('Restaurants in {city}', {'city': cityName})),
           if (data.loaded)
             Text(filter.category != null ? '$cityName · $count' : count,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.normal)),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.normal, color: AppColors.textSecondary)),
         ]),
         actions: [
           IconButton(
@@ -159,7 +202,7 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
 
   /// A message that can still be pulled down to reload.
   Widget _pullable(Widget message) => RefreshIndicator(
-        onRefresh: data.reload,
+        onRefresh: _refresh,
         child: LayoutBuilder(
           builder: (context, box) => SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -181,15 +224,19 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
       ));
     }
     return RefreshIndicator(
-      onRefresh: data.reload,
+      onRefresh: _refresh,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 16),
         itemCount: shown.length,
         itemBuilder: (context, i) => RestaurantCard(
           shown[i],
-          onTap: () => RestaurantDetailsScreen.open(context, shown[i].restaurantId),
-          onMenu: () => MenuScreen.open(context, shown[i].restaurantId),
+          rating: _ratings[shown[i].restaurantId],
+          deals: [
+            for (final d in HomeNews.instance.deals)
+              if (d.restaurantId == shown[i].restaurantId) d,
+          ],
+          onTap: () => MenuScreen.open(context, shown[i].restaurantId),
         ),
       ),
     );

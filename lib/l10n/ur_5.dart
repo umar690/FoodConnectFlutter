@@ -355,6 +355,8 @@ const Map<String, String> urPart5 = {
   'administrator login page': 'ایڈمنسٹریٹر کا لاگ ان صفحہ',
   'restaurant login page': 'ریسٹورنٹ کا لاگ ان صفحہ',
   'Locked after 5 wrong passwords': '5 غلط پاس ورڈز کے بعد لاک',
+  // ---- Restaurant list (ui/restaurant_card.dart) ----
+  'Not taking orders now': 'ابھی آرڈر نہیں لے رہے',
   '1 of 5 wrong passwords': '5 میں سے 1 غلط پاس ورڈ',
   '{n} of 5 wrong passwords': '5 میں سے {n} غلط پاس ورڈ',
 };

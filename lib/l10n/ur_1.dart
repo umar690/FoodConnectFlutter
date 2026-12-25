@@ -16,7 +16,6 @@ const Map<String, String> urPart1 = {
 
   // Splash
   'PAKISTAN': 'پاکستان',
-  'Discover Restaurants. Fill Your Cart. Order on WhatsApp.': 'ریسٹورنٹ ڈھونڈیں۔ کارٹ بھریں۔ WhatsApp پر آرڈر کریں۔',
 
   // Location check
   'Showing restaurants in {city}': '{city} کے ریسٹورنٹ دکھائے جا رہے ہیں',

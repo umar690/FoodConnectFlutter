@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One-colour cart for Android 13+ themed icons: face and stripes are cut out -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.54" android:scaleY="0.54" android:translateX="26.2" android:translateY="24.8">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M83,60h6c4,0 6,-3 6,-7" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M16,46h68v20c0,8 -5,13 -13,13H29c-8,0 -13,-5 -13,-13zM32.5,55a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0zM58.5,55a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0zM42,61h16c0,6 -3,10 -8,10s-8,-4 -8,-10z" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M24.5,81a10,10 0,1 0,17 0zM58.5,81a10,10 0,1 0,17 0z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M17,12h13.2l-4.8,20v3a8.2,8.2 0,0 1,-16.4 0v-3zM43.4,12h13.2l1.6,20v3a8.2,8.2 0,0 1,-16.4 0v-3zM69.8,12H83l8,20v3a8.2,8.2 0,0 1,-16.4 0v-3z" />
+    </group>
+</vector>
