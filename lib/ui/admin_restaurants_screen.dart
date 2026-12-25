@@ -12,6 +12,7 @@ import 'admin_widgets.dart';
 import 'menu_editor_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'restaurant_registration_screen.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -167,7 +168,7 @@ class _AdminRestaurantsScreenState extends State<AdminRestaurantsScreen> {
                 _load();
               })
             : all == null
-                ? const Center(child: CircularProgressIndicator())
+                ? const Skeleton(SkeletonKind.rows)
                 : TabBarView(children: [for (final s in _statuses) _list(s)]),
       ),
     );

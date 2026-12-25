@@ -11,6 +11,7 @@ import '../utils/opening_hours.dart';
 import 'map_screen.dart';
 import 'menu_screen.dart';
 import 'restaurant_details_screen.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -169,7 +170,7 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
 
   Widget _body(List<Restaurant> shown) {
     if (!data.loaded && data.error != null) return _pullable(StateMessage.error(data.error!, data.reload));
-    if (!data.loaded) return const Center(child: CircularProgressIndicator());
+    if (!data.loaded) return const Skeleton(SkeletonKind.restaurants);
     if (shown.isEmpty) {
       return _pullable(StateMessage(
         icon: Icons.restaurant,

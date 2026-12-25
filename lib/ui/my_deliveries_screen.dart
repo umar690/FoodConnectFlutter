@@ -10,6 +10,7 @@ import '../utils/formatters.dart';
 import 'app_sounds.dart';
 import 'rider_order_popup.dart';
 import 'rider_dialogs.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -50,7 +51,7 @@ class MyDeliveriesScreen extends StatelessWidget {
               onAction: orders.retry,
             );
           }
-          if (id != null && mine == null) return const Center(child: CircularProgressIndicator());
+          if (id != null && mine == null) return const Skeleton(SkeletonKind.riders);
           return DeliveryList(orders: OrderRequests.deliveriesOf(mine ?? const [], id ?? '', DateTime.now()));
         },
       ),

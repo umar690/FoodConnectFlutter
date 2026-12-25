@@ -9,6 +9,7 @@ import '../utils/phone_utils.dart';
 import 'admin_widgets.dart';
 import 'rider_registration_screen.dart';
 import 'rider_safety_dialogs.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -229,7 +230,7 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
                 _load();
               })
             : all == null
-                ? const Center(child: CircularProgressIndicator())
+                ? const Skeleton(SkeletonKind.rows)
                 : TabBarView(children: [for (final t in _tabs) _list(t)]),
       ),
     );

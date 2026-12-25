@@ -10,6 +10,7 @@ import 'my_deliveries_screen.dart';
 import 'rider_dialogs.dart';
 import 'rider_registration_screen.dart';
 import 'riders_tab.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -231,7 +232,7 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
   Widget build(BuildContext context) {
     Widget body;
     if (_loading) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const Skeleton(SkeletonKind.profile);
     } else if (_error != null) {
       body = StateMessage.error(_error!, _load);
     } else if (_missing) {

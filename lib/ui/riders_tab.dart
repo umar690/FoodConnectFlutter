@@ -22,6 +22,7 @@ import 'rider_dialogs.dart';
 import 'rider_profile_screen.dart';
 import 'rider_registration_screen.dart';
 import 'rider_safety_dialogs.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -164,10 +165,7 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
 
     Widget list;
     if (_loading) {
-      list = const Padding(
-        padding: EdgeInsets.all(32),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      list = const Skeleton(SkeletonKind.riders);
     } else if (_error != null) {
       list = EmptyCard(
         _error is NotConfiguredException

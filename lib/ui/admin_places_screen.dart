@@ -8,6 +8,7 @@ import '../repositories/places_repository.dart';
 import '../utils/formatters.dart';
 import 'admin_restaurants_screen.dart';
 import 'admin_widgets.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -289,7 +290,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
         label: Text(_categories ? tr('Add category') : tr('Add city')),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Skeleton(SkeletonKind.rows)
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(padding: const EdgeInsets.only(top: 8, bottom: 96), children: [

@@ -29,6 +29,7 @@ import 'restaurant_ratings.dart';
 import 'restaurant_registration_screen.dart';
 import 'rider_dialogs.dart';
 import 'shell.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -65,7 +66,7 @@ class HomeTab extends StatelessWidget {
               ? tr('Restaurant data isn’t connected yet')
               : tr('Couldn’t load restaurants');
         }
-        String emptyOr(String message) => data.loading ? tr('Loading restaurants…') : problem ?? message;
+        String emptyOr(String message) => problem ?? message;
 
         return RefreshIndicator(
           onRefresh: data.reload,
@@ -95,12 +96,16 @@ class HomeTab extends StatelessWidget {
                 tr('Featured Restaurants'),
                 onSeeAll: () => RestaurantListScreen.open(context, cityId: cityId),
               ),
-              if (featured.isEmpty)
+              if (data.loading)
+                const Skeleton(SkeletonKind.strip)
+              else if (featured.isEmpty)
                 EmptyCard(emptyOr(trf('No featured restaurants in {city} yet.', {'city': label})))
               else
                 _restaurantStrip(context, featured),
               SectionHeader(tr('Popular Food Items')),
-              if (dishes.isEmpty)
+              if (data.loading || (dishes.isEmpty && data.loadingMenus && problem == null))
+                const Skeleton(SkeletonKind.dishes)
+              else if (dishes.isEmpty)
                 EmptyCard(emptyOr(trf('Food menus from restaurants in {city} will appear here.', {'city': label})))
               else ...[
                 Padding(
@@ -132,7 +137,9 @@ class HomeTab extends StatelessWidget {
                 tr('Newly Registered Restaurants'),
                 onSeeAll: () => RestaurantListScreen.open(context, cityId: cityId),
               ),
-              if (newest.isEmpty)
+              if (data.loading)
+                const Skeleton(SkeletonKind.strip)
+              else if (newest.isEmpty)
                 EmptyCard(emptyOr(trf('No restaurants registered in {city} yet.', {'city': label})))
               else
                 _restaurantStrip(context, newest),

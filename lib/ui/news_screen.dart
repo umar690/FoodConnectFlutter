@@ -7,6 +7,7 @@ import '../repositories/backend.dart';
 import '../repositories/news_repository.dart';
 import '../repositories/selected_city.dart';
 import 'restaurant_details_screen.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -69,7 +70,7 @@ class _NewsScreenState extends State<NewsScreen> {
                 _load();
               });
     } else if (posts == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const Skeleton(SkeletonKind.news);
     } else {
       body = RefreshIndicator(
         onRefresh: _load,

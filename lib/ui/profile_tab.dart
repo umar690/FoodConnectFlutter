@@ -15,6 +15,7 @@ import 'edit_profile_screen.dart';
 import 'orders_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'rider_profile_screen.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 
 /// Profile tab, laid out like a social profile: photo with counts (favourites, orders,
@@ -549,10 +550,7 @@ class _ProfileTabState extends State<ProfileTab> {
       ),
       const SizedBox(height: 12),
       if (favorites == null)
-        const Padding(
-          padding: EdgeInsets.all(24),
-          child: Center(child: CircularProgressIndicator()),
-        )
+        const Skeleton(SkeletonKind.grid, count: 2)
       else if (tiles.isEmpty)
         _emptyGrid()
       else

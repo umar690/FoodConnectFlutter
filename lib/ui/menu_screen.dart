@@ -7,6 +7,7 @@ import '../repositories/order_cart.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import 'order_sheet.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -73,7 +74,7 @@ class _MenuScreenState extends State<MenuScreen> {
         if (snap.connectionState != ConnectionState.done) {
           return Scaffold(
             appBar: GradientAppBar(),
-            body: const Center(child: CircularProgressIndicator()),
+            body: const Skeleton(SkeletonKind.menu),
           );
         }
         final (r, items) = snap.data!;

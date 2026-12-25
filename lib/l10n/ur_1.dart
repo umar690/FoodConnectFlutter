@@ -46,7 +46,6 @@ const Map<String, String> urPart1 = {
   'All Cities': 'تمام شہر',
   'Restaurant data isn’t connected yet': 'ریسٹورنٹ ڈیٹا ابھی کنیکٹ نہیں ہوا',
   'Couldn’t load restaurants': 'ریسٹورنٹس لوڈ نہیں ہو سکے',
-  'Loading restaurants…': 'ریسٹورنٹ لوڈ ہو رہے ہیں…',
   'Restaurant Categories': 'ریسٹورنٹ کیٹیگریز',
   'Featured Restaurants': 'نمایاں ریسٹورنٹ',
   'No featured restaurants in {city} yet.': '{city} میں ابھی کوئی نمایاں ریسٹورنٹ نہیں۔',

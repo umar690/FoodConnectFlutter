@@ -259,4 +259,5 @@ const Map<String, String> urPart5 = {
       'السلام علیکم، میں {restaurant} سے آپ کے آرڈر {code} کا رائیڈر ہوں۔',
   'When the customer has the food, tell the restaurant so they can mark it delivered.':
       'جب کسٹمر کو کھانا مل جائے تو ریسٹورنٹ کو بتائیں تاکہ وہ اسے ڈیلیور شدہ کر دیں۔',
+  'Loading…': 'لوڈ ہو رہا ہے…',
 };

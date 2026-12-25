@@ -7,6 +7,7 @@ import '../repositories/places_repository.dart';
 import '../utils/formatters.dart';
 import '../utils/validators.dart';
 import 'form_widgets.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -216,7 +217,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
         _load();
       });
     } else if (r == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const Skeleton(SkeletonKind.form);
     } else {
       String? err(RestaurantField f, String text) => _errors.contains(f) ? text : null;
       final cities = CityRepository.instance.activeCities;

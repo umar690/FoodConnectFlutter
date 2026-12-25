@@ -20,6 +20,9 @@ class AppData extends ChangeNotifier {
 
   /// True until the first restaurant load finishes.
   bool loading = true;
+
+  /// True until the first menu load finishes (or fails).
+  bool loadingMenus = true;
   bool loaded = false;
   Object? error;
 
@@ -56,11 +59,12 @@ class AppData extends ChangeNotifier {
     notifyListeners();
     try {
       menuItems = await MenuRepository.instance.allMenuItems();
-      notifyListeners();
     } catch (e) {
       // Popular dishes and dish search stay empty; everything else still works.
       debugPrint('Menu items not loaded: $e');
     }
+    loadingMenus = false;
+    notifyListeners();
   }
 
   Restaurant? findRestaurant(String id) {

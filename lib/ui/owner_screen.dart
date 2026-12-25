@@ -12,6 +12,7 @@ import '../repositories/owner_mode.dart';
 import '../repositories/owner_repository.dart';
 import 'form_widgets.dart';
 import 'owner_home.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -243,6 +244,7 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
           trf('Signed in as {email}', {'email': _repo.currentEmailUser?.email ?? ''}),
           style: TextStyle(color: AppColors.textSecondary),
         ),
+        if (list == null && _busy) const Skeleton(SkeletonKind.rows),
         if (list != null && list.isEmpty) ...[
           const SizedBox(height: 12),
           Text(
@@ -281,7 +283,7 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  if (_busy) const LinearProgressIndicator(),
+                  if (_busy && !(_step == _Step.list && _restaurants == null)) const LinearProgressIndicator(),
                   const SizedBox(height: 8),
                   switch (_step) {
                     _Step.login => _login(),

@@ -9,6 +9,7 @@ import '../utils/formatters.dart';
 import 'menu_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'restaurant_list_screen.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 
 enum _Kind { category, restaurant, area, food }
@@ -173,6 +174,7 @@ class _SearchTabState extends State<SearchTab> {
             final query = widget.query.text.trim();
             if (query.isEmpty) return _start();
             final results = _search(query);
+            if (results.isEmpty && AppData.instance.loading) return const Skeleton(SkeletonKind.rows);
             if (results.isEmpty) {
               return _pullable(ListView(physics: const AlwaysScrollableScrollPhysics(), children: [
                 _Message(AppData.instance.loaded

@@ -11,6 +11,7 @@ import '../utils/opening_hours.dart';
 import '../utils/validators.dart';
 import 'form_widgets.dart';
 import 'menu_item_dialog.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -320,7 +321,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
             ? tr('Add restaurant')
             : tr('Edit restaurant');
     if (_loading) {
-      return Scaffold(appBar: GradientAppBar(title: Text(title)), body: const Center(child: CircularProgressIndicator()));
+      return Scaffold(appBar: GradientAppBar(title: Text(title)), body: const Skeleton(SkeletonKind.form));
     }
     return Scaffold(
       appBar: GradientAppBar(title: Text(title)),

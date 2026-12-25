@@ -4,6 +4,7 @@ import '../l10n/app_language.dart';
 import '../models/news_post.dart';
 import '../notifications/app_notifications.dart';
 import 'settings_screen.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -82,7 +83,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsB
         ],
       ),
       body: items == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const Skeleton(SkeletonKind.rows)
           : ListView(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
               children: [

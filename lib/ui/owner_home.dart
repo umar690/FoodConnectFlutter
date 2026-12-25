@@ -20,6 +20,7 @@ import 'owner_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'riders_tab.dart';
 import 'shell.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'welcome_popup.dart';
 import 'widgets.dart';
@@ -354,7 +355,7 @@ class _OwnerHomeState extends State<OwnerHome> {
     if (_error != null) {
       body = StateMessage.error(_error!, _load);
     } else if (r == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const Skeleton(SkeletonKind.rows);
     } else {
       body = TabFade(
         tab: _tab,
@@ -469,7 +470,7 @@ class _OwnerRidersState extends State<OwnerRiders> {
       builder: (context, snap) {
         if (snap.hasError) return StateMessage.error(snap.error!, _refresh);
         final list = snap.data;
-        if (list == null) return const Center(child: CircularProgressIndicator());
+        if (list == null) return const Skeleton(SkeletonKind.rows);
         return RefreshIndicator(
           onRefresh: _refresh,
           child: ListView(

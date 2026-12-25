@@ -14,6 +14,7 @@ import '../utils/validators.dart';
 import 'form_widgets.dart';
 import 'rider_profile_screen.dart';
 import 'rider_safety_dialogs.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -332,7 +333,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
   Widget build(BuildContext context) {
     final title = _self ? tr('Edit my details') : (_admin ? tr('Edit rider') : tr('Rider Registration'));
     if (_loading) {
-      return Scaffold(appBar: GradientAppBar(title: Text(title)), body: const Center(child: CircularProgressIndicator()));
+      return Scaffold(appBar: GradientAppBar(title: Text(title)), body: const Skeleton(SkeletonKind.form));
     }
     return Scaffold(
       appBar: GradientAppBar(title: Text(title)),

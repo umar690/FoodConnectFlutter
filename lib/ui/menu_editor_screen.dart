@@ -8,6 +8,7 @@ import '../repositories/owner_repository.dart';
 import '../utils/formatters.dart';
 import 'admin_widgets.dart';
 import 'menu_item_dialog.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -132,7 +133,7 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
         _load();
       });
     } else if (items == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const Skeleton(SkeletonKind.menu);
     } else {
       final groups = MenuRepository.groupByCategory(items);
       body = RefreshIndicator(

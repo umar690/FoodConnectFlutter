@@ -5,6 +5,7 @@ import '../models/user_profile.dart';
 import '../repositories/account_repository.dart';
 import 'account_widgets.dart';
 import 'restaurant_details_screen.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -64,7 +65,7 @@ class _AccountFavoritesScreenState extends State<AccountFavoritesScreen> {
               );
             }
             if (snap.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const Skeleton(SkeletonKind.rows);
             }
             final list = snap.data!;
             if (list.isEmpty) {

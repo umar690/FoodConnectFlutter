@@ -7,6 +7,7 @@ import '../repositories/news_repository.dart';
 import '../repositories/places_repository.dart';
 import 'admin_widgets.dart';
 import 'form_widgets.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -73,7 +74,7 @@ class _AdminNewsScreenState extends State<AdminNewsScreen> {
         _load();
       });
     }
-    if (all == null) return const Center(child: CircularProgressIndicator());
+    if (all == null) return const Skeleton(SkeletonKind.rows);
     final posts = all.where((p) => p.isPublished == published).toList();
     return RefreshIndicator(
       onRefresh: _load,

@@ -6,6 +6,7 @@ import '../repositories/account_repository.dart';
 import '../utils/formatters.dart';
 import 'account_widgets.dart';
 import 'menu_screen.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -95,7 +96,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               );
             }
             if (snap.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const Skeleton(SkeletonKind.rows);
             }
             final orders = snap.data!;
             if (orders.isEmpty) {

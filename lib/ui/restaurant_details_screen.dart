@@ -11,6 +11,7 @@ import '../utils/share_text.dart';
 import 'favorite_button.dart';
 import 'menu_screen.dart';
 import 'restaurant_ratings.dart';
+import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -53,7 +54,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
         if (snap.hasError) {
           body = StateMessage.error(snap.error!, () => setState(_load));
         } else if (snap.connectionState != ConnectionState.done) {
-          body = const Center(child: CircularProgressIndicator());
+          body = const Skeleton(SkeletonKind.details);
         } else if (snap.data == null) {
           body = StateMessage(
             icon: Icons.restaurant,
@@ -247,7 +248,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
         future: _menu,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+            return const Skeleton(SkeletonKind.menu);
           }
           if (snap.hasError) {
             return Padding(
