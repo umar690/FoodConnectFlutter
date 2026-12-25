@@ -5,12 +5,20 @@ name: iOS unsigned IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: "Mac to build on (Intel has its own queue when the usual ones are all busy)"
+        type: choice
+        default: macos-latest
+        options:
+          - macos-latest
+          - macos-15-intel
   push:
     branches: [main]
 
 jobs:
   build-ios:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.mac || 'macos-latest' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
