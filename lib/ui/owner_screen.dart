@@ -250,7 +250,7 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
           Text(
             tr(
               'No restaurant is linked to this email yet. Register your restaurant with this email '
-              '(More → Register your restaurant), or ask City Food Cart to add this email to your listing.',
+              '(Account → Register your restaurant), or ask City Food Cart to add this email to your listing.',
             ),
           ),
         ],

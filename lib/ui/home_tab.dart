@@ -1,14 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
 import '../models/models.dart';
+import '../models/news_post.dart';
 import '../notifications/app_notifications.dart';
 import '../notifications/order_alerts.dart';
 import '../repositories/app_data.dart';
 import '../repositories/backend.dart';
 import '../repositories/data_repository.dart';
+import '../repositories/home_news.dart';
 import '../repositories/last_order.dart';
 import '../repositories/order_requests.dart';
 import '../repositories/places_repository.dart';
@@ -18,11 +21,14 @@ import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/rider_safety.dart';
 import 'app_sounds.dart';
+import 'food_art.dart';
+import 'home_promo.dart';
 import 'location_check.dart';
 import 'map_screen.dart';
 import 'menu_screen.dart';
 import 'news_screen.dart';
 import 'notifications_screen.dart';
+import 'orders_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'restaurant_list_screen.dart';
 import 'restaurant_ratings.dart';
@@ -40,6 +46,7 @@ class HomeTab extends StatelessWidget {
   static const _newLimit = 10;
   static const _dishLimit = 10;
   static const _dishMinRestaurants = 2;
+  static const _newsLimit = 4;
 
   @override
   Widget build(BuildContext context) {
@@ -51,10 +58,12 @@ class HomeTab extends StatelessWidget {
         CityRepository.instance,
         CategoryRepository.instance,
         UserLocation.instance,
+        HomeNews.instance,
       ]),
       builder: (context, _) {
         final city = SelectedCity.instance.city;
         final cityId = city?.cityId;
+        HomeNews.instance.want(cityId);
         final label = city?.cityName ?? tr('All Cities');
         final inCity = data.inCity(cityId);
         final featured = RestaurantRepository.featured(data.restaurants, cityId);
@@ -68,210 +77,362 @@ class HomeTab extends StatelessWidget {
         }
         String emptyOr(String message) => problem ?? message;
 
-        return RefreshIndicator(
-          onRefresh: data.reload,
-          child: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
-            children: [
-              _header(context, label, cityId),
-              // Your last WhatsApp order (shown for a day after sending).
-              const _LastOrderCard(),
-              SectionHeader(tr('Restaurant Categories')),
-              SizedBox(
-                height: 104,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: [
-                    for (final c in CategoryRepository.instance.activeCategories)
-                      _CategoryBubble(
-                        name: c.categoryName,
-                        imageUrl: c.categoryImage,
-                        onTap: () => RestaurantListScreen.open(context, cityId: cityId, category: c.categoryName),
-                      ),
+        final deals = HomeNews.instance.deals;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: AppColors.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+          child: ColoredBox(
+            color: AppColors.surface,
+            child: RefreshIndicator(
+              onRefresh: () => Future.wait([data.reload(), HomeNews.instance.want(cityId, refresh: true)]),
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 24),
+                children: [
+                  _header(context, label, cityId),
+                  _shortcuts(context, cityId),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                    child: Divider(height: 1, color: AppColors.outline),
+                  ),
+                  // Your last WhatsApp order (shown for a day after sending).
+                  const _LastOrderCard(),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    height: 118,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      children: [
+                        for (final c in CategoryRepository.instance.activeCategories)
+                          _CategoryBubble(
+                            name: c.categoryName,
+                            imageUrl: c.categoryImage,
+                            onTap: () => RestaurantListScreen.open(context, cityId: cityId, category: c.categoryName),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (deals.isNotEmpty) ...[
+                    SectionHeader(tr('Deals from restaurants'), onSeeAll: () => NewsScreen.open(context)),
+                    _deals(context, deals),
                   ],
-                ),
-              ),
-              SectionHeader(
-                tr('Featured Restaurants'),
-                onSeeAll: () => RestaurantListScreen.open(context, cityId: cityId),
-              ),
-              if (data.loading)
-                const Skeleton(SkeletonKind.strip)
-              else if (featured.isEmpty)
-                EmptyCard(emptyOr(trf('No featured restaurants in {city} yet.', {'city': label})))
-              else
-                _restaurantStrip(context, featured),
-              SectionHeader(tr('Popular Food Items')),
-              if (data.loading || (dishes.isEmpty && data.loadingMenus && problem == null))
-                const Skeleton(SkeletonKind.dishes)
-              else if (dishes.isEmpty)
-                EmptyCard(emptyOr(trf('Food menus from restaurants in {city} will appear here.', {'city': label})))
-              else ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                  child: Text(
-                    trf('Dishes offered by the most restaurants in {city}', {'city': label}),
-                    style: TextStyle(color: AppColors.textSecondary),
+                  SectionHeader(
+                    tr('Featured Restaurants'),
+                    onSeeAll: () => RestaurantListScreen.open(context, cityId: cityId),
                   ),
-                ),
-                SizedBox(
-                  height: 146,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    children: [for (final d in dishes) _DishCard(d, onTap: () => Shell.openSearch(context, d.name))],
+                  if (data.loading)
+                    const Skeleton(SkeletonKind.strip)
+                  else if (featured.isEmpty)
+                    EmptyCard(emptyOr(trf('No featured restaurants in {city} yet.', {'city': label})))
+                  else
+                    _restaurantStrip(context, featured),
+                  SectionHeader(tr('Popular Food Items')),
+                  if (data.loading || (dishes.isEmpty && data.loadingMenus && problem == null))
+                    const Skeleton(SkeletonKind.dishes)
+                  else if (dishes.isEmpty)
+                    EmptyCard(emptyOr(trf('Food menus from restaurants in {city} will appear here.', {'city': label})))
+                  else ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                      child: Text(
+                        trf('Dishes offered by the most restaurants in {city}', {'city': label}),
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ),
+                    SizedBox(
+                      height: TallCard.height,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        children: [
+                          for (final (i, d) in dishes.indexed)
+                            TallCard(
+                              index: i,
+                              title: d.name,
+                              subtitle:
+                                  '${DishStats.priceRange(d)}${d.estimated ? ' ${tr('(est.)')}' : ''}\n${restaurantCount(d.restaurantCount)}',
+                              picture: _CardEmoji(CategoryIcons.forMenuItem(d.name, d.section)),
+                              onTap: () => Shell.openSearch(context, d.name),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  _banner(
+                    icon: Icons.delivery_dining,
+                    title: tr('Find Food Delivery Riders'),
+                    body: tr('Contact verified local riders directly and arrange delivery yourself.'),
+                    action: tr('Find riders'),
+                    background: AppGradients.softGreen,
+                    color: AppColors.secondary,
+                    onTap: () => Shell.goTo(context, ShellTab.riders),
                   ),
-                ),
-              ],
-              _banner(
-                icon: Icons.delivery_dining,
-                title: tr('Find Food Delivery Riders'),
-                body: tr('Contact verified local riders directly and arrange delivery yourself.'),
-                action: tr('Find riders'),
-                background: AppGradients.softGreen,
-                color: AppColors.secondary,
-                onTap: () => Shell.goTo(context, ShellTab.riders),
-              ),
-              SectionHeader(
-                tr('Newly Registered Restaurants'),
-                onSeeAll: () => RestaurantListScreen.open(context, cityId: cityId),
-              ),
-              if (data.loading)
-                const Skeleton(SkeletonKind.strip)
-              else if (newest.isEmpty)
-                EmptyCard(emptyOr(trf('No restaurants registered in {city} yet.', {'city': label})))
-              else
-                _restaurantStrip(context, newest),
-              _banner(
-                icon: Icons.storefront,
-                title: tr('Own a restaurant?'),
-                body: tr('List your restaurant and menu on City Food Cart for free.'),
-                action: tr('Register restaurant'),
-                background: AppGradients.soft,
-                color: AppColors.primaryDark,
-                onTap: () => RestaurantRegistrationScreen.open(context),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: FilledButton.icon(
-                  onPressed: () => RestaurantListScreen.open(context, cityId: cityId),
-                  icon: const Icon(Icons.restaurant),
-                  label: OneLineText(
-                    inCity.isEmpty
-                        ? tr('Browse restaurants')
-                        : trn(inCity.length, 'Browse 1 restaurant', 'Browse {n} restaurants'),
+                  SectionHeader(
+                    tr('Newly Registered Restaurants'),
+                    onSeeAll: () => RestaurantListScreen.open(context, cityId: cityId),
                   ),
-                ),
+                  if (data.loading)
+                    const Skeleton(SkeletonKind.strip)
+                  else if (newest.isEmpty)
+                    EmptyCard(emptyOr(trf('No restaurants registered in {city} yet.', {'city': label})))
+                  else
+                    _restaurantStrip(context, newest),
+                  _banner(
+                    icon: Icons.storefront,
+                    title: tr('Own a restaurant?'),
+                    body: tr('List your restaurant and menu on City Food Cart for free.'),
+                    action: tr('Register restaurant'),
+                    background: AppGradients.soft,
+                    color: AppColors.primaryDark,
+                    onTap: () => RestaurantRegistrationScreen.open(context),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: FilledButton.icon(
+                      onPressed: () => RestaurantListScreen.open(context, cityId: cityId),
+                      icon: const Icon(Icons.restaurant),
+                      label: OneLineText(
+                        inCity.isEmpty
+                            ? tr('Browse restaurants')
+                            : trn(inCity.length, 'Browse 1 restaurant', 'Browse {n} restaurants'),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         );
       },
     );
   }
 
+  /// The soft colored top: city, bell, search, sliding banners, then the page's rounded top edge.
   Widget _header(BuildContext context, String label, String? cityId) => Container(
-    decoration: BoxDecoration(
-      gradient: AppGradients.header,
-      borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
-    ),
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
+    decoration: BoxDecoration(gradient: AppGradients.soft),
+    padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 6),
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          UserLocation.instance.checking ? tr('Finding your location…') : tr('Showing restaurants in'),
-          style: const TextStyle(color: Colors.white70),
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                button: true,
-                hint: tr('Check my location again'),
-                child: InkWell(
-                  onTap: UserLocation.instance.checking ? null : () => checkUserCity(context),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.place, color: Colors.white),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          label,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
-                        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 8, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  hint: tr('Choose your city'),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: UserLocation.instance.checking ? null : () => pickCity(context),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.place, size: 22, color: AppColors.primary),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: AppColors.textPrimary,
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              if (UserLocation.instance.checking)
+                                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                              else
+                                // The "down" arrow (turned, so it's an icon every installed app has).
+                                Directionality(
+                                  textDirection: TextDirection.ltr,
+                                  child: RotatedBox(
+                                    quarterTurns: 1,
+                                    child: Icon(Icons.chevron_right, size: 24, color: AppColors.textPrimary),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          Text(
+                            UserLocation.instance.checking
+                                ? tr('Finding your location…')
+                                : tr('Showing restaurants in this city'),
+                            style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      UserLocation.instance.checking
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Icon(Icons.my_location, color: Colors.white, size: 20),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            // Notifications, with a dot while there are unread ones.
-            ListenableBuilder(
-              listenable: AppNotifications.instance..load(),
-              builder: (context, _) {
-                final unread = AppNotifications.instance.unreadCount;
-                return IconButton(
-                  tooltip: unread > 0 ? trf('Notifications, {n} unread', {'n': unread}) : tr('Notifications'),
-                  style: IconButton.styleFrom(backgroundColor: Colors.white24),
-                  onPressed: () => NotificationsScreen.open(context),
-                  icon: Badge(
-                    isLabelVisible: unread > 0,
-                    smallSize: 9,
-                    backgroundColor: Colors.redAccent,
-                    child: const Icon(Icons.notifications_none, color: Colors.white),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(width: 8),
-            // News & deals (moved off the bottom bar, as on Android).
-            IconButton(
-              tooltip: tr('News & deals'),
-              style: IconButton.styleFrom(backgroundColor: Colors.white24),
-              onPressed: () => NewsScreen.open(context),
-              icon: const Icon(Icons.newspaper, color: Colors.white),
-            ),
-            const SizedBox(width: 8),
-            FilledButton.tonalIcon(
-              style: plainButtonStyle(Colors.white, foreground: AppColors.palette.deep),
-              onPressed: () => MapScreen.open(context, cityId),
-              icon: const Icon(Icons.map_outlined, size: 18),
-              label: OneLineText(tr('Map')),
-            ),
-          ],
+              // Notifications, with a dot while there are unread ones.
+              ListenableBuilder(
+                listenable: AppNotifications.instance..load(),
+                builder: (context, _) {
+                  final unread = AppNotifications.instance.unreadCount;
+                  return IconButton(
+                    tooltip: unread > 0 ? trf('Notifications, {n} unread', {'n': unread}) : tr('Notifications'),
+                    onPressed: () => NotificationsScreen.open(context),
+                    icon: Badge(
+                      isLabelVisible: unread > 0,
+                      smallSize: 9,
+                      backgroundColor: Colors.redAccent,
+                      child: Icon(Icons.notifications_none, size: 26, color: AppColors.textPrimary),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
-        Material(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => Shell.openSearch(context, null),
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(
-                children: [
-                  Icon(Icons.search, color: AppColors.textSecondary),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(tr('Search restaurants or food…'), style: TextStyle(color: AppColors.textSecondary)),
-                  ),
-                ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Material(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(26),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(26),
+              onTap: () => Shell.openSearch(context, null),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                child: Row(
+                  children: [
+                    Icon(Icons.search, color: AppColors.textPrimary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        tr('Search restaurants or food…'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 15, color: AppColors.textSecondary),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
+        PromoSlider(_slides(context, cityId)),
+        Container(
+          height: 22,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// Published news first, then what the app itself offers. No made-up discounts.
+  List<PromoSlide> _slides(BuildContext context, String? cityId) {
+    Widget emoji(String e) => ExcludeSemantics(
+      child: MediaQuery.withNoTextScaling(child: Text(e, style: const TextStyle(fontSize: 84))),
+    );
+    return [
+      for (final p in HomeNews.instance.announcements.take(_newsLimit))
+        PromoSlide(
+          title: p.title,
+          action: tr('Read more'),
+          picture: notBlank(p.imageUrl)
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Image.network(
+                    p.imageUrl!,
+                    width: 128,
+                    height: 128,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => emoji('📣'),
+                  ),
+                )
+              : emoji('📣'),
+          onTap: () => NewsScreen.open(context),
+        ),
+      PromoSlide(
+        title: tr('Hungry? Order from restaurants near you'),
+        action: tr('Order now'),
+        picture: const FoodArt(FoodArt.cart, size: 132),
+        onTap: () => RestaurantListScreen.open(context, cityId: cityId),
+      ),
+      PromoSlide(
+        title: tr('Need a rider? Find one in your city'),
+        action: tr('Find riders'),
+        picture: emoji('🛵'),
+        onTap: () => Shell.goTo(context, ShellTab.riders),
+      ),
+      PromoSlide(
+        title: tr('Own a restaurant? List your menu for free'),
+        action: tr('Register restaurant'),
+        picture: emoji('🏪'),
+        onTap: () => RestaurantRegistrationScreen.open(context),
+      ),
+    ];
+  }
+
+  /// Round-cornered pictures with a label: the app's main places.
+  Widget _shortcuts(BuildContext context, String? cityId) {
+    Widget one(String emoji, String label, VoidCallback onTap) => InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: SizedBox(
+        width: 78,
+        child: Column(
+          children: [
+            ExcludeSemantics(
+              child: MediaQuery.withNoTextScaling(child: Text(emoji, style: const TextStyle(fontSize: 34))),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12.5, height: 1.2, color: AppColors.textPrimary),
+            ),
+          ],
+        ),
+      ),
+    );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          one('🏷️', tr('News & deals'), () => NewsScreen.open(context)),
+          one('🍽️', tr('Restaurants'), () => RestaurantListScreen.open(context, cityId: cityId)),
+          one('🛵', tr('Riders'), () => Shell.goTo(context, ShellTab.riders)),
+          one('🗺️', tr('Map'), () => MapScreen.open(context, cityId)),
+          one('🧾', tr('My orders'), () => OrdersScreen.open(context)),
+        ],
+      ),
+    );
+  }
+
+  /// Deals sent by restaurants (published by the administrator).
+  Widget _deals(BuildContext context, List<NewsPost> deals) => SizedBox(
+    height: TallCard.height,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      children: [
+        for (final (i, d) in deals.indexed)
+          TallCard(
+            index: i,
+            title: d.title,
+            subtitle: d.restaurantName ?? '',
+            picture: notBlank(d.imageUrl)
+                ? Image.network(d.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const _CardEmoji('🏷️'))
+                : const _CardEmoji('🏷️'),
+            onTap: () => RestaurantDetailsScreen.open(context, d.restaurantId!),
+          ),
       ],
     ),
   );
@@ -335,84 +496,61 @@ class _CategoryBubble extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    borderRadius: BorderRadius.circular(12),
-    onTap: onTap,
-    child: SizedBox(
-      width: 82,
-      child: Column(
-        children: [
-          Container(
-            width: 60,
-            height: 60,
-            alignment: Alignment.center,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(gradient: AppGradients.soft, shape: BoxShape.circle),
-            // The admin's category picture when set, otherwise the emoji.
-            child: notBlank(imageUrl)
-                ? Image.network(
-                    imageUrl!,
-                    width: 60,
-                    height: 60,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) =>
-                        Text(CategoryIcons.forCategory(name), style: const TextStyle(fontSize: 28)),
-                  )
-                : Text(CategoryIcons.forCategory(name), style: const TextStyle(fontSize: 28)),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _DishCard extends StatelessWidget {
-  const _DishCard(this.dish, {required this.onTap});
-
-  final DishSummary dish;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 170,
-    child: Card(
-      margin: const EdgeInsetsDirectional.fromSTEB(4, 4, 8, 8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(CategoryIcons.forMenuItem(dish.name, dish.section), style: const TextStyle(fontSize: 26)),
-              const SizedBox(height: 4),
-              Text(
-                dish.name,
-                maxLines: 1,
+  Widget build(BuildContext context) {
+    final emoji = MediaQuery.withNoTextScaling(
+      child: Text(CategoryIcons.forCategory(name), style: const TextStyle(fontSize: 36)),
+    );
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: SizedBox(
+        width: 88,
+        child: Column(
+          children: [
+            Container(
+              width: 74,
+              height: 74,
+              alignment: Alignment.center,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                border: Border.all(color: AppColors.outline),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              // The admin's category picture when set, otherwise the emoji.
+              child: notBlank(imageUrl)
+                  ? Image.network(imageUrl!, width: 74, height: 74, fit: BoxFit.cover, errorBuilder: (_, _, _) => emoji)
+                  : emoji,
+            ),
+            const SizedBox(height: 6),
+            MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.2,
+              child: Text(
+                name,
+                textAlign: TextAlign.center,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: TextStyle(fontSize: 12.5, height: 1.2, color: AppColors.textPrimary),
               ),
-              Text(
-                restaurantCount(dish.restaurantCount),
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-              ),
-              Text(
-                '${DishStats.priceRange(dish)}${dish.estimated ? ' ${tr('(est.)')}' : ''}',
-                style: TextStyle(fontSize: 12.5, color: AppColors.primaryDark, fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+/// The large emoji at the bottom of a tall card.
+class _CardEmoji extends StatelessWidget {
+  const _CardEmoji(this.emoji);
+
+  final String emoji;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
+      child: FittedBox(child: Text(emoji, style: const TextStyle(fontSize: 64))),
     ),
   );
 }

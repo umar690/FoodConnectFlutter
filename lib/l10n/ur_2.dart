@@ -150,9 +150,9 @@ const Map<String, String> urPart2 = {
   'Your details are updated': 'آپ کی تفصیلات اپ ڈیٹ ہو گئیں',
   'Registration submitted': 'رجسٹریشن بھیج دی گئی',
   'Thank you! Your profile will appear in the rider directory after City Food Cart '
-          'verifies it. You can hide or delete it any time from More → My Rider Profile.':
+          'verifies it. You can hide or delete it any time from Account → My Rider Profile.':
       'شکریہ! City Food Cart کی تصدیق کے بعد آپ کی پروفائل رائیڈر ڈائریکٹری میں نظر آئے گی۔ آپ اسے کبھی بھی '
-          'مزید → میری رائیڈر پروفائل سے چھپا یا ڈیلیٹ کر سکتے ہیں۔',
+          'اکاؤنٹ → میری رائیڈر پروفائل سے چھپا یا ڈیلیٹ کر سکتے ہیں۔',
   'Edit rider': 'رائیڈر میں تبدیلی',
   'Rider Registration': 'رائیڈر رجسٹریشن',
   'Update your areas, hours, vehicle and charges any time. Changing your name, phone or WhatsApp '

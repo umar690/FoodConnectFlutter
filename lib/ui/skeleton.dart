@@ -150,7 +150,7 @@ class SkeletonShapes {
     SkeletonKind.riders => 172,
     SkeletonKind.news => 124,
     SkeletonKind.strip => 240,
-    SkeletonKind.dishes => 146,
+    SkeletonKind.dishes => 190,
     SkeletonKind.grid => (w - 8) / 3 + 4,
   };
 
@@ -266,12 +266,11 @@ class SkeletonShapes {
           _bone(x + 78, y + 160, 76, 22, 11);
         }
       case SkeletonKind.dishes:
-        for (var x = 16.0; x < w; x += 170) {
-          _card(x, y + 4, 158, 134);
-          _bone(x + 12, y + 18, 32, 32, 10);
-          _bone(x + 12, y + 62, 104, 13);
-          _bone(x + 12, y + 84, 78, 10);
-          _bone(x + 12, y + 104, 90, 11);
+        for (var x = 17.0; x < w; x += 146) {
+          _card(x, y, 136, 190);
+          _bone(x + 12, y + 14, 96, 14);
+          _bone(x + 12, y + 38, 72, 10);
+          _bone(x + 34, y + 92, 68, 68, 34);
         }
       case SkeletonKind.grid:
         final cell = (w - 8) / 3;

@@ -278,7 +278,7 @@ class _RiderRegistrationScreenState extends State<RiderRegistrationScreen> {
       await showSubmitted(context,
           title: tr('Registration submitted'),
           body: tr('Thank you! Your profile will appear in the rider directory after City Food Cart '
-              'verifies it. You can hide or delete it any time from More → My Rider Profile.'));
+              'verifies it. You can hide or delete it any time from Account → My Rider Profile.'));
     } on AlreadyRegisteredException catch (e) {
       // One rider profile per person: this login already has one, so open it instead.
       await MyRegistrations.instance.setRiderId(e.riderId);

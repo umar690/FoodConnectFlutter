@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
@@ -16,21 +17,22 @@ import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/rider_safety.dart';
 import 'app_sounds.dart';
+import 'dish_sheet.dart';
 import 'form_widgets.dart';
 import 'rider_dialogs.dart';
 import 'theme.dart';
 
-/// The "Your order" sheet: change quantities, add a delivery note, send on WhatsApp.
+/// The cart page: delivery or pick-up, quantities, the total, your details, then send on WhatsApp.
 /// Nothing is ordered or paid inside the app.
 Future<void> showOrderSheet(BuildContext context, Restaurant r) {
   final cart = OrderCarts.instance.forRestaurant(r.restaurantId);
   if (cart.isEmpty) return Future.value();
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (_) => _OrderSheet(restaurant: r, cart: cart),
+  return Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => _OrderSheet(restaurant: r, cart: cart),
+    ),
   );
 }
 
@@ -49,6 +51,11 @@ class _OrderSheetState extends State<_OrderSheet> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _address = TextEditingController();
+  final _scroll = ScrollController();
+  final _detailsKey = GlobalKey();
+
+  /// Delivered, or collected by the customer (then no address is asked or sent).
+  late bool _delivery = widget.restaurant.deliveryAvailable != false;
   bool _checked = false;
   bool _sending = false;
 
@@ -90,6 +97,7 @@ class _OrderSheetState extends State<_OrderSheet> {
 
   @override
   void dispose() {
+    _scroll.dispose();
     _note.dispose();
     _name.dispose();
     _phone.dispose();
@@ -175,13 +183,21 @@ class _OrderSheetState extends State<_OrderSheet> {
     final r = widget.restaurant;
     final c = widget.cart;
     final name = _name.text.trim(), phone = _phone.text.trim();
-    final address = _address.text.trim(), note = _note.text.trim();
+    final address = _delivery ? _address.text.trim() : '', note = _note.text.trim();
+    final pin = _delivery ? _pin : null;
     if (!CustomerContact.isValidName(name) || !CustomerContact.isValidPhone(phone)) {
       setState(() => _checked = true);
+      _showDetails();
       return;
     }
-    CustomerContact(name: name, phone: phone, address: address).save();
-    final pin = _pin;
+    // Delivery needs a place: an address or the shared location.
+    if (_delivery && address.isEmpty && pin == null) {
+      setState(() => _checked = true);
+      _showDetails();
+      return;
+    }
+    // A pick-up keeps the saved address for next time.
+    CustomerContact(name: name, phone: phone, address: _address.text.trim()).save();
     final customer = OrderCustomer(
       name: name,
       phone: phone,
@@ -255,6 +271,16 @@ class _OrderSheetState extends State<_OrderSheet> {
     if (mounted) Navigator.pop(context);
   }
 
+  /// Something is missing: bring the fields into view.
+  void _showDetails() {
+    final ctx = _detailsKey.currentContext;
+    if (ctx == null) {
+      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    } else {
+      Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 300));
+    }
+  }
+
   void _clear() {
     widget.cart.clear();
     Navigator.pop(context);
@@ -265,169 +291,393 @@ class _OrderSheetState extends State<_OrderSheet> {
     final r = widget.restaurant;
     final c = widget.cart;
     final estimated = r.menuIsSample;
-    final t = Theme.of(context).textTheme;
-    return Padding(
-      // Keep the note field and Send button above the keyboard.
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: AbsorbPointer(
-        absorbing: _sending,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
+    final gap = Container(height: 8, color: AppColors.surfaceVariant);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppColors.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: AppBar(
+          backgroundColor: AppColors.surface,
+          foregroundColor: AppColors.textPrimary,
+          leading: IconButton(
+            tooltip: tr('Close'),
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.close),
+          ),
+          titleSpacing: 4,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                tr('Your order'),
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                tr('Cart'),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
               ),
               Text(
-                trf('from {restaurant}', {'restaurant': r.restaurantName ?? ''}),
-                style: TextStyle(color: AppColors.textSecondary),
+                r.restaurantName ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.normal, color: AppColors.textSecondary),
               ),
-              const SizedBox(height: 12),
-              for (final line in c.lines) _line(t, line),
-              Divider(height: 17, color: AppColors.outline),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      estimated ? tr('Estimated total') : tr('Total'),
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
+            ],
+          ),
+          actions: [
+            IconButton(
+              tooltip: tr('Clear order'),
+              onPressed: _sending ? null : _clear,
+              icon: const Icon(Icons.delete_outline),
+            ),
+            const SizedBox(width: 4),
+          ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Divider(height: 1, color: AppColors.outline),
+          ),
+        ),
+        body: AbsorbPointer(
+          absorbing: _sending,
+          child: ListView(
+            controller: _scroll,
+            padding: EdgeInsets.zero,
+            children: [
+              Container(
+                color: AppColors.surfaceVariant,
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _deliveryOrPickup(),
+                    const SizedBox(height: 10),
+                    Text(_delivery ? _deliveryLine(r) : tr('You collect the food from the restaurant.')),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              for (final line in c.lines) _line(line),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Divider(height: 1, color: AppColors.outline),
+              ),
+              InkWell(
+                onTap: () => Navigator.pop(context),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                  child: Row(
+                    children: [
+                      Icon(Icons.add, color: AppColors.textPrimary),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          tr('Add more items'),
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    Formatters.pkr(c.total),
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary),
-                  ),
-                ],
-              ),
-              if (estimated)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    tr('Prices are estimates from a sample menu.'),
-                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                  ),
-                ),
-              const SizedBox(height: 18),
-              Text(tr('Your details'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _name,
-                maxLength: OrderRequests.maxName,
-                textCapitalization: TextCapitalization.words,
-                autofillHints: const [AutofillHints.name],
-                onChanged: (_) => _checked ? setState(() {}) : null,
-                decoration: InputDecoration(
-                  labelText: tr('Your name'),
-                  counterText: '',
-                  errorText: _checked && !CustomerContact.isValidName(_name.text) ? tr('Please type your name') : null,
                 ),
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _phone,
-                maxLength: 20,
-                keyboardType: TextInputType.phone,
-                autofillHints: const [AutofillHints.telephoneNumber],
-                onChanged: (_) => _checked ? setState(() {}) : null,
-                decoration: InputDecoration(
-                  labelText: tr('Phone number'),
-                  hintText: '0300 1234567',
-                  counterText: '',
-                  errorText: _checked && !CustomerContact.isValidPhone(_phone.text)
-                      ? tr('Please type a phone number the restaurant can call, like 0300 1234567')
-                      : null,
-                  errorMaxLines: 2,
+              gap,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Column(
+                  children: [
+                    _sum(tr('Subtotal'), Formatters.pkr(c.total)),
+                    if (_delivery) ...[const SizedBox(height: 8), _sum(tr('Delivery'), _charge(r))],
+                    if (estimated)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            tr('Prices are estimates from a sample menu.'),
+                            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _address,
-                maxLength: OrderRequests.maxAddress,
-                minLines: 1,
-                maxLines: 3,
-                keyboardType: TextInputType.streetAddress,
-                textCapitalization: TextCapitalization.sentences,
-                autofillHints: const [AutofillHints.fullStreetAddress],
-                decoration: InputDecoration(
-                  labelText: tr('Delivery address (optional)'),
-                  helperText: tr('House, street, area, nearby landmark. Leave empty to pick up.'),
-                  helperMaxLines: 2,
-                  counterText: '',
-                ),
-              ),
-              const SizedBox(height: 10),
-              _pinBox(),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _note,
-                maxLength: OrderRequests.maxNote,
-                minLines: 1,
-                maxLines: 3,
-                keyboardType: TextInputType.multiline,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(labelText: tr('Note for the restaurant (optional)'), counterText: ''),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                tr(
-                  '🔒 Your name, phone, address and location go only to this restaurant and the rider who brings your '
-                  'order. All but the location are saved on this phone for your next order.',
-                ),
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                tr(
-                  'WhatsApp opens with your order written for you. Check it, then tap send. The restaurant confirms '
-                  'the final price and delivery. You pay them directly.',
-                ),
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 14),
-              FilledButton.icon(
-                style: gradientButtonStyle(AppGradients.rider),
-                onPressed: _locating ? null : _send,
-                icon: const Icon(Icons.chat),
-                label: OneLineText(_sending ? tr('Sending…') : tr('Send order on WhatsApp')),
-              ),
-              TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
-                onPressed: _clear,
-                icon: const Icon(Icons.delete_outline),
-                label: OneLineText(tr('Clear order')),
+              gap,
+              Padding(
+                key: _detailsKey,
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _details(context)),
               ),
             ],
           ),
         ),
+        bottomNavigationBar: _bottom(estimated),
       ),
     );
   }
 
-  Widget _line(TextTheme t, CartLine line) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      children: [
-        Expanded(child: Text(line.item.itemName ?? '', style: t.bodyLarge)),
-        CartStepper(
-          quantity: line.quantity,
-          itemName: line.item.itemName,
-          onMinus: () => _change(line.item, -1),
-          onPlus: () => _change(line.item, 1),
+  /// Two halves of a pill; the chosen one is white.
+  Widget _deliveryOrPickup() {
+    Widget half(IconData icon, String label, bool delivery) {
+      final on = _delivery == delivery;
+      return Expanded(
+        child: Semantics(
+          selected: on,
+          button: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _delivery = delivery),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              height: 44,
+              decoration: BoxDecoration(
+                color: on ? AppColors.surface : Colors.transparent,
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: on ? const [BoxShadow(color: Color(0x22000000), blurRadius: 5)] : null,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 21, color: AppColors.textPrimary),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: OneLineText(
+                      label,
+                      style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-        SizedBox(
-          width: 92,
-          child: Text(
-            Formatters.pkr(line.total),
-            textAlign: TextAlign.end,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: AppColors.outline, borderRadius: BorderRadius.circular(25)),
+      child: Row(
+        children: [
+          half(Icons.two_wheeler, tr('Delivery'), true),
+          half(Icons.storefront_outlined, tr('Pick-up'), false),
+        ],
+      ),
+    );
+  }
+
+  static String _deliveryLine(Restaurant r) => r.deliveryAvailable == null
+      ? tr('Ask the restaurant whether they deliver')
+      : r.isDeliveryConfirmed
+      ? tr('The restaurant tells you the delivery time.')
+      : tr('This restaurant says it doesn’t deliver. Choose pick-up, or ask them.');
+
+  static String _charge(Restaurant r) {
+    final c = r.isDeliveryConfirmed ? r.deliveryCharges : null;
+    return c == null
+        ? tr('Ask the restaurant')
+        : c == 0
+        ? tr('Free')
+        : Formatters.pkr(c);
+  }
+
+  Widget _sum(String label, String value) => Row(
+    children: [
+      Expanded(
+        child: Text(label, style: TextStyle(color: AppColors.textPrimary)),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Text(
+          value,
+          textAlign: TextAlign.end,
+          style: TextStyle(color: AppColors.textPrimary),
+        ),
+      ),
+    ],
+  );
+
+  Widget _bottom(bool estimated) => Container(
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 12, offset: Offset(0, -3))],
+    ),
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      text: estimated ? tr('Estimated total') : tr('Total'),
+                      children: [
+                        if (_delivery && _charge(widget.restaurant) != tr('Free'))
+                          TextSpan(
+                            text: ' ${tr('(without delivery)')}',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.normal,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                      ],
+                    ),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                  ),
+                ),
+                Text(
+                  Formatters.pkr(widget.cart.total),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.primaryDark),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              style: gradientButtonStyle(AppGradients.rider, minimumSize: const Size.fromHeight(50)),
+              onPressed: _locating || _sending ? null : _send,
+              icon: const Icon(Icons.chat),
+              label: OneLineText(_sending ? tr('Sending…') : tr('Send order on WhatsApp')),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _line(CartLine line) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 64,
+          height: 64,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.outline),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: DishPicture(line.item, emojiSize: 28),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                line.item.itemName ?? '',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  CartStepper(
+                    quantity: line.quantity,
+                    itemName: line.item.itemName,
+                    onMinus: () => _change(line.item, -1),
+                    onPlus: () => _change(line.item, 1),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      Formatters.pkr(line.total),
+                      textAlign: TextAlign.end,
+                      style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ],
     ),
   );
+
+  List<Widget> _details(BuildContext context) => [
+    Text(tr('Your details'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+    const SizedBox(height: 8),
+    TextField(
+      controller: _name,
+      maxLength: OrderRequests.maxName,
+      textCapitalization: TextCapitalization.words,
+      autofillHints: const [AutofillHints.name],
+      onChanged: (_) => _checked ? setState(() {}) : null,
+      decoration: InputDecoration(
+        labelText: tr('Your name'),
+        counterText: '',
+        errorText: _checked && !CustomerContact.isValidName(_name.text) ? tr('Please type your name') : null,
+      ),
+    ),
+    const SizedBox(height: 10),
+    TextField(
+      controller: _phone,
+      maxLength: 20,
+      keyboardType: TextInputType.phone,
+      autofillHints: const [AutofillHints.telephoneNumber],
+      onChanged: (_) => _checked ? setState(() {}) : null,
+      decoration: InputDecoration(
+        labelText: tr('Phone number'),
+        hintText: '0300 1234567',
+        counterText: '',
+        errorText: _checked && !CustomerContact.isValidPhone(_phone.text)
+            ? tr('Please type a phone number the restaurant can call, like 0300 1234567')
+            : null,
+        errorMaxLines: 2,
+      ),
+    ),
+    const SizedBox(height: 10),
+    if (_delivery) ...[
+      TextField(
+        controller: _address,
+        onChanged: (_) => _checked ? setState(() {}) : null,
+        maxLength: OrderRequests.maxAddress,
+        minLines: 1,
+        maxLines: 3,
+        keyboardType: TextInputType.streetAddress,
+        textCapitalization: TextCapitalization.sentences,
+        autofillHints: const [AutofillHints.fullStreetAddress],
+        decoration: InputDecoration(
+          labelText: tr('Delivery address'),
+          helperText: tr('House, street, area, nearby landmark'),
+          errorText: _checked && _address.text.trim().isEmpty && _pin == null
+              ? tr('Type your address, or share your exact location')
+              : null,
+          helperMaxLines: 2,
+          counterText: '',
+        ),
+      ),
+      const SizedBox(height: 10),
+      _pinBox(),
+      const SizedBox(height: 12),
+    ],
+    TextField(
+      controller: _note,
+      maxLength: OrderRequests.maxNote,
+      minLines: 1,
+      maxLines: 3,
+      keyboardType: TextInputType.multiline,
+      textCapitalization: TextCapitalization.sentences,
+      decoration: InputDecoration(labelText: tr('Note for the restaurant (optional)'), counterText: ''),
+    ),
+    const SizedBox(height: 4),
+    Text(
+      tr(
+        '🔒 Your name, phone, address and location go only to this restaurant and the rider who brings your '
+        'order. All but the location are saved on this phone for your next order.',
+      ),
+      style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+    ),
+    const SizedBox(height: 10),
+    Text(
+      tr(
+        'WhatsApp opens with your order written for you. Check it, then tap send. The restaurant confirms '
+        'the final price and delivery. You pay them directly.',
+      ),
+      style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+    ),
+  ];
 }
 
 /// The "- 2 +" control used on dishes and in the order sheet.
@@ -458,7 +708,7 @@ class CartStepper extends StatelessWidget {
           tooltip: tr('Remove one'),
           visualDensity: VisualDensity.compact,
           onPressed: onMinus,
-          icon: Icon(Icons.remove, size: 18, color: AppColors.primary),
+          icon: Icon(quantity == 1 ? Icons.delete_outline : Icons.remove, size: 18, color: AppColors.primary),
         ),
         Semantics(
           label: trf('{n} of {item} in your order', {'n': quantity, 'item': itemName ?? ''}),

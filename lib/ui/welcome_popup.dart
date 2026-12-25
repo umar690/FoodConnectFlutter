@@ -19,11 +19,11 @@ class WelcomePopup {
   static final _shown = <AppMode>{};
 
   /// Widget tests and "already shown since the app opened" skip it.
-  static bool get _skip => kIsWeb ? false : Platform.environment.containsKey('FLUTTER_TEST');
+  static bool get inTests => kIsWeb ? false : Platform.environment.containsKey('FLUTTER_TEST');
 
   /// Shows the welcome for [mode] once per app open; completes when it is closed.
   static Future<void> showOnce(BuildContext context, AppMode mode, {String name = ''}) async {
-    if (_skip || !_shown.add(mode) || !context.mounted) return;
+    if (inTests || !_shown.add(mode) || !context.mounted) return;
     AppSounds.welcome();
     await show(context, mode, name: name);
   }

@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../repositories/backend.dart';
 import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
+import 'home_promo.dart';
 import 'theme.dart';
 
 bool notBlank(String? s) => s != null && s.trim().isNotEmpty;
@@ -213,7 +214,7 @@ class RestaurantCompactCard extends StatelessWidget {
   }
 }
 
-/// Section title with an optional "See all" link.
+/// Section title with an optional round "See all" arrow.
 class SectionHeader extends StatelessWidget {
   const SectionHeader(this.title, {super.key, this.onSeeAll});
 
@@ -226,8 +227,8 @@ class SectionHeader extends StatelessWidget {
         child: Row(children: [
           Expanded(
               child: Text(title,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary))),
-          if (onSeeAll != null) TextButton(onPressed: onSeeAll, child: OneLineText(tr('See all'))),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textPrimary))),
+          if (onSeeAll != null) IconButton(tooltip: tr('See all'), onPressed: onSeeAll, icon: const RoundChevron()),
         ]),
       );
 }

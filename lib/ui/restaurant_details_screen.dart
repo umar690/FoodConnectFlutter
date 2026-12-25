@@ -15,13 +15,17 @@ import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// One restaurant: photos, information, contact buttons and the first dishes of its menu.
+/// A restaurant's information: address, timings, delivery, reviews and contact buttons.
 class RestaurantDetailsScreen extends StatefulWidget {
   const RestaurantDetailsScreen({super.key, required this.restaurantId});
 
   final String restaurantId;
 
-  static Future<void> open(BuildContext context, String restaurantId) => Navigator.push(
+  /// Opens the restaurant: its page with the menu ([MenuScreen]).
+  static Future<void> open(BuildContext context, String restaurantId) => MenuScreen.open(context, restaurantId);
+
+  /// Opens this information page (the "i" on the restaurant's page).
+  static Future<void> openInfo(BuildContext context, String restaurantId) => Navigator.push(
       context, MaterialPageRoute(builder: (_) => RestaurantDetailsScreen(restaurantId: restaurantId)));
 
   @override
@@ -29,10 +33,7 @@ class RestaurantDetailsScreen extends StatefulWidget {
 }
 
 class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
-  static const _previewCount = 4;
-
   late Future<Restaurant?> _restaurant;
-  late Future<List<MenuItem>> _menu;
 
   @override
   void initState() {
@@ -42,7 +43,6 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
 
   void _load() {
     _restaurant = RestaurantRepository.instance.restaurant(widget.restaurantId);
-    _menu = MenuRepository.instance.menu(widget.restaurantId);
   }
 
   @override
@@ -156,11 +156,9 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
               Text(r.description!, style: TextStyle(color: AppColors.textSecondary, height: 1.4)),
             ],
             RestaurantReviewsSection(r.restaurantId),
-            SectionHeaderPadless(tr('Food Menu')),
           ]),
         ),
       ),
-      SliverToBoxAdapter(child: _menuPreview(r)),
       SliverToBoxAdapter(
         child: SafeArea(
           top: false,
@@ -244,57 +242,6 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     return '${tr('Delivery available')}\n$charges';
   }
 
-  Widget _menuPreview(Restaurant r) => FutureBuilder<List<MenuItem>>(
-        future: _menu,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) {
-            return const Skeleton(SkeletonKind.menu);
-          }
-          if (snap.hasError) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(children: [
-                Expanded(
-                    child: Text(tr('Couldn’t load the menu. Please check your internet connection.'),
-                        style: TextStyle(color: AppColors.textSecondary))),
-                TextButton(
-                  onPressed: () => setState(() => _menu = MenuRepository.instance.menu(widget.restaurantId)),
-                  child: OneLineText(tr('Retry')),
-                ),
-              ]),
-            );
-          }
-          final items = snap.data ?? const [];
-          if (items.isEmpty) {
-            return EmptyCard(tr(
-                'This restaurant hasn’t added its menu yet. Call or WhatsApp them to ask what’s available.'));
-          }
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (r.menuIsSample)
-              Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
-                child: Text(tr('Sample menu · estimated prices'),
-                    style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
-              ),
-            for (final item in items.take(_previewCount))
-              MenuItemTile(
-                item,
-                showAvailability: !r.menuIsSample,
-                onAsk: r.hasWhatsapp
-                    ? () => Contact.whatsApp(context, r.whatsappNumber, Contact.itemMessage(item.itemName))
-                    : null,
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: FilledButton.tonalIcon(
-                onPressed: () => MenuScreen.open(context, r.restaurantId),
-                icon: const Icon(Icons.menu_book_outlined),
-                label: OneLineText(trn(items.length, 'View full menu (1 item)', 'View full menu ({n} items)')),
-              ),
-            ),
-          ]);
-        },
-      );
 }
 
 /// Section title inside already-padded content.

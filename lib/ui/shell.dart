@@ -6,11 +6,11 @@ import '../notifications/update_checks.dart';
 import '../repositories/account_repository.dart';
 import '../repositories/app_data.dart';
 import '../repositories/order_cart.dart';
+import 'account_screen.dart';
 import 'cart_tab.dart';
 import 'home_tab.dart';
 import 'location_check.dart';
 import 'mode_switch.dart';
-import 'more_tab.dart';
 import 'offline_banner.dart';
 import 'profile_tab.dart';
 import 'rider_order_popup.dart';
@@ -19,9 +19,9 @@ import 'search_tab.dart';
 import 'theme.dart';
 import 'welcome_popup.dart';
 
-enum ShellTab { home, search, riders, cart, profile, more }
+enum ShellTab { home, riders, search, cart, profile }
 
-/// The main tabs (Home, Search, Riders, Cart, Profile, More; Profile sits after Cart as on Android).
+/// The main tabs (Home, Riders, Search, Cart, Account), in the same order as on Android.
 /// Any screen can switch tab or open Search through [Shell].
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -41,8 +41,7 @@ class MainShellState extends State<MainShell> {
         ShellTab.search => tr('Search'),
         ShellTab.riders => tr('Delivery Riders'),
         ShellTab.cart => tr('My Cart'),
-        ShellTab.profile => tr('Profile'),
-        ShellTab.more => tr('More'),
+        ShellTab.profile => tr('Account'),
       };
 
   @override
@@ -55,7 +54,8 @@ class MainShellState extends State<MainShell> {
     // Then, once, ask to allow notifications (as on Android, after the city check).
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await WelcomePopup.showOnce(context, AppMode.customer);
+      // The very first time: the welcome page (log in, or skip). After that, the greeting.
+      if (!await FirstWelcome.show(context) && mounted) await WelcomePopup.showOnce(context, AppMode.customer);
       if (!mounted) return;
       await checkUserCity(context);
       if (mounted) await AppNotifications.instance.askOnce(context);
@@ -113,7 +113,10 @@ class MainShellState extends State<MainShell> {
           if (!didPop) goTo(ShellTab.home);
         },
         child: Scaffold(
-          appBar: GradientAppBar(title: Text(_title(_tab)), scrolledUnderElevation: 0),
+          // Home and Cart have their own headers.
+          appBar: _tab == ShellTab.home || _tab == ShellTab.cart
+              ? null
+              : GradientAppBar(title: Text(_title(_tab)), scrolledUnderElevation: 0),
           body: Column(
             children: [
               Expanded(
@@ -123,11 +126,10 @@ class MainShellState extends State<MainShell> {
                   index: _tab.index,
                   children: [
                     const HomeTab(),
-                    SearchTab(query: _query, focus: _searchFocus),
                     const RidersTab(),
+                    SearchTab(query: _query, focus: _searchFocus),
                     const CartTab(),
                     const ProfileTab(),
-                    const MoreTab(),
                   ],
                 ),
                 ),
@@ -164,11 +166,11 @@ class MainShellState extends State<MainShell> {
                       icon: const Icon(Icons.home_outlined),
                       selectedIcon: const Icon(Icons.home),
                       label: tr('Home')),
-                  NavigationDestination(icon: const Icon(Icons.search), label: tr('Search')),
                   NavigationDestination(
                       icon: const Icon(Icons.delivery_dining_outlined),
                       selectedIcon: const Icon(Icons.delivery_dining),
                       label: tr('Riders')),
+                  NavigationDestination(icon: const Icon(Icons.search), label: tr('Search')),
                   NavigationDestination(
                       icon: cartIcon(Icons.shopping_cart_outlined),
                       selectedIcon: cartIcon(Icons.shopping_cart),
@@ -177,8 +179,7 @@ class MainShellState extends State<MainShell> {
                   NavigationDestination(
                       icon: const Icon(Icons.person_outline),
                       selectedIcon: const Icon(Icons.person),
-                      label: tr('Profile')),
-                  NavigationDestination(icon: const Icon(Icons.menu), label: tr('More')),
+                      label: tr('Account')),
                 ],
               );
             },

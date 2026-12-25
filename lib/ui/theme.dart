@@ -422,7 +422,7 @@ ThemeData buildTheme() {
       surfaceTintColor: Colors.transparent,
       elevation: 8,
       shadowColor: shadow,
-      indicatorColor: AppColors.primaryContainer,
+      indicatorColor: Colors.transparent,
       iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
           color: s.contains(WidgetState.selected) ? AppColors.primary : AppColors.navInactive)),
       labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(

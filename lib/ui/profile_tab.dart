@@ -12,6 +12,7 @@ import '../utils/formatters.dart';
 import 'account_screen.dart';
 import 'account_widgets.dart';
 import 'edit_profile_screen.dart';
+import 'more_tab.dart';
 import 'orders_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'rider_profile_screen.dart';
@@ -50,6 +51,7 @@ class _ProfileTabState extends State<ProfileTab> {
     super.initState();
     _repo.addListener(_refresh);
     ProfileTab.shown.addListener(_refresh);
+    MyRegistrations.instance.addListener(_registered);
     MyRegistrations.instance.addListener(_rebuild);
     _refresh();
   }
@@ -58,6 +60,7 @@ class _ProfileTabState extends State<ProfileTab> {
   void dispose() {
     _repo.removeListener(_refresh);
     ProfileTab.shown.removeListener(_refresh);
+    MyRegistrations.instance.removeListener(_registered);
     MyRegistrations.instance.removeListener(_rebuild);
     super.dispose();
   }
@@ -119,6 +122,11 @@ class _ProfileTabState extends State<ProfileTab> {
   }
 
   // ---- Actions ----
+
+  /// A rider or restaurant was registered (or removed) on this phone: show its row.
+  void _registered() {
+    if (mounted) setState(() {});
+  }
 
   void _openAccount() => AccountScreen.open(context);
 
@@ -330,6 +338,13 @@ class _ProfileTabState extends State<ProfileTab> {
               child: OneLineText(tr('Delete my account')),
             ),
           ],
+          const SizedBox(height: 22),
+          Text(
+            tr('More'),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+          ),
+          const SizedBox(height: 4),
+          const MoreOptions(),
         ],
       ),
     );

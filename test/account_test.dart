@@ -175,16 +175,20 @@ void main() {
       expect(find.text('Delete my account'), findsNothing);
       await tester.tap(find.text('Log in / Sign up'));
       await tester.pumpAndSettle();
-      expect(find.text('Log in or sign up'), findsOneWidget);
+      expect(find.text('Sign up or log in'), findsOneWidget);
     });
 
     testWidgets('account screen checks the email form', (tester) async {
       await tester.pumpWidget(app(const AccountScreen()));
       expect(find.text('Continue with phone'), findsOneWidget);
+      await tester.ensureVisible(find.text('Log in'));
+      await tester.pump();
       await tester.tap(find.text('Log in'));
       await tester.pump();
       expect(find.text('Enter a valid email address'), findsOneWidget);
       expect(find.text('Password must be at least 6 characters'), findsOneWidget);
+      await tester.ensureVisible(find.text('Forgot password?'));
+      await tester.pump();
       await tester.tap(find.text('Forgot password?'));
       await tester.pump();
       expect(find.text('Type your email above first'), findsOneWidget);

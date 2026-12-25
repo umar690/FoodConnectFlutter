@@ -300,7 +300,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
       await showSubmitted(context,
           title: tr('Registration submitted'),
           body: tr('Thank you! City Food Cart will review your restaurant. It appears in the app once '
-              'approved. You can check the status in More → My Restaurant Registration.'));
+              'approved. You can check the status in Account → My Restaurant Registration.'));
     } on PhotoUploadException {
       if (!mounted) return;
       setState(() => _busy = false);

@@ -88,6 +88,15 @@ class UserLocation extends ChangeNotifier {
     return city;
   }
 
+  /// Whether the next [check] will make the phone ask for location access (so the app can explain why first).
+  Future<bool> willAsk() async {
+    try {
+      return await Geolocator.isLocationServiceEnabled() && await Geolocator.checkPermission() == LocationPermission.denied;
+    } catch (_) {
+      return false; // no location on this device
+    }
+  }
+
   Future<Position?> _position() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
       problem = LocationProblem.off;

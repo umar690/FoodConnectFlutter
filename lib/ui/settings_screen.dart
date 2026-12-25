@@ -21,6 +21,8 @@ class SettingsScreen extends StatelessWidget {
   static const version = '1.1.1';
 
   static const privacyUrl = 'https://umar690.github.io/foodconnect-legal/';
+
+  static void openPrivacy(BuildContext context) => _launch(context, Uri.parse(privacyUrl), privacyUrl);
   static const supportEmail = 'cityfoodcart@gmail.com';
   static const supportSubject = 'City Food Cart support';
 

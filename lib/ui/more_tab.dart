@@ -6,14 +6,13 @@ import '../repositories/registration_repository.dart';
 import 'admin_login_screen.dart';
 import 'owner_screen.dart';
 import 'restaurant_registration_screen.dart';
-import 'rider_profile_screen.dart';
 import 'rider_registration_screen.dart';
 import 'settings_screen.dart';
 import 'theme.dart';
 
-/// Registration, the registrations made on this device, settings, administrator login and About.
-class MoreTab extends StatelessWidget {
-  const MoreTab({super.key});
+/// The "More" part of the Account tab: registration, the registrations made on this device, settings, administrator login and About.
+class MoreOptions extends StatelessWidget {
+  const MoreOptions({super.key});
 
   /// Shown under the list (see [SettingsScreen.version]).
   static const version = SettingsScreen.version;
@@ -57,7 +56,7 @@ class MoreTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget option(IconData icon, String title, String subtitle, VoidCallback onTap) => Card(
-          margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          margin: const EdgeInsets.symmetric(vertical: 5),
           child: ListTile(
             leading: GradientIconCircle(icon),
             title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -71,8 +70,7 @@ class MoreTab extends StatelessWidget {
       builder: (context, _) {
         final mine = MyRegistrations.instance;
         final restaurantId = mine.restaurantId;
-        final riderId = mine.riderId;
-        return ListView(padding: const EdgeInsets.symmetric(vertical: 12), children: [
+        return Column(children: [
           option(Icons.storefront, tr('Register Your Restaurant'), tr('Submit your restaurant for approval'),
               () => RestaurantRegistrationScreen.open(context)),
           if (restaurantId != null)
@@ -80,9 +78,6 @@ class MoreTab extends StatelessWidget {
                 () => _myRestaurantStatus(context, restaurantId)),
           option(Icons.two_wheeler, tr('Register as a rider'), tr('Offer delivery services in your city'),
               () => RiderRegistrationScreen.open(context)),
-          if (riderId != null)
-            option(Icons.manage_accounts_outlined, tr('My Rider Profile'), tr('Go online, edit, hide or delete your profile'),
-                () => RiderProfileScreen.open(context, riderId)),
           option(Icons.restaurant_menu, tr('Restaurant owner login'), tr('Update your menu, prices and photos'),
               () => OwnerScreen.open(context)),
           option(Icons.settings_outlined, tr('Settings'), tr('Theme, your city, privacy and contact'),
