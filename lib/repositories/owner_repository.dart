@@ -4,7 +4,9 @@ import 'package:image_picker/image_picker.dart';
 
 import '../models/models.dart';
 import '../notifications/owner_push.dart';
+import '../utils/account_checks.dart';
 import 'backend.dart';
+import 'login_guard.dart';
 import 'registration_repository.dart' show PhotoUploadException;
 
 /// Restaurant owner logins: email checks and the fields an owner may change on their own
@@ -38,22 +40,14 @@ class OwnerAccess {
     'acceptingOrders',
   ];
 
-  static const minPassword = 6;
-
-  static final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$');
+  static const minPassword = AccountChecks.minPassword;
 
   /// Lower-case, trimmed email, or null when blank.
-  static String? normalizeEmail(String? email) {
-    final e = email?.trim().toLowerCase();
-    return e == null || e.isEmpty ? null : e;
-  }
+  static String? normalizeEmail(String? email) => AccountChecks.normalizeEmail(email);
 
-  static bool isValidEmail(String? email) {
-    final e = normalizeEmail(email);
-    return e != null && e.length <= 254 && _email.hasMatch(e);
-  }
+  static bool isValidEmail(String? email) => AccountChecks.isValidEmail(email);
 
-  static bool isValidPassword(String? password) => password != null && password.length >= minPassword;
+  static bool isValidPassword(String? password) => AccountChecks.isPossiblePassword(password);
 
   /// True if [email] is the owner login of a restaurant whose ownerEmail is [ownerEmail].
   static bool isOwner(String? ownerEmail, String? email) {
@@ -112,9 +106,10 @@ class OwnerRepository {
     return currentEmailUser;
   }
 
+  /// Five wrong passwords lock a restaurant's login ([LoginGuard]).
   Future<User> signIn(String email, String password) async {
     if (!Backend.isConfigured) throw NotConfiguredException();
-    final r = await _auth.signInWithEmailAndPassword(email: OwnerAccess.normalizeEmail(email)!, password: password);
+    final r = await LoginGuard.signIn(email, password, LoginGuard.formOwner);
     return r.user ?? (throw StateError('Sign-in failed'));
   }
 

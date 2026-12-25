@@ -7,7 +7,9 @@ import 'package:flutter/foundation.dart';
 import '../l10n/app_language.dart';
 import '../models/user_profile.dart';
 import '../notifications/owner_push.dart';
+import '../utils/account_checks.dart';
 import 'backend.dart';
+import 'login_guard.dart';
 import 'registration_repository.dart';
 
 /// Customer accounts: log in / sign up with email or phone number, plus the account's profile
@@ -27,7 +29,7 @@ class AccountRepository extends ChangeNotifier {
 
   static const users = 'Users';
   static const riderRatings = 'RiderRatings';
-  static const minPassword = 6;
+  static const minPassword = AccountChecks.minPassword;
 
   StreamSubscription<User?>? _authSub;
 
@@ -62,19 +64,11 @@ class AccountRepository extends ChangeNotifier {
 
   static bool hasPasswordLogin(User u) => u.providerData.any((i) => i.providerId == 'password');
 
-  static String? normalizeEmail(String? email) {
-    final e = (email ?? '').trim().toLowerCase();
-    return e.isEmpty ? null : e;
-  }
+  static String? normalizeEmail(String? email) => AccountChecks.normalizeEmail(email);
 
-  static final _email = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+  static bool isValidEmail(String? email) => AccountChecks.isValidEmail(email);
 
-  static bool isValidEmail(String? email) {
-    final e = normalizeEmail(email);
-    return e != null && e.length <= 254 && _email.hasMatch(e);
-  }
-
-  static bool isValidPassword(String? p) => p != null && p.length >= minPassword;
+  static bool isValidPassword(String? p) => AccountChecks.isPossiblePassword(p);
 
   void _requireFirebase() {
     if (!Backend.isConfigured) throw NotConfiguredException();
@@ -82,10 +76,11 @@ class AccountRepository extends ChangeNotifier {
 
   // ---- Log in / sign up ----
 
-  /// Logs in to an existing email account.
+  /// Logs in to an existing email account. A restaurant's login is locked after five wrong
+  /// passwords here too ([LoginGuard]).
   Future<User?> signInEmail(String email, String password) async {
     _requireFirebase();
-    final r = await FirebaseAuth.instance.signInWithEmailAndPassword(email: normalizeEmail(email)!, password: password);
+    final r = await LoginGuard.signIn(email, password, LoginGuard.formCustomer);
     notifyListeners();
     return r.user;
   }
@@ -368,6 +363,7 @@ class AccountRepository extends ChangeNotifier {
       return trf('Couldn’t save: {error}', {'error': message.isEmpty ? e.code : message});
     }
     if (e is NotConfiguredException) return tr(notConnected);
+    if (e is LoginLockedException || e is WrongPasswordException) return e.toString();
     return trf('Couldn’t save: {error}', {'error': e});
   }
 

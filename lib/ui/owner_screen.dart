@@ -6,10 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../models/news_post.dart';
+import '../repositories/account_repository.dart';
 import '../repositories/backend.dart';
+import '../repositories/login_guard.dart';
 import '../repositories/news_repository.dart';
 import '../repositories/owner_mode.dart';
 import '../repositories/owner_repository.dart';
+import '../utils/account_checks.dart';
 import 'form_widgets.dart';
 import 'owner_home.dart';
 import 'skeleton.dart';
@@ -37,9 +40,13 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
   final _repo = OwnerRepository.instance;
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _again = TextEditingController();
   _Step _step = _Step.login;
   bool _busy = false;
-  String? _error;
+
+  /// "Create owner login" was tapped: the password is typed twice.
+  bool _creating = false;
+  String? _error, _emailError, _passwordError, _againError;
   List<Restaurant>? _restaurants;
 
   @override
@@ -54,6 +61,7 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _email.dispose();
     _password.dispose();
+    _again.dispose();
     super.dispose();
   }
 
@@ -65,14 +73,29 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
 
   // ---- Sign in / create login ----
 
-  Future<void> _submit(bool create) async {
+  /// Switches the form between logging in and creating a login.
+  void _setCreating(bool creating) => setState(() {
+    _creating = creating;
+    _again.clear();
+    _error = _emailError = _passwordError = _againError = null;
+  });
+
+  Future<void> _submit() async {
     FocusScope.of(context).unfocus();
+    final create = _creating;
     final e = _email.text.trim();
     final p = _password.text;
-    if (!OwnerAccess.isValidEmail(e)) return setState(() => _error = tr('Enter a valid email address'));
-    if (!OwnerAccess.isValidPassword(p)) {
-      return setState(() => _error = trf('Password must be at least {n} characters', {'n': OwnerAccess.minPassword}));
-    }
+    setState(() {
+      _error = null;
+      _emailError = AccountChecks.emailError(e, isNew: create);
+      _passwordError = create
+          ? AccountChecks.newPasswordError(p, e)
+          : OwnerAccess.isValidPassword(p)
+          ? null
+          : trf('Password must be at least {n} characters', {'n': OwnerAccess.minPassword});
+      _againError = create ? AccountChecks.repeatError(p, _again.text) : null;
+    });
+    if (_emailError != null || _passwordError != null || _againError != null) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -85,7 +108,11 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
       }
       if (!mounted) return;
       _password.clear();
-      setState(() => _busy = false);
+      _again.clear();
+      setState(() {
+        _busy = false;
+        _creating = false;
+      });
       await _checkVerified(false);
     } catch (ex) {
       if (!mounted) return;
@@ -98,7 +125,8 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
 
   Future<void> _forgot() async {
     final e = _email.text.trim();
-    if (!OwnerAccess.isValidEmail(e)) return setState(() => _error = tr('Enter a valid email address'));
+    if (!OwnerAccess.isValidEmail(e)) return setState(() => _emailError = tr('Type your email above first'));
+    setState(() => _emailError = null);
     try {
       await _repo.sendPasswordReset(e);
     } catch (_) {
@@ -180,6 +208,18 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
       });
     } catch (e) {
       if (!mounted) return;
+      // Logged in another way (e.g. a saved login) while the lock is on: the rules refuse it.
+      if (isPermissionDenied(e) && await LoginGuard.isLocked(_repo.currentEmailUser?.email)) {
+        await _signOut();
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            _error = LoginGuard.lockedMessage();
+          });
+        }
+        return;
+      }
+      if (!mounted) return;
       setState(() {
         _restaurants = [];
         _busy = false;
@@ -200,19 +240,44 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
         ),
       ),
       const SizedBox(height: 16),
-      EmailField(controller: _email, outlined: true),
+      EmailField(controller: _email, outlined: true, errorText: _emailError),
       const SizedBox(height: 12),
-      PasswordField(controller: _password, outlined: true, onSubmitted: (_) => _submit(false)),
+      PasswordField(
+        controller: _password,
+        outlined: true,
+        errorText: _passwordError,
+        newPassword: _creating,
+        helperText: _creating ? tr('8 or more characters, with letters and numbers') : null,
+        textInputAction: _creating ? TextInputAction.next : TextInputAction.done,
+        onSubmitted: _creating ? null : (_) => _submit(),
+      ),
+      if (_creating) ...[
+        const SizedBox(height: 12),
+        PasswordField(
+          controller: _again,
+          outlined: true,
+          label: tr('Type the password again'),
+          errorText: _againError,
+          newPassword: true,
+          onSubmitted: (_) => _submit(),
+        ),
+      ],
       if (_error != null)
         Padding(
           padding: const EdgeInsets.only(top: 10),
           child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ),
       const SizedBox(height: 16),
-      FilledButton(onPressed: _busy ? null : () => _submit(false), child: OneLineText(tr('Log in'))),
+      FilledButton(
+        onPressed: _busy ? null : _submit,
+        child: OneLineText(_creating ? tr('Create owner login') : tr('Log in')),
+      ),
       const SizedBox(height: 8),
-      OutlinedButton(onPressed: _busy ? null : () => _submit(true), child: OneLineText(tr('Create owner login'))),
-      TextButton(onPressed: _busy ? null : _forgot, child: OneLineText(tr('Forgot password?'))),
+      OutlinedButton(
+        onPressed: _busy ? null : () => _setCreating(!_creating),
+        child: OneLineText(_creating ? tr('I already have a login') : tr('Create owner login')),
+      ),
+      if (!_creating) TextButton(onPressed: _busy ? null : _forgot, child: OneLineText(tr('Forgot password?'))),
     ],
   );
 
@@ -311,8 +376,13 @@ String ownerStatusText(Restaurant r) {
 /// A friendly message for a failed owner sign-in or sign-up.
 String ownerAuthError(Object e) {
   if (e is NotConfiguredException) return tr('This build isn’t connected to Firebase.');
+  if (e is LoginLockedException || e is WrongPasswordException) return e.toString();
   if (e is FirebaseAuthException) {
     switch (e.code) {
+      case 'network-request-failed':
+        return tr(AccountRepository.errNetwork);
+      case 'too-many-requests':
+        return tr(AccountRepository.errTooMany);
       case 'email-already-in-use':
         return tr('This email already has a login. Use Log in, or Forgot password.');
       case 'weak-password':

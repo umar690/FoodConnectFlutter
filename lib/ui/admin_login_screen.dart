@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_language.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/backend.dart';
+import '../repositories/login_guard.dart';
 import '../repositories/owner_mode.dart';
+import '../utils/account_checks.dart';
 import 'admin_dashboard_screen.dart';
 import 'form_widgets.dart';
 import 'mode_switch.dart';
@@ -68,8 +70,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     FocusScope.of(context).unfocus();
     final email = _email.text.trim();
     final password = _password.text;
-    if (email.isEmpty || password.isEmpty) {
-      setState(() => _error = tr('Wrong email or password.'));
+    final problem = AccountChecks.emailError(email) ?? (password.isEmpty ? tr('Type your password') : null);
+    if (problem != null) {
+      setState(() => _error = problem);
       return;
     }
     setState(() {
@@ -87,6 +90,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         _busy = false;
         _error = switch (e) {
           NotAdminException() => tr('This account isn’t an administrator.'),
+          LoginLockedException() || WrongPasswordException() => e.toString(),
           NotConfiguredException() => tr('Firebase isn’t available on this device.'),
           FirebaseAuthException(code: 'invalid-credential' || 'wrong-password' || 'user-not-found' || 'invalid-email') =>
             tr('Wrong email or password.'),

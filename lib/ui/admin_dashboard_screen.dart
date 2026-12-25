@@ -5,6 +5,7 @@ import '../repositories/admin_repository.dart';
 import '../repositories/app_data.dart';
 import '../repositories/owner_mode.dart';
 import '../repositories/places_repository.dart';
+import 'admin_logins_screen.dart';
 import 'admin_news_screen.dart';
 import 'admin_places_screen.dart';
 import 'admin_restaurants_screen.dart';
@@ -222,6 +223,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final s = _stats;
     final waitingRestaurants = s?.restaurantsPending ?? 0;
     final waitingRiders = s?.ridersPending ?? 0;
+    final locked = s?.lockedLogins ?? 0;
     Widget tile(String label, int? value, VoidCallback onTap, {bool highlight = false}) => Card(
       margin: EdgeInsets.zero,
       child: InkWell(
@@ -279,7 +281,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Column(
                     children: [
-                      if (waitingRestaurants + waitingRiders == 0)
+                      if (locked > 0)
+                        waiting(
+                          Icons.lock_outline,
+                          trn(locked, '1 restaurant login is locked', '{n} restaurant logins are locked'),
+                          () => _push(const AdminLoginsScreen()),
+                        ),
+                      if (waitingRestaurants + waitingRiders + locked == 0)
                         ListTile(
                           leading: Icon(Icons.check_circle, color: AppColors.primary),
                           title: Text(tr('Nothing waiting. All caught up!')),
@@ -347,6 +355,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _heading(tr('Manage')),
             _row(Icons.add_business_outlined, tr('Add restaurant'), _addRestaurant),
             _row(Icons.newspaper, tr('News posts'), () => _push(const AdminNewsScreen())),
+            _row(Icons.lock_outline, tr('Wrong password attempts'), () => _push(const AdminLoginsScreen())),
           ],
         ),
       ),
@@ -364,6 +373,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _row(Icons.location_city_outlined, tr('Cities'), () => _push(const AdminPlacesScreen(categories: false))),
           _row(Icons.category_outlined, tr('Categories'), () => _push(const AdminPlacesScreen(categories: true))),
           _row(Icons.newspaper, tr('News posts'), () => _push(const AdminNewsScreen())),
+          _row(Icons.lock_outline, tr('Wrong password attempts'), () => _push(const AdminLoginsScreen())),
           const SizedBox(height: 20),
           Card(
             margin: EdgeInsets.zero,

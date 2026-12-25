@@ -395,6 +395,7 @@ class _EmailFieldState extends State<EmailField> {
           decoration: InputDecoration(
             labelText: widget.label ?? tr('Email'),
             errorText: widget.errorText,
+            errorMaxLines: 2,
             border: widget.outlined ? const OutlineInputBorder() : null,
           ),
         ),
@@ -434,6 +435,8 @@ class PasswordField extends StatefulWidget {
     this.enabled = true,
     this.outlined = false,
     this.newPassword = false,
+    this.helperText,
+    this.textInputAction = TextInputAction.done,
     this.onSubmitted,
   });
 
@@ -445,6 +448,8 @@ class PasswordField extends StatefulWidget {
 
   /// Sign-up: the phone may offer to save or suggest a strong password.
   final bool newPassword;
+  final String? helperText;
+  final TextInputAction textInputAction;
   final ValueChanged<String>? onSubmitted;
 
   @override
@@ -462,11 +467,14 @@ class _PasswordFieldState extends State<PasswordField> {
     autocorrect: false,
     enableSuggestions: false,
     autofillHints: [widget.newPassword ? AutofillHints.newPassword : AutofillHints.password],
-    textInputAction: TextInputAction.done,
+    textInputAction: widget.textInputAction,
     onSubmitted: widget.onSubmitted,
     decoration: InputDecoration(
       labelText: widget.label ?? tr('Password'),
+      helperText: widget.helperText,
+      helperMaxLines: 2,
       errorText: widget.errorText,
+      errorMaxLines: 3,
       border: widget.outlined ? const OutlineInputBorder() : null,
       suffixIcon: IconButton(
         tooltip: _hide ? tr('Show password') : tr('Hide password'),

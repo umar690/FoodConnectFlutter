@@ -11,6 +11,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../l10n/app_language.dart';
 import '../repositories/last_order.dart';
 import '../ui/admin_dashboard_screen.dart';
+import '../ui/admin_logins_screen.dart';
 import '../ui/admin_news_screen.dart';
 import '../ui/admin_restaurants_screen.dart';
 import '../ui/admin_riders_screen.dart';
@@ -488,6 +489,7 @@ class AppNotifications extends ChangeNotifier {
         // Owners' deals wait on the Hidden tab.
         AdminAlerts.kindDeals => const AdminNewsScreen(initialTab: 1),
         AdminAlerts.kindRiders => const AdminRidersScreen(initialTab: 0),
+        AdminAlerts.kindLogins => const AdminLoginsScreen(),
         _ => const AdminDashboardScreen(),
       };
       Navigator.push(context, MaterialPageRoute(builder: (_) => screen));

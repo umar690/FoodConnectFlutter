@@ -317,4 +317,44 @@ const Map<String, String> urPart5 = {
   'Delivery address': 'ڈیلیوری کا پتہ',
   'House, street, area, nearby landmark': 'مکان، گلی، علاقہ، قریبی نشانی',
   'Type your address, or share your exact location': 'اپنا پتہ لکھیں یا اپنی درست لوکیشن شیئر کریں',
+  // Account checks, and locking a restaurant login after 5 wrong passwords
+  'Did you mean {email}?': 'کیا آپ کا مطلب {email} ہے؟',
+  'The password can’t start or end with a space': 'پاس ورڈ خالی جگہ سے شروع یا ختم نہیں ہو سکتا',
+  'Use both letters and numbers in the password': 'پاس ورڈ میں حروف اور ہندسے دونوں استعمال کریں',
+  'This password is too easy to guess. Please choose another one.':
+      'یہ پاس ورڈ آسانی سے بوجھا جا سکتا ہے۔ براہِ کرم کوئی اور چنیں۔',
+  'The two passwords aren’t the same': 'دونوں پاس ورڈ ایک جیسے نہیں ہیں',
+  'Enter a real name (2 letters or more)': 'درست نام لکھیں (کم از کم 2 حروف)',
+  'Write the full address: house, street and area': 'مکمل پتہ لکھیں: مکان، گلی اور علاقہ',
+  '8 or more characters, with letters and numbers': '8 یا زیادہ حروف، جن میں ہندسے بھی ہوں',
+  'Type the password again': 'پاس ورڈ دوبارہ لکھیں',
+  'Type your password': 'اپنا پاس ورڈ لکھیں',
+  'I already have a login': 'میرا لاگ ان پہلے سے ہے',
+  'This restaurant login is locked after 5 wrong passwords. City Food Cart’s team can unlock it: write to cityfoodcart@gmail.com.':
+      '5 غلط پاس ورڈز کے بعد اس ریسٹورنٹ کا لاگ ان لاک ہو گیا ہے۔ City Food Cart کی ٹیم اسے کھول سکتی ہے: cityfoodcart@gmail.com پر لکھیں۔',
+  'Wrong email or password. 1 try left, then this login is locked.':
+      'Email یا پاس ورڈ غلط ہے۔ 1 کوشش باقی ہے، پھر یہ لاگ ان لاک ہو جائے گا۔',
+  'Wrong email or password. {n} tries left, then this login is locked.':
+      'Email یا پاس ورڈ غلط ہے۔ {n} کوششیں باقی ہیں، پھر یہ لاگ ان لاک ہو جائے گا۔',
+  '🔒 Restaurant login locked: 5 wrong passwords': '🔒 ریسٹورنٹ کا لاگ ان لاک: 5 غلط پاس ورڈ',
+  '🔒 {n} restaurant logins locked: 5 wrong passwords': '🔒 {n} ریسٹورنٹ لاگ ان لاک: 5 غلط پاس ورڈ',
+  '1 restaurant login is locked': '1 ریسٹورنٹ کا لاگ ان لاک ہے',
+  '{n} restaurant logins are locked': '{n} ریسٹورنٹس کے لاگ ان لاک ہیں',
+  'Wrong password attempts': 'غلط پاس ورڈ کی کوششیں',
+  'Unlock {name}?': '{name} کو کھولیں؟',
+  'Call the restaurant first and check it was really them. They can log in again straight away, and this list of attempts is removed. If they forgot the password, tell them to use “Forgot password?”.':
+      'پہلے ریسٹورنٹ کو کال کر کے تصدیق کریں کہ یہ وہی تھے۔ وہ فوراً دوبارہ لاگ ان کر سکیں گے اور کوششوں کی یہ فہرست ہٹ جائے گی۔ اگر وہ پاس ورڈ بھول گئے ہیں تو انہیں ”پاس ورڈ بھول گئے؟“ استعمال کرنے کا کہیں۔',
+  'Unlock': 'لاک کھولیں',
+  'Login unlocked': 'لاگ ان کھل گیا',
+  'A restaurant’s login locks itself after 5 wrong passwords. Logging in correctly before that clears its attempts.':
+      'ریسٹورنٹ کا لاگ ان 5 غلط پاس ورڈز کے بعد خود لاک ہو جاتا ہے۔ اس سے پہلے درست لاگ ان کرنے پر کوششیں مٹ جاتی ہیں۔',
+  'No wrong passwords. All restaurant logins are fine.': 'کوئی غلط پاس ورڈ نہیں۔ تمام ریسٹورنٹ لاگ ان ٹھیک ہیں۔',
+  'iPhone app': 'iPhone ایپ',
+  'Android app': 'Android ایپ',
+  'customer login page': 'گاہک کا لاگ ان صفحہ',
+  'administrator login page': 'ایڈمنسٹریٹر کا لاگ ان صفحہ',
+  'restaurant login page': 'ریسٹورنٹ کا لاگ ان صفحہ',
+  'Locked after 5 wrong passwords': '5 غلط پاس ورڈز کے بعد لاک',
+  '1 of 5 wrong passwords': '5 میں سے 1 غلط پاس ورڈ',
+  '{n} of 5 wrong passwords': '5 میں سے {n} غلط پاس ورڈ',
 };

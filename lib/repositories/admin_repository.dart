@@ -10,6 +10,7 @@ import '../models/models.dart';
 import '../utils/map_places_parser.dart';
 import '../utils/rider_safety.dart';
 import 'backend.dart';
+import 'login_guard.dart';
 import 'places_repository.dart';
 import 'registration_repository.dart';
 
@@ -42,6 +43,9 @@ class AdminStats {
   int ridersVerified = 0, ridersPending = 0, ridersDeactivated = 0;
   int cities = 0, categories = 0;
   bool starterImported = false;
+
+  /// Restaurant logins locked after five wrong passwords.
+  int lockedLogins = 0;
 }
 
 enum RiderTab { pending, verified, deactivated }
@@ -116,10 +120,24 @@ class AdminRepository {
     return user != null && !user.isAnonymous ? user : null;
   }
 
+  /// Wrong passwords for a restaurant's login count towards its lock here too ([LoginGuard]). An
+  /// administrator can always log in, or nobody could unlock anything; anyone else gets the same
+  /// "locked" answer whether the password was right or not.
   Future<User> signIn(String email, String password) async {
     if (!Backend.isConfigured) throw NotConfiguredException();
     final auth = FirebaseAuth.instance;
-    final result = await auth.signInWithEmailAndPassword(email: email.trim(), password: password);
+    if (await LoginGuard.isLocked(email)) {
+      try {
+        final r = await auth.signInWithEmailAndPassword(email: email.trim(), password: password);
+        final user = r.user;
+        if (user != null && await _isAdmin(user)) return user;
+        await auth.signOut();
+      } on FirebaseAuthException catch (e) {
+        if (!LoginGuard.isWrongPassword(e.code)) rethrow;
+      }
+      throw LoginLockedException();
+    }
+    final result = await LoginGuard.signIn(email, password, LoginGuard.formAdmin);
     final user = result.user;
     if (user == null) throw StateError('Sign-in failed');
     bool admin;
@@ -208,6 +226,11 @@ class AdminRepository {
       count(_db.collection(Backend.cities)),
       count(_db.collection(Backend.categories)),
     ]);
+    // Locked logins are optional too: the rules for them may not be live yet.
+    var lockedLogins = 0;
+    try {
+      lockedLogins = (await LoginGuard.locked()).length;
+    } catch (_) {}
     // Config is optional: a failure means "not imported".
     DocumentSnapshot<Map<String, dynamic>>? config;
     try {
@@ -226,6 +249,7 @@ class AdminRepository {
     s.menuItems = c[6];
     s.cities = c[7];
     s.categories = c[8];
+    s.lockedLogins = lockedLogins;
     s.starterImported = config?.data()?[Backend.starterImportedField] == true;
     // Without the Config flag, restaurants already in Firestore mean an import ran before.
     if (!s.starterImported && config == null) s.starterImported = c[0] > 0;

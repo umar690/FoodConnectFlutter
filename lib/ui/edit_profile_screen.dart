@@ -7,6 +7,7 @@ import '../l10n/app_language.dart';
 import '../models/user_profile.dart';
 import '../repositories/account_repository.dart';
 import '../repositories/places_repository.dart';
+import '../utils/account_checks.dart';
 import '../utils/formatters.dart';
 import 'account_widgets.dart';
 import 'theme.dart';
@@ -132,9 +133,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     });
   }
 
+  String? _nameError;
+
   Future<void> _save() async {
     final p = _profile;
     if (p == null) return;
+    setState(() => _nameError = AccountChecks.nameError(_name.text));
+    if (_nameError != null) return;
     p
       ..name = _name.text
       ..bio = _bio.text
@@ -194,7 +199,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   maxLength: UserProfile.maxName,
                   textCapitalization: TextCapitalization.words,
                   onChanged: (_) => setState(() {}), // initials follow the name
-                  decoration: InputDecoration(labelText: tr('Your name'), counterText: ''),
+                  decoration: InputDecoration(labelText: tr('Your name'), counterText: '', errorText: _nameError),
                 ),
                 const SizedBox(height: 12),
                 TextField(

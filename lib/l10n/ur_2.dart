@@ -248,7 +248,6 @@ const Map<String, String> urPart2 = {
           'کسی پہلے سے موجود دوسرے اکاؤنٹ میں لاگ ان کرنے سے یہ اس میں شامل نہیں ہوگا۔',
   'or use your email': 'یا اپنی email استعمال کریں',
   'Email': 'Email',
-  'Password (6+ characters)': 'پاس ورڈ (6 یا زیادہ حروف)',
   'Log in': 'لاگ ان',
   'Sign up': 'سائن اپ',
   'Forgot password?': 'پاس ورڈ بھول گئے؟',

@@ -9,6 +9,7 @@ import '../repositories/account_repository.dart';
 import '../repositories/backend.dart';
 import '../repositories/registration_repository.dart';
 import '../repositories/selected_city.dart';
+import '../utils/account_checks.dart';
 import '../utils/phone_utils.dart';
 import 'account_favorites_screen.dart';
 import 'account_widgets.dart';
@@ -66,7 +67,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _repo.removeListener(_changed);
-    for (final c in [_email, _password, _name, _phone, _area, _address]) {
+    for (final c in [_email, _password, _again, _name, _phone, _area, _address]) {
       c.dispose();
     }
     super.dispose();
@@ -134,11 +135,16 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
     final e = _email.text.trim();
     final p = _password.text;
     setState(() {
-      _emailError = AccountRepository.isValidEmail(e) ? null : tr('Enter a valid email address');
-      _passwordError = AccountRepository.isValidPassword(p) ? null : tr(AccountRepository.errPassword);
+      _emailError = AccountChecks.emailError(e, isNew: signUp);
+      _passwordError = signUp
+          ? AccountChecks.newPasswordError(p, e)
+          : AccountRepository.isValidPassword(p)
+          ? null
+          : tr(AccountRepository.errPassword);
+      _againError = signUp ? AccountChecks.repeatError(p, _again.text) : null;
       _loginError = null;
     });
-    if (_emailError != null || _passwordError != null || !_firebaseReady()) return;
+    if (_emailError != null || _passwordError != null || _againError != null || !_firebaseReady()) return;
     _setBusy(true);
     try {
       if (signUp) {
@@ -147,7 +153,9 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
         await _repo.signInEmail(e, p);
       }
       _password.clear();
+      _again.clear();
       if (mounted) {
+        setState(() => _signingUp = false);
         showAccountSnack(
           context,
           signUp ? tr('Account created. Check your email to confirm it.') : tr('You’re logged in'),
@@ -159,6 +167,17 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
       _setBusy(false);
     }
   }
+
+  /// Sign-up: the password is typed twice.
+  bool _signingUp = false;
+  final _again = TextEditingController();
+  String? _againError;
+
+  void _setSigningUp(bool on) => setState(() {
+    _signingUp = on;
+    _again.clear();
+    _emailError = _passwordError = _againError = _loginError = null;
+  });
 
   Future<void> _forgotPassword() async {
     final e = _email.text.trim();
@@ -347,6 +366,8 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
     }
   }
 
+  String? _nameError, _addressError;
+
   Future<void> _saveProfile() async {
     final p = _profile;
     if (p == null) {
@@ -359,7 +380,12 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
       setState(() => _phoneError = tr(AccountRepository.errPhone));
       return;
     }
-    setState(() => _phoneError = null);
+    setState(() {
+      _phoneError = null;
+      _nameError = AccountChecks.nameError(_name.text);
+      _addressError = AccountChecks.addressError(_address.text);
+    });
+    if (_nameError != null || _addressError != null) return;
     p
       ..name = _name.text
       ..phone = phone
@@ -630,23 +656,38 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
       const SizedBox(height: 12),
       EmailField(controller: _email, errorText: _emailError),
       const SizedBox(height: 12),
-      PasswordField(controller: _password, label: tr('Password (6+ characters)'), errorText: _passwordError),
+      PasswordField(
+        controller: _password,
+        errorText: _passwordError,
+        newPassword: _signingUp,
+        helperText: _signingUp ? tr('8 or more characters, with letters and numbers') : null,
+        textInputAction: _signingUp ? TextInputAction.next : TextInputAction.done,
+      ),
+      if (_signingUp) ...[
+        const SizedBox(height: 12),
+        PasswordField(
+          controller: _again,
+          label: tr('Type the password again'),
+          errorText: _againError,
+          newPassword: true,
+        ),
+      ],
       const SizedBox(height: 16),
       Row(
         children: [
           Expanded(
             child: FilledButton(
               style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(48)),
-              onPressed: _busy ? null : () => _emailLogin(false),
-              child: OneLineText(tr('Log in')),
+              onPressed: _busy ? null : () => _emailLogin(_signingUp),
+              child: OneLineText(_signingUp ? tr('Sign up') : tr('Log in')),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: _busy ? null : () => _emailLogin(true),
-              child: OneLineText(tr('Sign up')),
+              onPressed: _busy ? null : () => _setSigningUp(!_signingUp),
+              child: OneLineText(_signingUp ? tr('Log in') : tr('Sign up')),
             ),
           ),
         ],
@@ -711,7 +752,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
         controller: _name,
         maxLength: UserProfile.maxName,
         textCapitalization: TextCapitalization.words,
-        decoration: InputDecoration(labelText: tr('Your name'), counterText: ''),
+        decoration: InputDecoration(labelText: tr('Your name'), counterText: '', errorText: _nameError),
       ),
       const SizedBox(height: 12),
       TextField(
@@ -734,7 +775,12 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
         minLines: 1,
         maxLines: 3,
         textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(labelText: tr('House / street address'), counterText: ''),
+        decoration: InputDecoration(
+          labelText: tr('House / street address'),
+          counterText: '',
+          errorText: _addressError,
+          errorMaxLines: 2,
+        ),
       ),
       const SizedBox(height: 16),
       FilledButton(

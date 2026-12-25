@@ -6,6 +6,7 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/backend.dart';
+import '../repositories/login_guard.dart';
 import '../repositories/news_repository.dart';
 import '../utils/rider_safety.dart';
 import 'app_notifications.dart';
@@ -29,6 +30,9 @@ class AdminAlerts {
   static const kindRestaurants = 'restaurants';
   static const kindDeals = 'deals';
   static const kindReports = 'reports';
+
+  /// Restaurant logins locked after five wrong passwords.
+  static const kindLogins = 'logins';
 
   /// Most ids kept per kind.
   static const maxIds = 500;
@@ -88,6 +92,9 @@ class AdminAlerts {
         final q = await db.collection(RiderSafety.collectionReports).get();
         return [for (final d in q.docs) AdminAlertItem(d.id, _s(d, 'reason'))];
       }),
+      _kind(kindLogins, () async {
+        return [for (final l in await LoginGuard.locked()) AdminAlertItem(lockId(l), l.restaurantName ?? l.email)];
+      }),
     ]);
   }
 
@@ -109,7 +116,8 @@ class AdminAlerts {
     final key = '$_kKnown$kind';
     final baseline = p.containsKey(key);
     final known = split(p.getString(key));
-    final fresh = baseline ? unknown(waiting, known) : <AdminAlertItem>[];
+    // A locked restaurant can't log in now, so that is announced on the first check too.
+    final fresh = baseline || kind == kindLogins ? unknown(waiting, known) : <AdminAlertItem>[];
     if (fresh.isNotEmpty) {
       var body = names(fresh);
       if (body.isEmpty) body = tr('Tap to open the admin screen.');
@@ -128,10 +136,18 @@ class AdminAlerts {
       '🍽️ {n} new restaurants waiting for approval',
     ),
     kindDeals => trn(n, '🏷️ A restaurant sent a deal to publish', '🏷️ {n} restaurant deals to publish'),
+    kindLogins => trn(
+      n,
+      '🔒 Restaurant login locked: 5 wrong passwords',
+      '🔒 {n} restaurant logins locked: 5 wrong passwords',
+    ),
     _ => trn(n, '🚩 A rider was reported', '🚩 {n} new rider reports'),
   };
 
   // ---------------------------------------------------------------- pure helpers (unit tested)
+
+  /// One id per lock, so a login that is unlocked and locked again is announced again.
+  static String lockId(LoginLock l) => '${l.email}@${l.lockedAt?.millisecondsSinceEpoch ?? 0}'.replaceAll(',', '');
 
   /// Items not announced before, in their order.
   static List<AdminAlertItem> unknown(List<AdminAlertItem> waiting, Set<String> known) => [
