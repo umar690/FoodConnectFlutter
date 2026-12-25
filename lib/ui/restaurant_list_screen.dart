@@ -11,15 +11,18 @@ import '../repositories/restaurant_ratings_repository.dart';
 import '../repositories/selected_city.dart';
 import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
+import '../utils/restaurant_search.dart';
 import '../utils/rider_ratings.dart';
+import 'cart_refresh.dart';
 import 'map_screen.dart';
 import 'menu_screen.dart';
 import 'restaurant_card.dart';
 import 'skeleton.dart';
+import 'stretch_search_bar.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Restaurants with City / Category / Area / Delivery filters.
+/// Restaurants with a search bar and Category / Area / Delivery / Open now filters.
 class RestaurantListScreen extends StatefulWidget {
   const RestaurantListScreen({super.key, this.cityId, this.category, this.area});
 
@@ -55,16 +58,18 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
       });
 
   List<Restaurant> _apply(List<Restaurant> restaurants) {
-    final shown = filter.apply(restaurants);
+    final shown = RestaurantSearch.find(filter.apply(restaurants), data.menuItems, _query.text);
     if (!_openNowOnly) return shown;
     final now = DateTime.now();
     return shown.where((r) => OpeningHours.isOpenAt(r.openingTime, r.closingTime, now) == true).toList();
   }
   final data = AppData.instance;
+  final _query = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    _query.addListener(() => setState(() {}));
     data.addListener(_changed);
     HomeNews.instance.addListener(_changed);
     HomeNews.instance.want(filter.cityId);
@@ -77,6 +82,7 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
   void dispose() {
     data.removeListener(_changed);
     HomeNews.instance.removeListener(_changed);
+    _query.dispose();
     super.dispose();
   }
 
@@ -157,18 +163,15 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
             Text(filter.category != null ? '$cityName · $count' : count,
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.normal, color: AppColors.textSecondary)),
         ]),
-        actions: [
-          IconButton(
-            tooltip: tr('Map'),
-            icon: const Icon(Icons.map_outlined),
-            onPressed: () => MapScreen.open(context, filter.cityId),
-          ),
-        ],
       ),
       body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: StretchSearchBar(query: _query, hint: tr('Search restaurants or food…'), beside: _mapButton()),
+        ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
           child: Row(children: [
             _chip(filter.category == null ? tr('Category') : trf('Category: {category}', {'category': filter.category}), filter.category != null,
                 _pickCategory),
@@ -176,12 +179,15 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
             _chip(tr('Delivery available'), filter.deliveryOnly,
                 () => setState(() => filter.deliveryOnly = !filter.deliveryOnly)),
             _chip(tr('Open now'), _openNowOnly, () => setState(() => _openNowOnly = !_openNowOnly)),
-            if (_hasExtraFilters)
-              ActionChip(
-                avatar: const Icon(Icons.close, size: 16),
-                label: Text(tr('Clear filters')),
-                onPressed: _clearFilters,
-              ),
+            _stretchy(
+              !_hasExtraFilters
+                  ? const SizedBox.shrink()
+                  : ActionChip(
+                      avatar: const Icon(Icons.close, size: 16),
+                      label: Text(tr('Clear filters')),
+                      onPressed: _clearFilters,
+                    ),
+            ),
           ]),
         ),
         Expanded(child: _body(shown)),
@@ -189,19 +195,46 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
     );
   }
 
+  Widget _mapButton() => OutlinedButton.icon(
+        onPressed: () => MapScreen.open(context, filter.cityId),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 46),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          foregroundColor: AppColors.textPrimary,
+          side: BorderSide(color: AppColors.outline),
+          shape: const StadiumBorder(),
+        ),
+        icon: Icon(Icons.map_outlined, size: 20, color: AppColors.primary),
+        label: OneLineText(tr('Map')),
+      );
+
+  /// Grows and shrinks smoothly when what is inside changes width.
+  Widget _stretchy(Widget child) => AnimatedSize(
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        alignment: AlignmentDirectional.centerStart,
+        child: child,
+      );
+
+  /// Stretches for its tick and bounces when it is switched on or off.
   Widget _chip(String label, bool selected, VoidCallback onTap) => Padding(
         padding: const EdgeInsetsDirectional.only(end: 8),
-        child: FilterChip(
-          label: Text(label),
-          selected: selected,
-          showCheckmark: false,
-          selectedColor: AppColors.primaryContainer,
-          onSelected: (_) => onTap(),
+        child: PopOnChange(
+          value: (label, selected),
+          child: _stretchy(
+            FilterChip(
+              label: Text(label),
+              selected: selected,
+              selectedColor: AppColors.primaryContainer,
+              checkmarkColor: AppColors.primaryDark,
+              onSelected: (_) => onTap(),
+            ),
+          ),
         ),
       );
 
   /// A message that can still be pulled down to reload.
-  Widget _pullable(Widget message) => RefreshIndicator(
+  Widget _pullable(Widget message) => CartRefresh(
         onRefresh: _refresh,
         child: LayoutBuilder(
           builder: (context, box) => SingleChildScrollView(
@@ -214,6 +247,18 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
   Widget _body(List<Restaurant> shown) {
     if (!data.loaded && data.error != null) return _pullable(StateMessage.error(data.error!, data.reload));
     if (!data.loaded) return const Skeleton(SkeletonKind.restaurants);
+    final query = _query.text.trim();
+    if (shown.isEmpty && query.isNotEmpty) {
+      return _pullable(StateMessage(
+        icon: Icons.search_off,
+        title: trf('No results for “{query}”.', {'query': query}),
+        body: _hasExtraFilters
+            ? tr('Try another word, or clear the filters.')
+            : tr('Try another word: a restaurant, dish, area or category.'),
+        action: _hasExtraFilters ? tr('Clear filters') : tr('Clear search'),
+        onAction: _hasExtraFilters ? _clearFilters : _query.clear,
+      ));
+    }
     if (shown.isEmpty) {
       return _pullable(StateMessage(
         icon: Icons.restaurant,
@@ -223,9 +268,11 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
         onAction: _hasExtraFilters ? _clearFilters : null,
       ));
     }
-    return RefreshIndicator(
+    return CartRefresh(
       onRefresh: _refresh,
       child: ListView.builder(
+        key: ValueKey(query), // a new search starts at the top
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 16),
         itemCount: shown.length,

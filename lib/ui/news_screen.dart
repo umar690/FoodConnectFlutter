@@ -6,6 +6,7 @@ import '../notifications/update_checks.dart';
 import '../repositories/backend.dart';
 import '../repositories/news_repository.dart';
 import '../repositories/selected_city.dart';
+import 'cart_refresh.dart';
 import 'restaurant_details_screen.dart';
 import 'skeleton.dart';
 import 'theme.dart';
@@ -72,7 +73,7 @@ class _NewsScreenState extends State<NewsScreen> {
     } else if (posts == null) {
       body = const Skeleton(SkeletonKind.news);
     } else {
-      body = RefreshIndicator(
+      body = CartRefresh(
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
           Padding(

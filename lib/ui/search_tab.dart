@@ -6,6 +6,7 @@ import '../repositories/places_repository.dart';
 import '../repositories/recent_searches.dart';
 import '../repositories/selected_city.dart';
 import '../utils/formatters.dart';
+import 'cart_refresh.dart';
 import 'menu_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'restaurant_list_screen.dart';
@@ -56,7 +57,7 @@ class _SearchTabState extends State<SearchTab> {
   }
 
   /// [child] (a list) can be pulled down to reload the restaurants and menus.
-  Widget _pullable(Widget child) => RefreshIndicator(onRefresh: AppData.instance.reload, child: child);
+  Widget _pullable(Widget child) => CartRefresh(onRefresh: AppData.instance.reload, child: child);
 
   /// The start message, with recent searches as chips (tap one to search it again).
   Widget _start() => ListenableBuilder(

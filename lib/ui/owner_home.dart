@@ -12,6 +12,7 @@ import '../repositories/owner_mode.dart';
 import '../repositories/owner_repository.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
+import 'cart_refresh.dart';
 import 'menu_editor_screen.dart';
 import 'mode_switch.dart';
 import 'owner_dashboard.dart';
@@ -471,7 +472,7 @@ class _OwnerRidersState extends State<OwnerRiders> {
         if (snap.hasError) return StateMessage.error(snap.error!, _refresh);
         final list = snap.data;
         if (list == null) return const Skeleton(SkeletonKind.rows);
-        return RefreshIndicator(
+        return CartRefresh(
           onRefresh: _refresh,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(0, 12, 0, 24),

@@ -6,6 +6,7 @@ import '../repositories/admin_repository.dart';
 import '../repositories/registration_repository.dart';
 import '../utils/contact.dart';
 import '../utils/phone_utils.dart';
+import 'cart_refresh.dart';
 import 'admin_widgets.dart';
 import 'rider_registration_screen.dart';
 import 'rider_safety_dialogs.dart';
@@ -177,7 +178,7 @@ class _AdminRidersScreenState extends State<AdminRidersScreen> {
 
   Widget _list(RiderTab tab) {
     final rows = AdminFilters.inTab(_all!, tab);
-    return RefreshIndicator(
+    return CartRefresh(
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.only(top: 8, bottom: 24), children: [
         if (rows.isEmpty)

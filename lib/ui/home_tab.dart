@@ -20,6 +20,7 @@ import '../repositories/user_location.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/rider_safety.dart';
+import 'cart_refresh.dart';
 import 'app_sounds.dart';
 import 'food_art.dart';
 import 'home_promo.dart';
@@ -82,7 +83,7 @@ class HomeTab extends StatelessWidget {
           value: AppColors.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
           child: ColoredBox(
             color: AppColors.surface,
-            child: RefreshIndicator(
+            child: CartRefresh(
               onRefresh: () => Future.wait([data.reload(), HomeNews.instance.want(cityId, refresh: true)]),
               child: ListView(
                 padding: const EdgeInsets.only(bottom: 24),

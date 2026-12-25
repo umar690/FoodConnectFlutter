@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
 import '../repositories/login_guard.dart';
+import 'cart_refresh.dart';
 import 'admin_widgets.dart';
 import 'skeleton.dart';
 import 'theme.dart';
@@ -72,7 +73,7 @@ class _AdminLoginsScreenState extends State<AdminLoginsScreen> {
             })
           : all == null
           ? const Skeleton(SkeletonKind.rows)
-          : RefreshIndicator(
+          : CartRefresh(
               onRefresh: _load,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),

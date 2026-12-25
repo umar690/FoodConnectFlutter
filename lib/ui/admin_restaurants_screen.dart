@@ -8,6 +8,7 @@ import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/map_places_parser.dart';
 import '../utils/phone_utils.dart';
+import 'cart_refresh.dart';
 import 'admin_widgets.dart';
 import 'menu_editor_screen.dart';
 import 'restaurant_details_screen.dart';
@@ -104,7 +105,7 @@ class _AdminRestaurantsScreenState extends State<AdminRestaurantsScreen> {
 
   Widget _list(String status) {
     final rows = AdminFilters.withStatus(_all!, status);
-    return RefreshIndicator(
+    return CartRefresh(
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.only(top: 8, bottom: 96), children: [
         if (!_imported)

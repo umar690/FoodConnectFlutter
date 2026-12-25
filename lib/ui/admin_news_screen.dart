@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../models/news_post.dart';
 import '../repositories/news_repository.dart';
 import '../repositories/places_repository.dart';
+import 'cart_refresh.dart';
 import 'admin_widgets.dart';
 import 'form_widgets.dart';
 import 'skeleton.dart';
@@ -76,7 +77,7 @@ class _AdminNewsScreenState extends State<AdminNewsScreen> {
     }
     if (all == null) return const Skeleton(SkeletonKind.rows);
     final posts = all.where((p) => p.isPublished == published).toList();
-    return RefreshIndicator(
+    return CartRefresh(
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.only(top: 8, bottom: 96), children: [
         Padding(

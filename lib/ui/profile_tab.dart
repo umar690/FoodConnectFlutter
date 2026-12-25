@@ -10,6 +10,7 @@ import '../repositories/recent_searches.dart';
 import '../repositories/registration_repository.dart';
 import '../utils/formatters.dart';
 import '../utils/restaurant_pictures.dart';
+import 'cart_refresh.dart';
 import 'account_screen.dart';
 import 'account_widgets.dart';
 import 'edit_profile_screen.dart';
@@ -270,7 +271,7 @@ class _ProfileTabState extends State<ProfileTab> {
     }
     final avatarName = !loggedIn ? null : (p != null && p.name.isNotEmpty ? p.name : account.displayName);
 
-    return RefreshIndicator(
+    return CartRefresh(
       onRefresh: _refresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),

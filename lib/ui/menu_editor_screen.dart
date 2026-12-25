@@ -6,6 +6,7 @@ import '../repositories/admin_repository.dart';
 import '../repositories/data_repository.dart';
 import '../repositories/owner_repository.dart';
 import '../utils/formatters.dart';
+import 'cart_refresh.dart';
 import 'admin_widgets.dart';
 import 'menu_item_dialog.dart';
 import 'skeleton.dart';
@@ -136,7 +137,7 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
       body = const Skeleton(SkeletonKind.menu);
     } else {
       final groups = MenuRepository.groupByCategory(items);
-      body = RefreshIndicator(
+      body = CartRefresh(
         onRefresh: _load,
         child: ListView(padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 96), children: [
           Text(widget.restaurantName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),

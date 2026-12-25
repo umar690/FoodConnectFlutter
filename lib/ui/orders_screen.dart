@@ -4,6 +4,7 @@ import '../l10n/app_language.dart';
 import '../models/user_profile.dart';
 import '../repositories/account_repository.dart';
 import '../utils/formatters.dart';
+import 'cart_refresh.dart';
 import 'account_widgets.dart';
 import 'menu_screen.dart';
 import 'skeleton.dart';
@@ -107,7 +108,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               );
             }
             final now = DateTime.now();
-            return RefreshIndicator(
+            return CartRefresh(
               onRefresh: () async {
                 _reload();
                 await _orders.catchError((Object _) => <PastOrder>[]);

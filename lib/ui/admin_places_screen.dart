@@ -6,6 +6,7 @@ import '../repositories/admin_repository.dart';
 import '../repositories/map_places.dart';
 import '../repositories/places_repository.dart';
 import '../utils/formatters.dart';
+import 'cart_refresh.dart';
 import 'admin_restaurants_screen.dart';
 import 'admin_widgets.dart';
 import 'skeleton.dart';
@@ -291,7 +292,7 @@ class _AdminPlacesScreenState extends State<AdminPlacesScreen> {
       ),
       body: _loading
           ? const Skeleton(SkeletonKind.rows)
-          : RefreshIndicator(
+          : CartRefresh(
               onRefresh: _load,
               child: ListView(padding: const EdgeInsets.only(top: 8, bottom: 96), children: [
                 Padding(

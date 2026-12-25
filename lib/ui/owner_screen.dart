@@ -13,6 +13,7 @@ import '../repositories/news_repository.dart';
 import '../repositories/owner_mode.dart';
 import '../repositories/owner_repository.dart';
 import '../utils/account_checks.dart';
+import 'cart_refresh.dart';
 import 'form_widgets.dart';
 import 'owner_home.dart';
 import 'skeleton.dart';
@@ -343,7 +344,7 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
               title: tr('Owner login isn’t available'),
               body: tr('This build isn’t connected to Firebase.'),
             )
-          : RefreshIndicator(
+          : CartRefresh(
               onRefresh: () => _step == _Step.list ? _loadRestaurants() : _checkVerified(false),
               child: ListView(
                 padding: const EdgeInsets.all(16),

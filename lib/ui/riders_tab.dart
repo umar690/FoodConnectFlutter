@@ -16,6 +16,7 @@ import '../utils/rider_online.dart';
 import '../utils/rider_ratings.dart';
 import '../utils/rider_safety.dart';
 import '../utils/share_text.dart';
+import 'cart_refresh.dart';
 import 'favorite_button.dart';
 import 'location_check.dart';
 import 'rider_dialogs.dart';
@@ -232,7 +233,7 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
       );
     }
 
-    return RefreshIndicator(
+    return CartRefresh(
       onRefresh: _refresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),

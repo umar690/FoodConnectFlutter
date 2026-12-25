@@ -5,6 +5,7 @@ import '../repositories/admin_repository.dart';
 import '../repositories/app_data.dart';
 import '../repositories/owner_mode.dart';
 import '../repositories/places_repository.dart';
+import 'cart_refresh.dart';
 import 'admin_logins_screen.dart';
 import 'admin_news_screen.dart';
 import 'admin_places_screen.dart';
@@ -266,7 +267,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
     return Scaffold(
       appBar: _appBar(tr('Home')),
-      body: RefreshIndicator(
+      body: CartRefresh(
         onRefresh: _loadStats,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),

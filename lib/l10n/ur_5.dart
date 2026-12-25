@@ -357,6 +357,9 @@ const Map<String, String> urPart5 = {
   'Locked after 5 wrong passwords': '5 غلط پاس ورڈز کے بعد لاک',
   // ---- Restaurant list (ui/restaurant_card.dart) ----
   'Not taking orders now': 'ابھی آرڈر نہیں لے رہے',
+  'Clear search': 'تلاش صاف کریں',
+  'Try another word, or clear the filters.': 'کوئی اور لفظ آزمائیں، یا فلٹر صاف کریں۔',
+  'Try another word: a restaurant, dish, area or category.': 'کوئی اور لفظ آزمائیں: ریسٹورنٹ، ڈش، علاقہ یا قسم۔',
   '1 of 5 wrong passwords': '5 میں سے 1 غلط پاس ورڈ',
   '{n} of 5 wrong passwords': '5 میں سے {n} غلط پاس ورڈ',
 };
