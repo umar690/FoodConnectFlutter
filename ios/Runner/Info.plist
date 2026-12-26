@@ -45,7 +45,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo for your City Food Cart registration.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Shows the restaurants in your city, and fills in your restaurant’s location on the registration form.</string>
+	<string>Shows the restaurants in your city. Your exact location is shared only when you add it to an order or to a restaurant you register.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
