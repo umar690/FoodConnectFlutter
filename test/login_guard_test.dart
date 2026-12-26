@@ -8,6 +8,7 @@ import 'package:foodconnect_pakistan/ui/admin_logins_screen.dart';
 import 'package:foodconnect_pakistan/ui/owner_screen.dart' show ownerAuthError;
 import 'package:foodconnect_pakistan/ui/theme.dart';
 import 'package:foodconnect_pakistan/utils/account_checks.dart';
+import 'package:foodconnect_pakistan/utils/phone_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -37,17 +38,53 @@ void main() {
       expect(AccountChecks.emailError('ali@'), 'Enter a valid email address');
     });
 
+    test('mobile numbers: 11 digits starting with 03', () {
+      for (final good in ['03001234567', '0300-1234567', ' 0300 1234567 ', '+92 300 1234567', '00923001234567', '923001234567']) {
+        expect(AccountChecks.phoneError(good, required: true), isNull, reason: good);
+        expect(PhoneUtils.toMobile(good), '03001234567', reason: good);
+      }
+      for (final bad in ['0300123456', '030012345678', '3001234567', '+92300123456', 'abc']) {
+        expect(AccountChecks.phoneError(bad), 'The phone number must be 11 digits, like 03001234567', reason: bad);
+      }
+      expect(AccountChecks.phoneError('04235712345'), 'The mobile number must start with 03');
+      expect(AccountChecks.phoneError(''), isNull);
+      expect(AccountChecks.phoneError('', required: true), 'Type your phone number');
+    });
+
+    test('the phone box keeps 11 digits', () {
+      String typed(String text) => const MobileNumberFormatter()
+          .formatEditUpdate(TextEditingValue.empty, TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length)))
+          .text;
+      expect(typed('0300-1234567'), '03001234567');
+      expect(typed('030012345678999'), '03001234567');
+      expect(typed('+92 300 1234567'), '03001234567');
+      expect(typed('+92'), '0');
+      expect(typed('+9'), '+9');
+      expect(typed('0300abc'), '0300');
+      // Typing in the middle keeps the cursor there.
+      final v = const MobileNumberFormatter().formatEditUpdate(
+        TextEditingValue.empty,
+        const TextEditingValue(text: '03-00123', selection: TextSelection.collapsed(offset: 3)),
+      );
+      expect((v.text, v.selection.end), ('0300123', 2));
+    });
+
     test('new passwords', () {
       String? e(String p) => AccountChecks.newPasswordError(p, 'bilal@example.com');
       expect(e('ab12'), 'Password must be at least 8 characters');
-      expect(e('abcdefgh'), 'Use both letters and numbers in the password');
-      expect(e('83920174'), 'Use both letters and numbers in the password');
-      expect(e(' green42tree'), 'The password can’t start or end with a space');
-      for (final easy in ['Password123', 'aaaaaaa1', 'Bilal2026']) {
+      for (final weak in ['abcdefgh', '83920174', 'green42tree', 'Green42tree', 'green42tree!', 'GREEN42TREE!', 'Greentree!!']) {
+        expect(e(weak), startsWith('Use a capital letter'), reason: weak);
+      }
+      expect(e(' Green42tree!'), 'The password can’t start or end with a space');
+      for (final easy in ['Password@123', 'Aaaaaaa1!', 'Bilal#2026', 'Pakistan@786']) {
         expect(e(easy), startsWith('This password is too easy'), reason: easy);
       }
-      expect(e('green42tree'), isNull);
-      expect(e('سبزدرخت42'), isNull);
+      for (final good in ['Green42tree!', 'My dog 7 Barks?', 'Lahore_Fort9']) {
+        expect(e(good), isNull, reason: good);
+      }
+      expect([for (final (_, ok) in AccountChecks.passwordRules('Green42')) ok], [false, true, true, false]);
+      // Logins made before this rule still work.
+      expect(AccountChecks.isPossiblePassword('123456'), isTrue);
       expect(AccountChecks.repeatError('a', 'b'), 'The two passwords aren’t the same');
       expect(AccountChecks.repeatError('a', 'a'), isNull);
     });
@@ -56,6 +93,8 @@ void main() {
       expect(AccountChecks.nameError(''), isNull);
       expect(AccountChecks.nameError('', required: true), isNotNull);
       expect(AccountChecks.nameError('123'), isNotNull);
+      expect(AccountChecks.nameError('Ali 123', required: true), 'Use letters only in your name');
+      expect(AccountChecks.nameError('Ali Khan', required: true), isNull);
       expect(AccountChecks.nameError('علی'), isNull);
       expect(AccountChecks.addressError(' '), isNull);
       expect(AccountChecks.addressError('H 1'), isNotNull);
@@ -120,7 +159,11 @@ void main() {
     expect(unlocked, 1);
   });
 
-  testWidgets('signing up asks for the password twice', (tester) async {
+  testWidgets('signing up asks for name, phone, email and the password twice', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 1100)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: const AccountScreen()));
     Future<void> tap(String text) async {
       await tester.ensureVisible(find.text(text));
@@ -129,14 +172,30 @@ void main() {
       await tester.pump();
     }
 
-    expect(find.text('Type the password again'), findsNothing);
+    expect(find.text('Confirm password'), findsNothing);
     await tap('Sign up');
     final fields = find.byType(TextField);
-    expect(fields, findsNWidgets(3));
-    await tester.enterText(fields.at(0), 'ali@gmial.com');
-    await tester.enterText(fields.at(1), 'green42tree');
-    await tester.enterText(fields.at(2), 'green42');
+    expect(fields, findsNWidgets(5));
+    // Nothing typed: every box says what is missing.
     await tap('Sign up');
+    expect(find.text('Type your name'), findsOneWidget);
+    expect(find.text('Type your phone number'), findsOneWidget);
+    expect(find.text('Enter a valid email address'), findsOneWidget);
+    expect(find.text('Password must be at least 8 characters'), findsOneWidget);
+    await tester.enterText(fields.at(0), 'Ali Khan');
+    await tester.enterText(fields.at(1), '0300-12345');
+    await tester.enterText(fields.at(2), 'ali@gmial.com');
+    await tester.enterText(fields.at(3), 'green42tree');
+    await tester.pump(const Duration(milliseconds: 300));
+    // Two of the four are ticked: the length and the number.
+    expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+    await tester.enterText(fields.at(3), 'Green42tree!');
+    await tester.enterText(fields.at(4), 'Green42');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byIcon(Icons.check_circle), findsNWidgets(4));
+    await tap('Sign up');
+    expect(find.text('Type your name'), findsNothing);
+    expect(find.text('The phone number must be 11 digits, like 03001234567'), findsOneWidget);
     expect(find.text('Did you mean ali@gmail.com?'), findsOneWidget);
     expect(find.text('The two passwords aren’t the same'), findsOneWidget);
     await tap('Log in');

@@ -1,4 +1,5 @@
 import '../l10n/app_language.dart';
+import 'phone_utils.dart';
 
 /// Checks for the account forms (restaurant owner, customer and administrator logins, profile). The
 /// same rules as AccountChecks.java on Android. Each `...Error` returns the message to show under
@@ -9,7 +10,7 @@ class AccountChecks {
   /// What Firebase accepts; logins made before the stronger rule below may have this few.
   static const minPassword = 6;
 
-  /// New passwords need this many, with letters and a number.
+  /// New passwords need this many, and one of each kind in [passwordRules].
   static const minNewPassword = 8;
 
   /// Dots only between characters, no slash, a real domain with a letters-only ending.
@@ -19,6 +20,12 @@ class AccountChecks {
 
   static final _letter = RegExp(r'\p{L}', unicode: true);
   static final _digit = RegExp(r'\p{Nd}', unicode: true);
+  static final _capital = RegExp(r'\p{Lu}', unicode: true);
+  static final _small = RegExp(r'\p{Ll}', unicode: true);
+
+  /// Not a letter, a number or a space.
+  static final _special = RegExp(r'[^\p{L}\p{M}\p{N}\s]', unicode: true);
+  static final _notLetterOrDigit = RegExp(r'[^\p{L}\p{N}]', unicode: true);
 
   /// Common misspellings of the big email services.
   static const _typos = {
@@ -104,11 +111,22 @@ class AccountChecks {
   /// For logging in: only what no existing password can be.
   static bool isPossiblePassword(String? p) => p != null && p.length >= minPassword;
 
+  /// What a new password needs, and whether [p] has it (the list under the password box).
+  static List<(String, bool)> passwordRules(String p) => [
+    (trf('{n} or more characters', {'n': minNewPassword}), p.length >= minNewPassword),
+    (tr('A capital and a small letter (A, a)'), _capital.hasMatch(p) && _small.hasMatch(p)),
+    (tr('A number (0-9)'), _digit.hasMatch(p)),
+    (tr('A special character (! @ # ?)'), _special.hasMatch(p)),
+  ];
+
   static String? newPasswordError(String p, String? email) {
     if (p.length < minNewPassword) return trf('Password must be at least {n} characters', {'n': minNewPassword});
     if (p.trim() != p) return tr('The password can’t start or end with a space');
-    if (!_letter.hasMatch(p) || !_digit.hasMatch(p)) return tr('Use both letters and numbers in the password');
-    final low = p.toLowerCase();
+    if (passwordRules(p).any((r) => !r.$2)) {
+      return tr('Use a capital letter, a small letter, a number and a special character like ! @ # ?');
+    }
+    // "Password@123" is as easy as "password123".
+    final low = p.toLowerCase().replaceAll(_notLetterOrDigit, '');
     final name = normalizeEmail(email)?.split('@').first ?? '';
     if (_easy.contains(low) || low.split('').toSet().length < 4 || (name.length >= 4 && low.contains(name))) {
       return tr('This password is too easy to guess. Please choose another one.');
@@ -118,11 +136,23 @@ class AccountChecks {
 
   static String? repeatError(String p, String again) => p == again ? null : tr('The two passwords aren’t the same');
 
-  /// A person's name; an empty one is fine ([required] false).
+  /// A person's name; an empty one is fine unless [required]. A required one has no numbers in it.
   static String? nameError(String? name, {bool required = false}) {
     final n = name?.trim() ?? '';
-    if (n.isEmpty && !required) return null;
+    if (n.isEmpty) return required ? tr('Type your name') : null;
+    if (required && _digit.hasMatch(n)) return tr('Use letters only in your name');
     return _letter.allMatches(n).length >= 2 ? null : tr('Enter a real name (2 letters or more)');
+  }
+
+  /// A mobile number: 11 digits starting with 03. An empty one is fine unless [required].
+  static String? phoneError(String? phone, {bool required = false}) {
+    final raw = phone?.trim() ?? '';
+    if (raw.isEmpty) return required ? tr('Type your phone number') : null;
+    if (PhoneUtils.toMobile(raw) != null) return null;
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.length == 11 && digits.startsWith('0')
+        ? tr('The mobile number must start with 03')
+        : tr('The phone number must be 11 digits, like 03001234567');
   }
 
   /// A delivery address; an empty one is fine.

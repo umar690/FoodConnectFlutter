@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,7 +70,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _repo.removeListener(_changed);
-    for (final c in [_email, _password, _again, _name, _phone, _area, _address]) {
+    for (final c in [_email, _password, _again, _newName, _newPhone, _name, _phone, _area, _address]) {
       c.dispose();
     }
     super.dispose();
@@ -84,7 +86,8 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
   }
 
   void _changed() {
-    if (!mounted) return;
+    // Signing up: the page changes once the name and phone are saved too.
+    if (!mounted || _creating) return;
     final u = _repo.account;
     if (u != null && widget.welcome) return _closeWelcome();
     if (u != null && _profileFor != u.uid) {
@@ -143,15 +146,34 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
           ? null
           : tr(AccountRepository.errPassword);
       _againError = signUp ? AccountChecks.repeatError(p, _again.text) : null;
+      _newNameError = signUp ? AccountChecks.nameError(_newName.text, required: true) : null;
+      _newPhoneError = signUp ? AccountChecks.phoneError(_newPhone.text, required: true) : null;
       _loginError = null;
     });
-    if (_emailError != null || _passwordError != null || _againError != null || !_firebaseReady()) return;
+    final wrong = [_newNameError, _newPhoneError, _emailError, _passwordError, _againError].indexWhere((e) => e != null);
+    if (wrong >= 0) {
+      // The keyboard may cover it, or it is further up.
+      final field = _fields[wrong].currentContext;
+      if (field != null) {
+        unawaited(Scrollable.ensureVisible(field, alignment: .2, duration: const Duration(milliseconds: 250)));
+      }
+      return;
+    }
+    if (!_firebaseReady()) return;
     // Signing up keeps the guest's rider profile; logging in to another account doesn't.
     if (!signUp && (!await RiderLogin.okToSwitch(context) || !mounted)) return;
     _setBusy(true);
+    var saved = true;
     try {
       if (signUp) {
-        await _repo.signUpEmail(e, p);
+        final city = SelectedCity.instance.city;
+        final details = UserProfile()
+          ..name = _newName.text
+          ..phone = PhoneUtils.toMobile(_newPhone.text)
+          ..cityId = city?.cityId
+          ..cityName = city?.cityName;
+        _creating = true;
+        saved = await _repo.signUpEmail(e, p, details);
       } else {
         await _repo.signInEmail(e, p);
       }
@@ -161,25 +183,41 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
         setState(() => _signingUp = false);
         showAccountSnack(
           context,
-          signUp ? tr('Account created. Check your email to confirm it.') : tr('You’re logged in'),
+          !signUp
+              ? tr('You’re logged in')
+              : saved
+              ? tr('Account created. Check your email to confirm it.')
+              : tr('Account created, but your name and phone weren’t saved. Please add them in My account.'),
         );
       }
     } catch (err) {
       _showLoginError(err);
     } finally {
       _setBusy(false);
+      if (_creating) {
+        _creating = false;
+        _changed();
+      }
     }
   }
+
+  /// An account is being made right now.
+  bool _creating = false;
 
   /// Sign-up: the password is typed twice.
   bool _signingUp = false;
   final _again = TextEditingController();
-  String? _againError;
+  final _newName = TextEditingController();
+  final _newPhone = TextEditingController();
+  String? _againError, _newNameError, _newPhoneError;
+
+  /// Name, phone, email, password and the password again, to scroll to the first mistake.
+  final _fields = List.generate(5, (_) => GlobalKey());
 
   void _setSigningUp(bool on) => setState(() {
     _signingUp = on;
     _again.clear();
-    _emailError = _passwordError = _againError = _loginError = null;
+    _emailError = _passwordError = _againError = _newNameError = _newPhoneError = _loginError = null;
   });
 
   Future<void> _forgotPassword() async {
@@ -235,7 +273,9 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
               controller: input,
               autofocus: true,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(hintText: '03xx xxxxxxx'),
+              autofillHints: const [AutofillHints.telephoneNumber],
+              inputFormatters: const [MobileNumberFormatter()],
+              decoration: const InputDecoration(hintText: '03001234567'),
             ),
           ],
         ),
@@ -246,11 +286,12 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
       ),
     );
     if (number == null || !mounted) return;
-    final e164 = PhoneUtils.toE164(number);
-    if (e164 == null) {
-      showAccountSnack(context, tr(AccountRepository.errPhone));
+    final problem = AccountChecks.phoneError(number, required: true);
+    if (problem != null) {
+      showAccountSnack(context, problem);
       return;
     }
+    final e164 = PhoneUtils.toE164(number)!;
     await _sendCode(e164, null);
   }
 
@@ -359,7 +400,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
       if (p.phone.isEmpty && u?.phoneNumber != null) p.phone = u!.phoneNumber;
       _profile = p;
       _name.text = p.name;
-      _phone.text = p.phone;
+      _phone.text = PhoneUtils.toMobile(p.phone) ?? p.phone;
       _area.text = p.area;
       _address.text = p.address;
     } catch (_) {
@@ -378,17 +419,13 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
       _loadProfile();
       return;
     }
-    final phone = _phone.text.trim();
-    if (phone.isNotEmpty && PhoneUtils.toE164(phone) == null) {
-      setState(() => _phoneError = tr(AccountRepository.errPhone));
-      return;
-    }
+    final phone = PhoneUtils.toMobile(_phone.text) ?? '';
     setState(() {
-      _phoneError = null;
+      _phoneError = AccountChecks.phoneError(_phone.text);
       _nameError = AccountChecks.nameError(_name.text);
       _addressError = AccountChecks.addressError(_address.text);
     });
-    if (_nameError != null || _addressError != null) return;
+    if (_phoneError != null || _nameError != null || _addressError != null) return;
     p
       ..name = _name.text
       ..phone = phone
@@ -657,20 +694,49 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
         ],
       ),
       const SizedBox(height: 12),
-      EmailField(controller: _email, errorText: _emailError),
+      if (_signingUp) ...[
+        TextField(
+          key: _fields[0],
+          controller: _newName,
+          maxLength: UserProfile.maxName,
+          textCapitalization: TextCapitalization.words,
+          autofillHints: const [AutofillHints.name],
+          textInputAction: TextInputAction.next,
+          decoration: InputDecoration(labelText: tr('Your name'), counterText: '', errorText: _newNameError),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: _fields[1],
+          controller: _newPhone,
+          keyboardType: TextInputType.phone,
+          autofillHints: const [AutofillHints.telephoneNumber],
+          inputFormatters: const [MobileNumberFormatter()],
+          textInputAction: TextInputAction.next,
+          decoration: InputDecoration(
+            labelText: tr('Phone number'),
+            hintText: '03001234567',
+            errorText: _newPhoneError,
+            errorMaxLines: 2,
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+      EmailField(key: _fields[2], controller: _email, errorText: _emailError),
       const SizedBox(height: 12),
       PasswordField(
+        key: _fields[3],
         controller: _password,
         errorText: _passwordError,
         newPassword: _signingUp,
-        helperText: _signingUp ? tr('8 or more characters, with letters and numbers') : null,
         textInputAction: _signingUp ? TextInputAction.next : TextInputAction.done,
       ),
       if (_signingUp) ...[
+        PasswordRules(controller: _password),
         const SizedBox(height: 12),
         PasswordField(
+          key: _fields[4],
           controller: _again,
-          label: tr('Type the password again'),
+          label: tr('Confirm password'),
           errorText: _againError,
           newPassword: true,
         ),
@@ -761,8 +827,8 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
       TextField(
         controller: _phone,
         keyboardType: TextInputType.phone,
-        maxLength: UserProfile.maxPhone,
-        decoration: InputDecoration(labelText: tr('Phone number'), counterText: '', errorText: _phoneError),
+        inputFormatters: const [MobileNumberFormatter()],
+        decoration: InputDecoration(labelText: tr('Phone number'), errorText: _phoneError, errorMaxLines: 2),
       ),
       const SizedBox(height: 12),
       TextField(

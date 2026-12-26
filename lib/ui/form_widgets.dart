@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
 import '../repositories/backend.dart';
+import '../utils/account_checks.dart';
 import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
+import 'rider_dialogs.dart';
 import 'theme.dart';
 
 const phoneError = 'Enter a valid Pakistani number, e.g. 0300-1234567';
@@ -324,6 +326,55 @@ class EmailSuggest {
         if (d.startsWith(typed) && d != typed) '$local@$d',
     ].take(max).toList();
   }
+}
+
+/// What a new password needs, ticked off while typing.
+class PasswordRules extends StatelessWidget {
+  const PasswordRules({super.key, required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: controller,
+    builder: (context, value, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (text, ok) in AccountChecks.passwordRules(value.text))
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Semantics(
+              checked: ok,
+              child: Row(
+                children: [
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+                    child: Icon(
+                      ok ? Icons.check_circle : Icons.radio_button_off,
+                      key: ValueKey(ok),
+                      size: 17,
+                      color: ok ? RiderColors.online(context) : AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: ok ? RiderColors.onlineText(context) : AppColors.textSecondary,
+                        fontWeight: ok ? FontWeight.w600 : FontWeight.normal,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// An email box with the email keyboard and autofill, and tappable endings under it while typing.

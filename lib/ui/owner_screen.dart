@@ -250,16 +250,16 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
         outlined: true,
         errorText: _passwordError,
         newPassword: _creating,
-        helperText: _creating ? tr('8 or more characters, with letters and numbers') : null,
         textInputAction: _creating ? TextInputAction.next : TextInputAction.done,
         onSubmitted: _creating ? null : (_) => _submit(),
       ),
       if (_creating) ...[
+        PasswordRules(controller: _password),
         const SizedBox(height: 12),
         PasswordField(
           controller: _again,
           outlined: true,
-          label: tr('Type the password again'),
+          label: tr('Confirm password'),
           errorText: _againError,
           newPassword: true,
           onSubmitted: (_) => _submit(),

@@ -87,8 +87,10 @@ class AccountRepository extends ChangeNotifier {
     return r.user;
   }
 
-  /// Creates an email account (keeping this phone's guest registrations) and sends a confirmation email.
-  Future<User?> signUpEmail(String email, String password) async {
+  /// Creates an email account (keeping this phone's guest registrations), saves the name and phone
+  /// in [details] and sends a confirmation email. False when the account was made but the details
+  /// couldn't be saved.
+  Future<bool> signUpEmail(String email, String password, UserProfile details) async {
     _requireFirebase();
     final e = normalizeEmail(email)!;
     final auth = FirebaseAuth.instance;
@@ -100,9 +102,26 @@ class AccountRepository extends ChangeNotifier {
     if (user != null) {
       // The account is made even if the email can't be sent now (it can be resent).
       unawaited(user.sendEmailVerification().catchError((Object _) {}));
+      // The name also goes on the login itself: the profile page falls back to it.
+      unawaited(user.updateDisplayName(details.name).catchError((Object _) {}));
+      try {
+        // A guest that became an account still has the guest's pass, which can't save a profile.
+        await user.getIdToken(true).timeout(const Duration(seconds: 10));
+      } catch (e) {
+        debugPrint('Sign-up pass: $e');
+      }
+      try {
+        await saveProfile(details).timeout(const Duration(seconds: 10));
+      } on TimeoutException {
+        // Slow internet: Firestore keeps it on the phone and sends it later.
+      } catch (e) {
+        debugPrint('Sign-up details: $e');
+        notifyListeners();
+        return false;
+      }
     }
     notifyListeners();
-    return user;
+    return true;
   }
 
   Future<void> sendPasswordReset(String email) async {

@@ -320,14 +320,25 @@ const Map<String, String> urPart5 = {
   // Account checks, and locking a restaurant login after 5 wrong passwords
   'Did you mean {email}?': 'کیا آپ کا مطلب {email} ہے؟',
   'The password can’t start or end with a space': 'پاس ورڈ خالی جگہ سے شروع یا ختم نہیں ہو سکتا',
-  'Use both letters and numbers in the password': 'پاس ورڈ میں حروف اور ہندسے دونوں استعمال کریں',
+  'Use a capital letter, a small letter, a number and a special character like ! @ # ?':
+      'ایک بڑا حرف (A)، ایک چھوٹا حرف (a)، ایک ہندسہ اور ایک خاص نشان جیسے ! @ # ? استعمال کریں',
+  '{n} or more characters': '{n} یا زیادہ حروف',
+  'A capital and a small letter (A, a)': 'ایک بڑا اور ایک چھوٹا حرف (A, a)',
+  'A number (0-9)': 'ایک ہندسہ (0-9)',
+  'A special character (! @ # ?)': 'ایک خاص نشان (! @ # ?)',
+  'Type your name': 'اپنا نام لکھیں',
+  'Use letters only in your name': 'نام میں صرف حروف لکھیں',
+  'Type your phone number': 'اپنا فون نمبر لکھیں',
+  'The mobile number must start with 03': 'موبائل نمبر 03 سے شروع ہونا چاہیے',
+  'The phone number must be 11 digits, like 03001234567': 'فون نمبر 11 ہندسوں کا ہونا چاہیے، جیسے 03001234567',
+  'Account created, but your name and phone weren’t saved. Please add them in My account.':
+      'اکاؤنٹ بن گیا، لیکن آپ کا نام اور فون محفوظ نہیں ہوا۔ براہ کرم «میرا اکاؤنٹ» میں لکھیں۔',
   'This password is too easy to guess. Please choose another one.':
       'یہ پاس ورڈ آسانی سے بوجھا جا سکتا ہے۔ براہِ کرم کوئی اور چنیں۔',
   'The two passwords aren’t the same': 'دونوں پاس ورڈ ایک جیسے نہیں ہیں',
   'Enter a real name (2 letters or more)': 'درست نام لکھیں (کم از کم 2 حروف)',
   'Write the full address: house, street and area': 'مکمل پتہ لکھیں: مکان، گلی اور علاقہ',
-  '8 or more characters, with letters and numbers': '8 یا زیادہ حروف، جن میں ہندسے بھی ہوں',
-  'Type the password again': 'پاس ورڈ دوبارہ لکھیں',
+  'Confirm password': 'پاس ورڈ کی تصدیق کریں',
   'Type your password': 'اپنا پاس ورڈ لکھیں',
   'I already have a login': 'میرا لاگ ان پہلے سے ہے',
   'This restaurant login is locked after 5 wrong passwords. City Food Cart’s team can unlock it: write to cityfoodcart@gmail.com.':
