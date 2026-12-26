@@ -50,6 +50,11 @@ jobs:
       - name: Unit tests
         run: flutter test
 
+      # The Intel Mac starts with an older Xcode than the Firebase packages need.
+      - name: Use Xcode 26
+        if: inputs.mac == 'macos-15-intel'
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+
       - name: Build iPhone app (no code signing)
         run: flutter build ios --release --no-codesign
 

@@ -1,12 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodconnect_pakistan/models/models.dart';
 import 'package:foodconnect_pakistan/models/news_post.dart';
+import 'package:foodconnect_pakistan/ui/food_picture.dart';
 import 'package:foodconnect_pakistan/ui/form_widgets.dart';
 import 'package:foodconnect_pakistan/ui/home_tab.dart';
 import 'package:foodconnect_pakistan/ui/restaurant_card.dart';
 import 'package:foodconnect_pakistan/ui/theme.dart';
 import 'package:foodconnect_pakistan/ui/welcome_popup.dart';
 import 'package:foodconnect_pakistan/ui/widgets.dart';
+import 'package:foodconnect_pakistan/utils/food_pictures.dart';
 import 'package:foodconnect_pakistan/utils/rider_ratings.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,7 +34,8 @@ void main() {
     expect(find.text('Ask about delivery'), findsOneWidget); // not "Delivery available"
     expect(find.byIcon(Icons.star_rounded), findsNothing); // nobody rated it -> no stars
     expect(find.text('Featured'), findsNothing);
-    expect(find.text('🍛'), findsOneWidget); // no photo -> category emoji
+    // No photo -> the food type's 3D picture.
+    expect(find.byWidgetPredicate((w) => w is FoodPicture && w.name == FoodPictures.forRestaurant(r.category)), findsOneWidget);
 
     await tester.tap(find.text('Yadgar Restaurant'));
     expect(taps, 1);

@@ -18,6 +18,7 @@ import '../repositories/places_repository.dart';
 import '../repositories/selected_city.dart';
 import '../repositories/user_location.dart';
 import '../utils/contact.dart';
+import '../utils/food_pictures.dart';
 import '../utils/formatters.dart';
 import '../utils/rider_safety.dart';
 import 'cart_refresh.dart';
@@ -37,6 +38,7 @@ import 'restaurant_registration_screen.dart';
 import 'rider_dialogs.dart';
 import 'shell.dart';
 import 'skeleton.dart';
+import 'food_picture.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -86,7 +88,7 @@ class HomeTab extends StatelessWidget {
             child: CartRefresh(
               onRefresh: () => Future.wait([data.reload(), HomeNews.instance.want(cityId, refresh: true)]),
               child: ListView(
-                padding: const EdgeInsets.only(bottom: 24),
+                padding: const EdgeInsets.only(bottom: 88),
                 children: [
                   _header(context, label, cityId),
                   _shortcuts(context, cityId),
@@ -151,7 +153,7 @@ class HomeTab extends StatelessWidget {
                               title: d.name,
                               subtitle:
                                   '${DishStats.priceRange(d)}${d.estimated ? ' ${tr('(est.)')}' : ''}\n${restaurantCount(d.restaurantCount)}',
-                              picture: _CardEmoji(CategoryIcons.forMenuItem(d.name, d.section)),
+                              picture: _CardPicture(FoodPictures.forDish(d.name, d.section)),
                               onTap: () => Shell.openSearch(context, d.name),
                             ),
                         ],
@@ -365,7 +367,7 @@ class HomeTab extends StatelessWidget {
       PromoSlide(
         title: tr('Need a rider? Find one in your city'),
         action: tr('Find riders'),
-        picture: emoji('🛵'),
+        picture: const FoodPicture('motor_scooter', size: 112),
         onTap: () => Shell.goTo(context, ShellTab.riders),
       ),
       PromoSlide(
@@ -379,16 +381,14 @@ class HomeTab extends StatelessWidget {
 
   /// Round-cornered pictures with a label: the app's main places.
   Widget _shortcuts(BuildContext context, String? cityId) {
-    Widget one(String emoji, String label, VoidCallback onTap) => InkWell(
+    Widget one(String picture, String label, VoidCallback onTap) => InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: SizedBox(
         width: 78,
         child: Column(
           children: [
-            ExcludeSemantics(
-              child: MediaQuery.withNoTextScaling(child: Text(emoji, style: const TextStyle(fontSize: 34))),
-            ),
+            FoodPicture(picture, size: 48),
             const SizedBox(height: 4),
             Text(
               label,
@@ -407,11 +407,11 @@ class HomeTab extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          one('🏷️', tr('News & deals'), () => NewsScreen.open(context)),
-          one('🍽️', tr('Restaurants'), () => RestaurantListScreen.open(context, cityId: cityId)),
-          one('🛵', tr('Riders'), () => Shell.goTo(context, ShellTab.riders)),
-          one('🗺️', tr('Map'), () => MapScreen.open(context, cityId)),
-          one('🧾', tr('My orders'), () => OrdersScreen.open(context)),
+          one('label', tr('News & deals'), () => NewsScreen.open(context)),
+          one('plate', tr('Restaurants'), () => Shell.goTo(context, ShellTab.restaurants)),
+          one('motor_scooter', tr('Riders'), () => Shell.goTo(context, ShellTab.riders)),
+          one('world_map', tr('Map'), () => MapScreen.open(context, cityId)),
+          one('receipt', tr('My orders'), () => OrdersScreen.open(context)),
         ],
       ),
     );
@@ -430,8 +430,8 @@ class HomeTab extends StatelessWidget {
             title: d.title,
             subtitle: d.restaurantName ?? '',
             picture: notBlank(d.imageUrl)
-                ? Image.network(d.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const _CardEmoji('🏷️'))
-                : const _CardEmoji('🏷️'),
+                ? Image.network(d.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const _CardPicture('label'))
+                : const _CardPicture('label'),
             onTap: () => RestaurantDetailsScreen.open(context, d.restaurantId!),
           ),
       ],
@@ -498,9 +498,7 @@ class _CategoryBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final emoji = MediaQuery.withNoTextScaling(
-      child: Text(CategoryIcons.forCategory(name), style: const TextStyle(fontSize: 36)),
-    );
+    final emoji = FoodPicture(FoodPictures.forCategory(name), size: 58);
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: onTap,
@@ -542,17 +540,15 @@ class _CategoryBubble extends StatelessWidget {
 }
 
 /// The large emoji at the bottom of a tall card.
-class _CardEmoji extends StatelessWidget {
-  const _CardEmoji(this.emoji);
+class _CardPicture extends StatelessWidget {
+  const _CardPicture(this.name);
 
-  final String emoji;
+  final String name;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
-      child: FittedBox(child: Text(emoji, style: const TextStyle(fontSize: 64))),
-    ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+    child: FittedBox(child: FoodPicture(name, size: 128)),
   );
 }
 

@@ -12,16 +12,19 @@ import 'home_tab.dart';
 import 'location_check.dart';
 import 'mode_switch.dart';
 import 'offline_banner.dart';
+import 'helper_bot_view.dart';
 import 'profile_tab.dart';
+import 'restaurant_list_screen.dart';
 import 'rider_order_popup.dart';
 import 'riders_tab.dart';
 import 'search_tab.dart';
+import 'stretch_search_bar.dart';
 import 'theme.dart';
 import 'welcome_popup.dart';
 
-enum ShellTab { home, riders, search, cart, profile }
+enum ShellTab { home, restaurants, riders, search, cart, profile }
 
-/// The main tabs (Home, Riders, Search, Cart, Account), in the same order as on Android.
+/// The main tabs (Home, Restaurants, Riders, Search, Cart, Account), in the same order as on Android.
 /// Any screen can switch tab or open Search through [Shell].
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -32,12 +35,16 @@ class MainShell extends StatefulWidget {
 
 class MainShellState extends State<MainShell> {
   ShellTab _tab = ShellTab.home;
+
+  /// The restaurant list is made when its tab is first opened, so it loads nothing before that.
+  bool _listOpened = false;
   final _query = TextEditingController();
   final _searchFocus = FocusNode();
 
   /// The app bar title of [tab], in the app's language.
   static String _title(ShellTab tab) => switch (tab) {
         ShellTab.home => 'City Food Cart',
+        ShellTab.restaurants => tr('Restaurants'),
         ShellTab.search => tr('Search'),
         ShellTab.riders => tr('Delivery Riders'),
         ShellTab.cart => tr('My Cart'),
@@ -86,7 +93,11 @@ class MainShellState extends State<MainShell> {
     // Back on a pushed screen? Return to the tabs first.
     Navigator.of(context).popUntil((route) => route.isFirst);
     if (tab != ShellTab.search) _searchFocus.unfocus();
-    setState(() => _tab = tab);
+    if (tab != ShellTab.restaurants) FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _tab = tab;
+      if (tab == ShellTab.restaurants) _listOpened = true;
+    });
     if (tab == ShellTab.riders) RidersTab.shown.value++;
     if (tab == ShellTab.profile) ProfileTab.shown.value++;
   }
@@ -110,13 +121,17 @@ class MainShellState extends State<MainShell> {
         // Android back from another tab returns to Home before leaving the app.
         canPop: _tab == ShellTab.home,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) goTo(ShellTab.home);
+          // Back closes the open search bar of the list first (it does that itself).
+          if (didPop || (_tab == ShellTab.restaurants && StretchSearchBar.anyOpen)) return;
+          goTo(ShellTab.home);
         },
         child: Scaffold(
-          // Home and Cart have their own headers.
-          appBar: _tab == ShellTab.home || _tab == ShellTab.cart
+          // Home, Restaurants and Cart have their own headers.
+          appBar: _tab == ShellTab.home || _tab == ShellTab.restaurants || _tab == ShellTab.cart
               ? null
               : GradientAppBar(title: Text(_title(_tab)), scrolledUnderElevation: 0),
+          // The robot helper, in the corner. The Cart keeps its buttons free.
+          floatingActionButton: _tab == ShellTab.cart ? null : const BotButton(),
           body: Column(
             children: [
               Expanded(
@@ -126,6 +141,7 @@ class MainShellState extends State<MainShell> {
                   index: _tab.index,
                   children: [
                     const HomeTab(),
+                    _listOpened ? const RestaurantListScreen(asTab: true) : const SizedBox.shrink(),
                     const RidersTab(),
                     SearchTab(query: _query, focus: _searchFocus),
                     const CartTab(),
@@ -150,7 +166,12 @@ class MainShellState extends State<MainShell> {
                     label: Text(inCart > 99 ? '99+' : '$inCart'),
                     child: Icon(icon),
                   );
-              return NavigationBar(
+              // Six tabs: smaller labels, so "Restaurants" stays on one line on a small phone.
+              final theme = NavigationBarTheme.of(context);
+              return MediaQuery.withNoTextScaling(
+                child: NavigationBar(
+                labelTextStyle: WidgetStateProperty.resolveWith(
+                    (s) => theme.labelTextStyle?.resolve(s)?.copyWith(fontSize: 10.5, letterSpacing: 0)),
                 selectedIndex: _tab.index,
                 onDestinationSelected: (i) {
                   final tab = ShellTab.values[i];
@@ -167,6 +188,10 @@ class MainShellState extends State<MainShell> {
                       selectedIcon: const Icon(Icons.home),
                       label: tr('Home')),
                   NavigationDestination(
+                      icon: const Icon(Icons.storefront_outlined),
+                      selectedIcon: const Icon(Icons.storefront),
+                      label: tr('Restaurants')),
+                  NavigationDestination(
                       icon: const Icon(Icons.delivery_dining_outlined),
                       selectedIcon: const Icon(Icons.delivery_dining),
                       label: tr('Riders')),
@@ -181,6 +206,7 @@ class MainShellState extends State<MainShell> {
                       selectedIcon: const Icon(Icons.person),
                       label: tr('Account')),
                 ],
+                ),
               );
             },
           ),

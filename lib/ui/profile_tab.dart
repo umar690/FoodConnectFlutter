@@ -8,6 +8,7 @@ import '../repositories/data_repository.dart';
 import '../repositories/last_order.dart';
 import '../repositories/recent_searches.dart';
 import '../repositories/registration_repository.dart';
+import '../utils/food_pictures.dart';
 import '../utils/formatters.dart';
 import '../utils/restaurant_pictures.dart';
 import 'cart_refresh.dart';
@@ -19,6 +20,7 @@ import 'orders_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'rider_profile_screen.dart';
 import 'skeleton.dart';
+import 'food_picture.dart';
 import 'theme.dart';
 
 /// Profile tab, laid out like a social profile: photo with counts (favourites, orders,
@@ -612,11 +614,11 @@ class _ProfileTabState extends State<ProfileTab> {
   Widget _tile(ProfileTile t) {
     final r = t.restaurant;
     final picture = r == null ? null : RestaurantPictures.tile(r);
-    final emoji = t.favorite.isRider ? '🛵' : CategoryIcons.forRestaurant(r?.category);
+    final picture3d = t.favorite.isRider ? 'motor_scooter' : FoodPictures.forRestaurant(r?.category);
     Widget fallback() => Container(
       decoration: BoxDecoration(gradient: AppGradients.soft),
       alignment: Alignment.center,
-      child: Text(emoji, style: const TextStyle(fontSize: 34)),
+      child: FoodPicture(picture3d, size: 64),
     );
     final sub = t.subtitle;
     return Semantics(

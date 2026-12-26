@@ -237,7 +237,7 @@ class _RidersTabState extends State<RidersTab> with WidgetsBindingObserver {
       onRefresh: _refresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: const EdgeInsets.only(bottom: 88),
         children: [
           Container(
             margin: const EdgeInsets.all(16),

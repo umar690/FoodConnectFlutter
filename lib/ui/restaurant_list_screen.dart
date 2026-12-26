@@ -24,11 +24,14 @@ import 'widgets.dart';
 
 /// Restaurants with a search bar and Category / Area / Delivery / Open now filters.
 class RestaurantListScreen extends StatefulWidget {
-  const RestaurantListScreen({super.key, this.cityId, this.category, this.area});
+  const RestaurantListScreen({super.key, this.cityId, this.category, this.area, this.asTab = false});
 
   final String? cityId;
   final String? category;
   final String? area;
+
+  /// One of the bottom tabs: follows the city the user is in.
+  final bool asTab;
 
   static Future<void> open(BuildContext context, {String? cityId, String? category, String? area}) =>
       Navigator.push(context,
@@ -72,6 +75,7 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
     _query.addListener(() => setState(() {}));
     data.addListener(_changed);
     HomeNews.instance.addListener(_changed);
+    if (widget.asTab) SelectedCity.instance.addListener(_cityChanged);
     HomeNews.instance.want(filter.cityId);
     _loadRatings();
     MapPlacesCache.instance.refreshActiveCities(CityRepository.instance.findById(filter.cityId));
@@ -81,9 +85,20 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
   @override
   void dispose() {
     data.removeListener(_changed);
+    SelectedCity.instance.removeListener(_cityChanged);
     HomeNews.instance.removeListener(_changed);
     _query.dispose();
     super.dispose();
+  }
+
+  void _cityChanged() {
+    final city = SelectedCity.instance.city?.cityId;
+    if (city == filter.cityId) return;
+    filter
+      ..cityId = city
+      ..area = null; // areas belong to a city
+    HomeNews.instance.want(city);
+    _changed();
   }
 
   void _changed() {
@@ -209,8 +224,10 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
       );
 
   /// Grows and shrinks smoothly when what is inside changes width.
-  Widget _stretchy(Widget child) => AnimatedSize(
-        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 280),
+  Widget _stretchy(Widget child) => MediaQuery.disableAnimationsOf(context)
+      ? child
+      : AnimatedSize(
+        duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
         alignment: AlignmentDirectional.centerStart,
         child: child,
@@ -274,7 +291,7 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
         key: ValueKey(query), // a new search starts at the top
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: EdgeInsets.only(bottom: widget.asTab ? 88 : 16), // clear of the robot
         itemCount: shown.length,
         itemBuilder: (context, i) => RestaurantCard(
           shown[i],

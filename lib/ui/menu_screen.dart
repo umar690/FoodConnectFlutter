@@ -10,6 +10,7 @@ import '../repositories/home_news.dart';
 import '../repositories/order_cart.dart';
 import '../repositories/restaurant_ratings_repository.dart';
 import '../utils/contact.dart';
+import '../utils/food_pictures.dart';
 import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
 import '../utils/rider_ratings.dart';
@@ -21,6 +22,7 @@ import 'news_screen.dart';
 import 'order_sheet.dart';
 import 'restaurant_details_screen.dart';
 import 'skeleton.dart';
+import 'food_picture.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -374,11 +376,7 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
     ),
   );
 
-  Widget _logoEmoji() => ExcludeSemantics(
-    child: MediaQuery.withNoTextScaling(
-      child: Text(CategoryIcons.forRestaurant(r.category), style: const TextStyle(fontSize: 42)),
-    ),
-  );
+  Widget _logoEmoji() => Center(child: FoodPicture(FoodPictures.forRestaurant(r.category), size: 64));
 
   Widget _about() => Padding(
     padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),

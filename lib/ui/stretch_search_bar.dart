@@ -12,6 +12,11 @@ class StretchSearchBar extends StatefulWidget {
   final String hint;
   final Widget beside;
 
+  static final _openBars = <Object>{};
+
+  /// Whether a search bar is stretched open somewhere.
+  static bool get anyOpen => _openBars.isNotEmpty;
+
   @override
   State<StretchSearchBar> createState() => _StretchSearchBarState();
 }
@@ -37,6 +42,7 @@ class _StretchSearchBarState extends State<StretchSearchBar> with SingleTickerPr
 
   @override
   void dispose() {
+    StretchSearchBar._openBars.remove(this);
     widget.query.removeListener(_sync);
     _focus.dispose();
     _stretch.dispose();
@@ -49,6 +55,7 @@ class _StretchSearchBarState extends State<StretchSearchBar> with SingleTickerPr
     final open = _focus.hasFocus || widget.query.text.isNotEmpty;
     if (open == _open) return;
     setState(() => _open = open);
+    open ? StretchSearchBar._openBars.add(this) : StretchSearchBar._openBars.remove(this);
     if (MediaQuery.disableAnimationsOf(context)) {
       _anim.value = open ? 1 : 0;
     } else {

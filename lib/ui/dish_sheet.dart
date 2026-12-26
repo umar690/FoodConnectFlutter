@@ -4,7 +4,9 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/order_cart.dart';
 import '../utils/contact.dart';
+import '../utils/food_pictures.dart';
 import '../utils/formatters.dart';
+import 'food_picture.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -283,11 +285,7 @@ class DishPicture extends StatelessWidget {
     final emoji = Container(
       color: AppColors.primaryContainer,
       alignment: Alignment.center,
-      child: ExcludeSemantics(
-        child: MediaQuery.withNoTextScaling(
-          child: Text(CategoryIcons.forMenuItem(item.itemName, item.category), style: TextStyle(fontSize: emojiSize)),
-        ),
-      ),
+      child: FoodPicture(FoodPictures.forDish(item.itemName, item.category), size: emojiSize * 1.55),
     );
     if (!notBlank(item.imageUrl)) return emoji;
     return Image.network(

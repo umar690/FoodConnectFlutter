@@ -1,12 +1,16 @@
+import 'dart:math' show min;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/backend.dart';
+import '../utils/food_pictures.dart';
 import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
 import '../utils/restaurant_pictures.dart';
 import 'home_promo.dart';
+import 'food_picture.dart';
 import 'theme.dart';
 
 bool notBlank(String? s) => s != null && s.trim().isNotEmpty;
@@ -76,7 +80,7 @@ class CoverImage extends StatelessWidget {
       width: double.infinity,
       color: AppColors.primaryContainer,
       alignment: Alignment.center,
-      child: Text(CategoryIcons.forRestaurant(r.category), style: TextStyle(fontSize: emojiSize)),
+      child: FoodPicture(FoodPictures.forRestaurant(r.category), size: min(emojiSize * 1.7, height * .85)),
     );
     if (picture == null) return placeholder;
     return Image(
@@ -236,7 +240,7 @@ class MenuItemTile extends StatelessWidget {
       height: 64,
       color: AppColors.primaryContainer,
       alignment: Alignment.center,
-      child: Text(CategoryIcons.forMenuItem(item.itemName, item.category), style: const TextStyle(fontSize: 28)),
+      child: FoodPicture(FoodPictures.forDish(item.itemName, item.category), size: 50),
     );
     final photo = notBlank(item.imageUrl)
         ? GestureDetector(
