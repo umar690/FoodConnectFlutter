@@ -14,6 +14,7 @@ import '../repositories/last_order.dart';
 import '../repositories/order_cart.dart';
 import '../repositories/order_requests.dart';
 import '../repositories/promo_codes.dart';
+import '../repositories/saved_addresses.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/rider_safety.dart';
@@ -23,6 +24,7 @@ import 'form_widgets.dart';
 import 'order_cancel.dart';
 import 'promo_box.dart';
 import 'rider_dialogs.dart';
+import 'saved_addresses_screen.dart';
 import 'theme.dart';
 import 'widgets.dart' show toast;
 
@@ -63,10 +65,15 @@ class _OrderSheetState extends State<_OrderSheet> {
   bool _checked = false;
   bool _sending = false;
 
-  /// The customer's exact place, once shared for this order (never kept for the next one).
+  /// The customer's exact place, once shared for this order or kept with the picked saved address.
   ({double lat, double lng, int meters})? _pin;
   bool _locating = false;
   String? _pinError;
+
+  List<SavedAddress> _saved = const [];
+
+  /// The saved address this order goes to, until it is changed by hand.
+  SavedAddress? _picked;
 
   /// The longest WhatsApp waits for the order to reach the restaurant's app.
   static const _saveWait = Duration(seconds: 6);
@@ -80,6 +87,7 @@ class _OrderSheetState extends State<_OrderSheet> {
   /// Filled in from the last order on this phone, then (empty ones) from the account profile.
   Future<void> _prefill() async {
     var c = await CustomerContact.load();
+    final saved = await SavedAddresses.load();
     final repo = AccountRepository.instance;
     if (repo.isLoggedIn) {
       try {
@@ -97,7 +105,86 @@ class _OrderSheetState extends State<_OrderSheet> {
     fill(_name, c.name);
     fill(_phone, c.phone);
     fill(_address, c.address);
+    setState(() {
+      _saved = saved;
+      // The last address again: with its exact location when it is a saved one.
+      final same = _pin == null ? saved.where((a) => a.matches(_address.text)).firstOrNull : null;
+      if (same != null) _use(same);
+    });
   }
+
+  void _use(SavedAddress a) {
+    _picked = a;
+    _address.text = a.address;
+    _pinError = null;
+    _pin = a.pin == null ? null : (lat: a.pin!.$1, lng: a.pin!.$2, meters: 0);
+  }
+
+  /// Changed by hand: it is another place now, so the saved exact location no longer fits.
+  void _addressTyped() {
+    final p = _picked;
+    if (p != null && p.address != _address.text.trim()) {
+      _picked = null;
+      if (p.pin != null) _pin = null;
+    }
+    setState(() {});
+  }
+
+  Future<void> _saveAddress() async {
+    final pin = _pin;
+    final a = await showAddressForm(
+      context,
+      saved: _saved,
+      address: _address.text.trim(),
+      pin: pin == null ? null : (pin.lat, pin.lng),
+    );
+    if (a == null || !mounted) return;
+    final saved = await SavedAddresses.load();
+    if (!mounted) return;
+    setState(() {
+      _saved = saved;
+      _picked = a;
+      _address.text = a.address;
+    });
+    toast(context, tr('Address saved'));
+  }
+
+  Future<void> _manageAddresses() async {
+    await SavedAddressesScreen.open(context);
+    final saved = await SavedAddresses.load();
+    if (!mounted) return;
+    setState(() {
+      _saved = saved;
+      final p = _picked;
+      if (p == null) return;
+      final now = saved.where((a) => a.id == p.id).firstOrNull;
+      // Deleted: the order still goes where it was going.
+      if (now == null) {
+        _picked = null;
+      } else if (now.address != p.address || now.pin != p.pin) {
+        _use(now);
+      }
+    });
+  }
+
+  /// Home, work and the others: one tap fills in the address.
+  Widget _addressChips() => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Wrap(
+      spacing: 8,
+      children: [
+        for (final a in _saved)
+          ChoiceChip(
+            avatar: Icon(addressIcon(a.kind), size: 18),
+            showCheckmark: false,
+            label: Text(a.label),
+            selected: _picked?.id == a.id,
+            onSelected: (_) => setState(() => _use(a)),
+          ),
+        ActionChip(label: Text(tr('Change')), onPressed: _manageAddresses),
+      ],
+    ),
+  );
 
   @override
   void dispose() {
@@ -130,6 +217,7 @@ class _OrderSheetState extends State<_OrderSheet> {
     setState(() {
       _locating = false;
       _pin = pin;
+      _picked = null;
     });
     if (pin != null) unawaited(AppSounds.success());
   }
@@ -192,7 +280,8 @@ class _OrderSheetState extends State<_OrderSheet> {
         children: [
           Expanded(
             child: Text(
-              '${tr('📌 Exact location added')}\n${trf('Within about {n} m', {'n': pin.meters})}',
+              '${tr('📌 Exact location added')}\n'
+              '${_picked?.pin == null ? trf('Within about {n} m', {'n': pin.meters}) : trf('Saved with {name}', {'name': _picked!.label})}',
               style: const TextStyle(height: 1.35),
             ),
           ),
@@ -200,7 +289,13 @@ class _OrderSheetState extends State<_OrderSheet> {
             onPressed: () => Contact.openDelivery(context, pin: Contact.latLng(pin.lat, pin.lng)),
             child: OneLineText(tr('Map')),
           ),
-          TextButton(onPressed: () => setState(() => _pin = null), child: OneLineText(tr('Remove'))),
+          TextButton(
+            onPressed: () => setState(() {
+              _pin = null;
+              _picked = null;
+            }),
+            child: OneLineText(tr('Remove')),
+          ),
         ],
       ),
     );
@@ -711,9 +806,10 @@ class _OrderSheetState extends State<_OrderSheet> {
     ),
     const SizedBox(height: 10),
     if (_delivery) ...[
+      if (_saved.isNotEmpty) _addressChips(),
       TextField(
         controller: _address,
-        onChanged: (_) => _checked ? setState(() {}) : null,
+        onChanged: (_) => _addressTyped(),
         maxLength: OrderRequests.maxAddress,
         minLines: 1,
         maxLines: 3,
@@ -732,6 +828,15 @@ class _OrderSheetState extends State<_OrderSheet> {
       ),
       const SizedBox(height: 10),
       _pinBox(),
+      if (_picked == null && (_address.text.trim().isNotEmpty || _pin != null))
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: _locating ? null : _saveAddress,
+            icon: const Icon(Icons.bookmark_add_outlined),
+            label: OneLineText(tr('Save this address')),
+          ),
+        ),
       const SizedBox(height: 12),
     ],
     TextField(
@@ -747,7 +852,7 @@ class _OrderSheetState extends State<_OrderSheet> {
     Text(
       tr(
         '🔒 Your name, phone, address and location go only to this restaurant and the rider who brings your '
-        'order. All but the location are saved on this phone for your next order.',
+        'order. They are saved on this phone for your next order; the location only if you save it with an address.',
       ),
       style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
     ),

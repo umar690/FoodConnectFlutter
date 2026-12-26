@@ -31,6 +31,13 @@ class CustomerContact {
     await p.setString(_kAddress, address.trim());
   }
 
+  static Future<void> clear() async {
+    final p = await SharedPreferences.getInstance();
+    for (final k in [_kName, _kPhone, _kAddress]) {
+      await p.remove(k);
+    }
+  }
+
   /// At least two letters.
   static bool isValidName(String? name) {
     final t = name?.trim() ?? '';

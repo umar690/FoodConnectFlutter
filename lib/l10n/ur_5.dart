@@ -10,8 +10,8 @@ const Map<String, String> urPart5 = {
   'House, street, area, nearby landmark. Leave empty to pick up.':
       'مکان، گلی، علاقہ، قریبی نشانی۔ خود لینے کے لیے خالی چھوڑ دیں۔',
   'Note for the restaurant (optional)': 'ریسٹورنٹ کے لیے نوٹ (اختیاری)',
-  '🔒 Your name, phone, address and location go only to this restaurant and the rider who brings your order. All but the location are saved on this phone for your next order.':
-      '🔒 آپ کا نام، فون، پتہ اور مقام صرف اس ریسٹورنٹ اور آپ کا آرڈر لانے والے رائیڈر کو جاتا ہے۔ مقام کے علاوہ باقی اگلے آرڈر کے لیے اس فون پر محفوظ رہتا ہے۔',
+  '🔒 Your name, phone, address and location go only to this restaurant and the rider who brings your order. They are saved on this phone for your next order; the location only if you save it with an address.':
+      '🔒 آپ کا نام، فون، پتہ اور لوکیشن صرف اس ریسٹورنٹ اور آپ کا آرڈر لانے والے رائیڈر کو جاتے ہیں۔ یہ اگلے آرڈر کے لیے اس فون پر محفوظ رہتے ہیں؛ لوکیشن صرف تب جب آپ اسے پتے کے ساتھ محفوظ کریں۔',
 
   // ---- WhatsApp order message (repositories/order_cart.dart) ----
   'Delivery address: {address}': 'ڈیلیوری کا پتہ: {address}',

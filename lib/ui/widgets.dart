@@ -201,7 +201,9 @@ class StateMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
+        child: SingleChildScrollView(
+          // Large text on a small phone scrolls instead of being cut off.
+          primary: false,
           padding: const EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             StateIllustration(icon),

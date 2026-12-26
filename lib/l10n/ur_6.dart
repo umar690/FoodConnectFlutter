@@ -154,4 +154,29 @@ const Map<String, String> urPart6 = {
   'Show it on my menu': 'میرے مینو پر دکھائیں',
   'Off: it only works for people you give the code to': 'بند: صرف ان کے لیے کام کرے گا جنہیں آپ کوڈ دیں',
   'Save code': 'کوڈ محفوظ کریں',
+  // Saved addresses
+  'Work': 'دفتر',
+  'Saved addresses': 'محفوظ پتے',
+  'Home, work and other places you order to': 'گھر، دفتر اور دوسری جگہیں جہاں آپ آرڈر منگواتے ہیں',
+  'New address': 'نیا پتہ',
+  'No saved addresses yet': 'ابھی کوئی پتہ محفوظ نہیں',
+  'Save your home, work or any other place, then pick it with one tap when you order.':
+      'اپنا گھر، دفتر یا کوئی اور جگہ محفوظ کریں، پھر آرڈر کرتے وقت ایک ٹیپ سے چنیں۔',
+  'Kept on this phone only. Tap an address to change it.':
+      'صرف اس فون پر محفوظ ہیں۔ تبدیل کرنے کے لیے پتے پر ٹیپ کریں۔',
+  'Delete {name}?': '{name} حذف کریں؟',
+  'It is removed from this phone. Orders already sent don’t change.':
+      'یہ اس فون سے ہٹ جائے گا۔ بھیجے گئے آرڈرز نہیں بدلیں گے۔',
+  '📌 With the exact location': '📌 درست لوکیشن کے ساتھ',
+  'You can save up to {n} addresses. Delete an old one first.':
+      'آپ زیادہ سے زیادہ {n} پتے محفوظ کر سکتے ہیں۔ پہلے کوئی پرانا پتہ حذف کریں۔',
+  'Save address': 'پتہ محفوظ کریں',
+  'Change address': 'پتہ تبدیل کریں',
+  'Name, for example Shop': 'نام، مثلاً دکان',
+  'Give this address a name': 'اس پتے کو نام دیں',
+  'Type the address': 'پتہ لکھیں',
+  'This replaces the address you saved as {name}.': 'یہ {name} کے نام سے محفوظ پتے کی جگہ لے لے گا۔',
+  'Save this address': 'یہ پتہ محفوظ کریں',
+  'Address saved': 'پتہ محفوظ ہو گیا',
+  'Saved with {name}': '{name} کے ساتھ محفوظ',
 };

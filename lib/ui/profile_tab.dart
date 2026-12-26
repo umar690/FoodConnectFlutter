@@ -4,10 +4,12 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../models/user_profile.dart';
 import '../repositories/account_repository.dart';
+import '../repositories/customer_contact.dart';
 import '../repositories/data_repository.dart';
 import '../repositories/last_order.dart';
 import '../repositories/recent_searches.dart';
 import '../repositories/registration_repository.dart';
+import '../repositories/saved_addresses.dart';
 import '../utils/food_pictures.dart';
 import '../utils/formatters.dart';
 import '../utils/restaurant_pictures.dart';
@@ -19,6 +21,7 @@ import 'more_tab.dart';
 import 'orders_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'rider_profile_screen.dart';
+import 'saved_addresses_screen.dart';
 import 'skeleton.dart';
 import 'food_picture.dart';
 import 'theme.dart';
@@ -218,6 +221,8 @@ class _ProfileTabState extends State<ProfileTab> {
       await MyRegistrations.instance.setRiderId(null);
       await LastOrder.instance.dismiss();
       await RecentSearches.instance.clear();
+      await SavedAddresses.clear();
+      await CustomerContact.clear();
       if (mounted) showAccountSnack(context, tr('Your account and its data were deleted.'));
     } else if (error is ReLoginNeededException) {
       await showDialog<void>(
@@ -328,6 +333,13 @@ class _ProfileTabState extends State<ProfileTab> {
               tr('Hide, pause or delete your rider profile'),
               () => RiderProfileScreen.open(context, riderId),
             ),
+          // Guests too: they are kept on this phone.
+          _row(
+            Icons.place_outlined,
+            tr('Saved addresses'),
+            tr('Home, work and other places you order to'),
+            () => SavedAddressesScreen.open(context),
+          ),
           if (loggedIn) ...[
             const SizedBox(height: 16),
             OutlinedButton.icon(
