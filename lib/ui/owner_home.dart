@@ -323,7 +323,7 @@ class _OwnerHomeState extends State<OwnerHome> {
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () => SalesScreen.open(context, r),
-            icon: const Icon(Icons.bar_chart_rounded, size: 18),
+            icon: const Icon(Icons.receipt_long_outlined, size: 18),
             label: OneLineText(tr('Sales report')),
           ),
         ],

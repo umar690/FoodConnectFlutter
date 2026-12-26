@@ -756,7 +756,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
             Expanded(child: Text(tr('Today'), style: title)),
             TextButton.icon(
               onPressed: () => SalesScreen.open(context, widget.restaurant),
-              icon: const Icon(Icons.bar_chart_rounded, size: 20),
+              icon: const Icon(Icons.receipt_long_outlined, size: 20),
               label: OneLineText(tr('Sales report')),
             ),
           ],

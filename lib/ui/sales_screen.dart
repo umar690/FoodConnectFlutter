@@ -135,7 +135,7 @@ class _SalesScreenState extends State<SalesScreen> {
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 8),
             child: ChoiceChip(
-              avatar: p == SalesPeriod.custom ? const Icon(Icons.date_range, size: 18) : null,
+              avatar: p == SalesPeriod.custom ? const Icon(Icons.event_outlined, size: 18) : null,
               showCheckmark: false,
               label: Text(_periodName(p)),
               selected: p == _period,
@@ -318,7 +318,7 @@ class _SalesScreenState extends State<SalesScreen> {
               Builder(
                 builder: (button) => FilledButton.icon(
                   onPressed: s.orders.isEmpty || _exporting ? null : () => _export(button, s),
-                  icon: const Icon(Icons.file_download_outlined),
+                  icon: const Icon(Icons.share_outlined),
                   label: OneLineText(tr('Export for Excel')),
                 ),
               ),
