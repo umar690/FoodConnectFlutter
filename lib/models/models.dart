@@ -37,6 +37,9 @@ class Restaurant {
   String? closingTime;
   bool? deliveryAvailable;
   double? deliveryCharges;
+
+  /// The least the dishes must cost for a delivery, or null when any order is fine.
+  double? minOrderAmount;
   String? logoUrl;
   String? coverImageUrl;
   double latitude;
@@ -74,6 +77,7 @@ class Restaurant {
     this.closingTime,
     this.deliveryAvailable,
     this.deliveryCharges,
+    this.minOrderAmount,
     this.logoUrl,
     this.coverImageUrl,
     this.latitude = 0,
@@ -95,6 +99,12 @@ class Restaurant {
   /// Only when the restaurant itself said it delivers (null means it hasn't said).
   bool get isDeliveryConfirmed => deliveryAvailable == true;
 
+  /// How much more a delivery order of [subtotal] needs (0 = enough). Not asked of pick-ups.
+  double missingForDelivery(double subtotal) {
+    final least = isDeliveryConfirmed ? minOrderAmount ?? 0 : 0;
+    return subtotal >= least ? 0 : least - subtotal;
+  }
+
   factory Restaurant.fromMap(String id, Map<String, dynamic> m) => Restaurant(
     restaurantId: id,
     restaurantName: _str(m['restaurantName']),
@@ -111,6 +121,7 @@ class Restaurant {
     closingTime: _str(m['closingTime']),
     deliveryAvailable: m['deliveryAvailable'] is bool ? m['deliveryAvailable'] as bool : null,
     deliveryCharges: _doubleOrNull(m['deliveryCharges']),
+    minOrderAmount: _doubleOrNull(m['minOrderAmount']),
     logoUrl: _str(m['logoUrl']),
     coverImageUrl: _str(m['coverImageUrl']),
     latitude: _double(m['latitude']),
@@ -141,6 +152,7 @@ class Restaurant {
     'closingTime': closingTime,
     'deliveryAvailable': deliveryAvailable,
     'deliveryCharges': deliveryCharges,
+    'minOrderAmount': minOrderAmount,
     'logoUrl': logoUrl,
     'coverImageUrl': coverImageUrl,
     'latitude': latitude,

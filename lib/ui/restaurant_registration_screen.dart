@@ -53,6 +53,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
   final _opening = TextEditingController();
   final _closing = TextEditingController();
   final _charges = TextEditingController();
+  final _minimum = TextEditingController();
 
   /// Stored "HH:mm" values behind the 12-hour text in [_opening] and [_closing].
   String? _openingValue, _closingValue;
@@ -140,6 +141,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
     }
     _delivery = r.deliveryAvailable == null ? null : (r.deliveryAvailable! ? 'yes' : 'no');
     if (r.deliveryCharges != null) _charges.text = r.deliveryCharges!.round().toString();
+    if (r.minOrderAmount != null) _minimum.text = r.minOrderAmount!.round().toString();
   }
 
   void _clearHours() => setState(() {
@@ -182,7 +184,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
 
   @override
   void dispose() {
-    for (final c in [_name, _owner, _description, _phone, _whatsapp, _area, _address, _location, _opening, _closing, _charges]) {
+    for (final c in [_name, _owner, _description, _phone, _whatsapp, _area, _address, _location, _opening, _closing, _charges, _minimum]) {
       c.dispose();
     }
     super.dispose();
@@ -254,6 +256,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
       locationText: _location.text,
       delivery: _delivery,
       chargesText: _charges.text,
+      minimumText: _minimum.text,
     );
     setState(() => _errors = errors);
     if (errors.isNotEmpty) {
@@ -280,6 +283,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
       deliveryAvailable: _delivery == null ? null : delivers,
       deliveryCharges:
           delivers ? RestaurantValidator.parseAmount(_charges.text, RestaurantValidator.maxDeliveryCharges) : null,
+      minOrderAmount: delivers ? RestaurantValidator.parseMinimum(_minimum.text) : null,
       latitude: coords?[0] ?? 0,
       longitude: coords?[1] ?? 0,
     );
@@ -506,16 +510,22 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
               ),
           ]),
           if (_errors.contains(RestaurantField.delivery)) FieldError(tr('Choose whether you deliver')),
-          if (_delivery == 'yes')
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: FormTextField(
+          if (_delivery == 'yes') ...[
+            const SizedBox(height: 12),
+            FormTextField(
                   controller: _charges,
                   label: tr('Delivery charges (Rs., optional)'),
                   keyboard: TextInputType.number,
                   inputFormatters: digitsOnly,
                   error: _err(RestaurantField.charges, tr('Enter an amount from 0 to 5000, or leave empty'))),
-            ),
+            FormTextField(
+                controller: _minimum,
+                label: tr('Minimum order for delivery (Rs., optional)'),
+                helper: tr('Pick-up orders can be any amount'),
+                keyboard: TextInputType.number,
+                inputFormatters: digitsOnly,
+                error: _err(RestaurantField.minimum, tr('Enter an amount up to Rs. 20,000'))),
+          ],
 
           if (!_admin) ...[
           FormSection(tr('Your menu (optional)'),

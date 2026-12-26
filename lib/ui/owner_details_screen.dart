@@ -42,6 +42,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
   final _phone = TextEditingController();
   final _whatsapp = TextEditingController();
   final _charges = TextEditingController();
+  final _minimum = TextEditingController();
   final _location = TextEditingController();
   City? _city;
   String? _category;
@@ -60,7 +61,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _owner, _area, _address, _description, _phone, _whatsapp, _charges, _location]) {
+    for (final c in [_name, _owner, _area, _address, _description, _phone, _whatsapp, _charges, _minimum, _location]) {
       c.dispose();
     }
     super.dispose();
@@ -83,6 +84,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
         _whatsapp.text = r.whatsappNumber ?? '';
         final c = r.deliveryCharges;
         _charges.text = c == null || c == 0 ? '' : c.toStringAsFixed(c == c.roundToDouble() ? 0 : 2);
+        _minimum.text = r.minOrderAmount?.toStringAsFixed(0) ?? '';
         _location.text = r.hasLocation ? LocationParser.format(r.latitude, r.longitude) : '';
         _city = CityRepository.instance.findById(r.cityId);
         _category = r.category;
@@ -118,6 +120,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
       locationText: _location.text,
       delivery: _delivery,
       chargesText: _charges.text,
+      minimumText: _minimum.text,
     );
     setState(() => _errors = errors);
     if (errors.isNotEmpty) {
@@ -139,6 +142,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
         logoUrl = _logo == null ? _logoUrl : r.logoUrl;
         coverUrl = _cover == null ? _coverUrl : r.coverImageUrl;
       }
+      final hadMinimum = r.minOrderAmount != null;
       final coords = LocationParser.parse(_location.text);
       final delivers = _delivery == 'yes';
       final city = _city;
@@ -156,6 +160,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
         ..deliveryAvailable = _delivery == null ? null : delivers
         ..deliveryCharges =
             delivers ? RestaurantValidator.parseAmount(_charges.text, RestaurantValidator.maxDeliveryCharges) : null
+        ..minOrderAmount = delivers ? RestaurantValidator.parseMinimum(_minimum.text) : null
         ..logoUrl = logoUrl
         ..coverImageUrl = coverUrl
         ..latitude = coords?[0] ?? r.latitude
@@ -165,7 +170,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
           ..cityId = city.cityId
           ..cityName = city.cityName;
       }
-      await _repo.saveRestaurant(r);
+      await _repo.saveRestaurant(r, clearMinimum: hadMinimum);
       if (!mounted) return;
       toast(context, tr('Saved. Changes appear in the app right away.'));
       Navigator.pop(context, true);
@@ -315,16 +320,22 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
               onSelected: (on) => setState(() => _delivery = on ? value : null),
             ),
         ]),
-        if (_delivery == 'yes')
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: FormTextField(
+        if (_delivery == 'yes') ...[
+          const SizedBox(height: 12),
+          FormTextField(
                 controller: _charges,
                 label: tr('Delivery charges (Rs., optional)'),
                 keyboard: TextInputType.number,
                 inputFormatters: digitsOnly,
                 error: err(RestaurantField.charges, tr('Enter an amount up to Rs. 5000'))),
-          ),
+          FormTextField(
+              controller: _minimum,
+              label: tr('Minimum order for delivery (Rs., optional)'),
+              helper: tr('Pick-up orders can be any amount'),
+              keyboard: TextInputType.number,
+              inputFormatters: digitsOnly,
+              error: err(RestaurantField.minimum, tr('Enter an amount up to Rs. 20,000'))),
+        ],
         FormSection(tr('Photos')),
         _photo(tr('Logo'), _logo, _logoUrl, (p) => setState(() => _logo = p)),
         _photo(tr('Cover photo'), _cover, _coverUrl, (p) => setState(() => _cover = p)),

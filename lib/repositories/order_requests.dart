@@ -34,6 +34,8 @@ class OrderRequest {
     this.riderPickedUpId,
     this.deliveryLat,
     this.deliveryLng,
+    this.promoCode,
+    this.discount = 0,
   });
 
   final String id;
@@ -67,6 +69,15 @@ class OrderRequest {
   /// The exact place, when the customer shared it with the order.
   final double? deliveryLat;
   final double? deliveryLng;
+
+  /// The promo code used and what it took off; [total] is what is left to pay.
+  final String? promoCode;
+  final double discount;
+
+  bool get hasDiscount => promoCode != null && discount > 0;
+
+  /// The dishes before the discount.
+  double get subtotal => total + discount;
 
   /// "31.520400,74.358700": the customer's exact place for a map link, or null.
   String? get pin => deliveryLat == null || deliveryLng == null ? null : Contact.latLng(deliveryLat!, deliveryLng!);
@@ -127,6 +138,8 @@ class OrderRequest {
       riderPickedUpId: text(m['riderPickedUpId']),
       deliveryLat: (m['deliveryLat'] as num?)?.toDouble(),
       deliveryLng: (m['deliveryLng'] as num?)?.toDouble(),
+      promoCode: text(m['promoCode']),
+      discount: (m['discount'] as num?)?.toDouble() ?? 0,
     );
   }
 }
@@ -233,6 +246,7 @@ class OrderRequests {
     return t.length > max ? t.substring(0, max) : t;
   }
 
+  /// [total] is what is left to pay, after [discount].
   /// The document a new request is saved as ([createdAt] is the server's time).
   static Map<String, dynamic> newRequest({
     required String customerUid,
@@ -245,6 +259,8 @@ class OrderRequests {
     required Object createdAt,
     OrderCustomer? customer,
     String? day,
+    String? promoCode,
+    double discount = 0,
   }) {
     final name = _clip(customer?.name, maxName);
     final phone = PhoneUtils.toE164(customer?.phone);
@@ -266,6 +282,7 @@ class OrderRequests {
       'deliveryAddress': ?address,
       'note': ?note,
       if (customer?.pin case (final lat, final lng)) ...{'deliveryLat': lat, 'deliveryLng': lng},
+      if (promoCode != null && discount > 0) ...{'promoCode': promoCode, 'discount': discount},
     };
   }
 
@@ -419,6 +436,8 @@ class OrderRequests {
     double total,
     String pickupCode, {
     OrderCustomer? customer,
+    String? promoCode,
+    double discount = 0,
   }) async {
     if (!Backend.isConfigured || r.restaurantId.isEmpty || cartLines.isEmpty) return null;
     // Now: the cart may change while signing in.
@@ -451,6 +470,8 @@ class OrderRequests {
                 createdAt: FieldValue.serverTimestamp(),
                 customer: customer,
                 day: day,
+                promoCode: promoCode,
+                discount: discount,
               ),
             )
             .timeout(const Duration(seconds: 20));

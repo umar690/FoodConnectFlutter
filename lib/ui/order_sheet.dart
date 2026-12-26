@@ -13,6 +13,7 @@ import '../repositories/customer_contact.dart';
 import '../repositories/last_order.dart';
 import '../repositories/order_cart.dart';
 import '../repositories/order_requests.dart';
+import '../repositories/promo_codes.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/rider_safety.dart';
@@ -20,8 +21,10 @@ import 'app_sounds.dart';
 import 'dish_sheet.dart';
 import 'form_widgets.dart';
 import 'order_cancel.dart';
+import 'promo_box.dart';
 import 'rider_dialogs.dart';
 import 'theme.dart';
+import 'widgets.dart' show toast;
 
 /// The cart page: delivery or pick-up, quantities, the total, your details, then send on WhatsApp.
 /// Nothing is ordered or paid inside the app.
@@ -131,6 +134,32 @@ class _OrderSheetState extends State<_OrderSheet> {
     if (pin != null) unawaited(AppSounds.success());
   }
 
+  /// How much more this delivery needs to reach the restaurant's minimum order (0 = enough). Not
+  /// asked when a dish has no price yet: the real total isn't known.
+  double get _missing => !_delivery || widget.cart.lines.any((l) => l.item.price <= 0)
+      ? 0
+      : widget.restaurant.missingForDelivery(widget.cart.total);
+
+  /// The code is checked once more just before sending: the restaurant may have changed or ended it.
+  /// False when the price changed, so the customer sees the new total first. Without internet the
+  /// code checked earlier is kept.
+  Future<bool> _promoStillRight() async {
+    final c = widget.cart, before = c.discount, code = c.promo?.code;
+    if (code == null || before <= 0) return true;
+    PromoCode? fresh;
+    try {
+      fresh = await PromoLookup.find(widget.restaurant.restaurantId, code).timeout(_saveWait);
+    } catch (_) {
+      return true;
+    }
+    if (!mounted) return false;
+    final problem = PromoBox.problem(fresh, c.total, DateTime.now());
+    c.promo = problem == null ? fresh : null;
+    if (problem == null && c.discount == before) return true;
+    toast(context, problem ?? tr('The discount has changed. Check the new total, then send again.'));
+    return false;
+  }
+
   /// "Share my exact location", or what was shared with a way to check and remove it.
   Widget _pinBox() {
     final pin = _pin;
@@ -180,7 +209,7 @@ class _OrderSheetState extends State<_OrderSheet> {
   /// Saves the order for the restaurant's app, then opens WhatsApp. In that order: once WhatsApp
   /// is in front, an iPhone pauses this app, which could stop the order from being saved.
   Future<void> _send() async {
-    if (_sending) return;
+    if (_sending || _missing > 0) return;
     final r = widget.restaurant;
     final c = widget.cart;
     final name = _name.text.trim(), phone = _phone.text.trim();
@@ -196,6 +225,15 @@ class _OrderSheetState extends State<_OrderSheet> {
       setState(() => _checked = true);
       _showDetails();
       return;
+    }
+    if (c.promo != null) {
+      setState(() => _sending = true);
+      final right = await _promoStillRight();
+      if (!mounted) return;
+      if (!right) {
+        setState(() => _sending = false);
+        return;
+      }
     }
     // A pick-up keeps the saved address for next time.
     CustomerContact(name: name, phone: phone, address: _address.text.trim()).save();
@@ -224,7 +262,8 @@ class _OrderSheetState extends State<_OrderSheet> {
     final sentAt = DateTime.now();
     // Restaurants with an owner login confirm it in the app too; the order card follows.
     final lines = List.of(c.lines);
-    final total = c.total;
+    final total = c.payable, discount = c.discount;
+    final promoCode = discount > 0 ? c.promo?.code : null;
     // Logged in: keep it in "My orders".
     final historyId = AccountRepository.instance.addOrder(
       PastOrder.toMap(
@@ -246,7 +285,16 @@ class _OrderSheetState extends State<_OrderSheet> {
           now: sentAt,
         )
         .then((_) => historyId == null ? null : LastOrder.instance.setHistoryId(sentAt, historyId))
-        .then((_) => OrderRequests.create(r, lines, total, pickupCode, customer: customer))
+        .then((_) => OrderRequests.create(
+            r,
+            lines,
+            total,
+            pickupCode,
+            customer: customer,
+            promoCode: promoCode,
+            discount: discount,
+          ),
+        )
         .then((id) async {
           if (id == null) return;
           // The customer changed their mind while it was still being saved.
@@ -258,7 +306,7 @@ class _OrderSheetState extends State<_OrderSheet> {
     // "Did they confirm?" 30 minutes later (replaces the reminder for an earlier order).
     AppNotifications.instance.scheduleOrderReminder(
       restaurantName: r.restaurantName ?? '',
-      total: c.total,
+      total: total,
       sentAt: sentAt,
       time: MaterialLocalizations.of(context).formatTimeOfDay(
         TimeOfDay.fromDateTime(sentAt),
@@ -387,8 +435,21 @@ class _OrderSheetState extends State<_OrderSheet> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (PromoCodes.available(r)) ...[
+                      PromoBox(restaurant: r, cart: c, onChanged: () => setState(() {})),
+                      const SizedBox(height: 10),
+                    ],
                     _sum(tr('Subtotal'), Formatters.pkr(c.total)),
+                    if (c.discount > 0) ...[
+                      const SizedBox(height: 8),
+                      _sum(
+                        trf('Discount ({code})', {'code': c.promo!.code}),
+                        '- ${Formatters.pkr(c.discount)}',
+                        color: RiderColors.onlineText(context),
+                      ),
+                    ],
                     if (_delivery) ...[const SizedBox(height: 8), _sum(tr('Delivery'), _charge(r))],
                     if (estimated)
                       Padding(
@@ -483,17 +544,17 @@ class _OrderSheetState extends State<_OrderSheet> {
         : Formatters.pkr(c);
   }
 
-  Widget _sum(String label, String value) => Row(
+  Widget _sum(String label, String value, {Color? color}) => Row(
     children: [
       Expanded(
-        child: Text(label, style: TextStyle(color: AppColors.textPrimary)),
+        child: Text(label, style: TextStyle(color: color ?? AppColors.textPrimary)),
       ),
       const SizedBox(width: 12),
       Expanded(
         child: Text(
           value,
           textAlign: TextAlign.end,
-          style: TextStyle(color: AppColors.textPrimary),
+          style: TextStyle(color: color ?? AppColors.textPrimary),
         ),
       ),
     ],
@@ -535,15 +596,28 @@ class _OrderSheetState extends State<_OrderSheet> {
                   ),
                 ),
                 Text(
-                  Formatters.pkr(widget.cart.total),
+                  Formatters.pkr(widget.cart.payable),
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.primaryDark),
                 ),
               ],
             ),
             const SizedBox(height: 12),
+            if (_missing > 0)
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(12)),
+                child: Text(
+                  trf('Delivery starts from {minimum}. Add {amount} more, or choose pick-up.', {
+                    'minimum': Formatters.pkr(widget.restaurant.minOrderAmount!),
+                    'amount': Formatters.pkr(_missing),
+                  }),
+                  style: TextStyle(height: 1.35, color: AppColors.textPrimary),
+                ),
+              ),
             FilledButton.icon(
               style: gradientButtonStyle(AppGradients.rider, minimumSize: const Size.fromHeight(50)),
-              onPressed: _locating || _sending ? null : _send,
+              onPressed: _locating || _sending || _missing > 0 ? null : _send,
               icon: const Icon(Icons.chat),
               label: OneLineText(_sending ? tr('Sending…') : tr('Send order on WhatsApp')),
             ),

@@ -8,6 +8,7 @@ import '../models/user_profile.dart';
 import '../repositories/data_repository.dart';
 import '../repositories/home_news.dart';
 import '../repositories/order_cart.dart';
+import '../repositories/promo_codes.dart';
 import '../repositories/restaurant_ratings_repository.dart';
 import '../utils/contact.dart';
 import '../utils/food_pictures.dart';
@@ -20,6 +21,7 @@ import 'dish_sheet.dart';
 import 'favorite_button.dart';
 import 'news_screen.dart';
 import 'order_sheet.dart';
+import 'promo_box.dart';
 import 'restaurant_details_screen.dart';
 import 'skeleton.dart';
 import 'food_picture.dart';
@@ -434,6 +436,7 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
         const SizedBox(height: 8),
         _deliveryBox(),
         ListenableBuilder(listenable: HomeNews.instance, builder: (context, _) => _deals()),
+        if (_cart != null) PromoTickets(restaurant: r, onPick: _usePromo),
         if (!r.acceptingOrders)
           _notice(
             trf('🔴 {restaurant} isn’t taking orders right now. You can still see the menu or call them.', {
@@ -497,6 +500,11 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                       ),
                       if (line != null) Text(line, style: TextStyle(color: AppColors.primaryDark)),
+                      if (r.isDeliveryConfirmed && (r.minOrderAmount ?? 0) > 0)
+                        Text(
+                          trf('Minimum order for delivery: {amount}', {'amount': Formatters.pkr(r.minOrderAmount!)}),
+                          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                        ),
                       const SizedBox(height: 4),
                       Wrap(
                         spacing: 8,
@@ -524,6 +532,11 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
         ),
       ),
     );
+  }
+
+  void _usePromo(PromoCode p) {
+    _cart?.promo = p;
+    toast(context, trf('{code} is in your cart: {discount}', {'code': p.code, 'discount': p.label}));
   }
 
   /// This restaurant's own published deals, as tickets side by side.

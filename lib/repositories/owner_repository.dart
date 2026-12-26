@@ -31,6 +31,7 @@ class OwnerAccess {
     'closingTime',
     'deliveryAvailable',
     'deliveryCharges',
+    'minOrderAmount',
     'logoUrl',
     'coverImageUrl',
     'photoUrls',
@@ -57,7 +58,8 @@ class OwnerAccess {
 
   /// The owner-editable fields of [r] that the owner screen edits, for a Firestore update.
   /// Gallery photos (photoUrls) and the menu flag are left as they are.
-  static Map<String, dynamic> ownerUpdate(Restaurant r) => {
+  /// [clearMinimum]: the owner emptied a minimum order that was saved before.
+  static Map<String, dynamic> ownerUpdate(Restaurant r, {bool clearMinimum = false}) => {
     'restaurantName': r.restaurantName,
     'ownerName': r.ownerName,
     'cityId': r.cityId,
@@ -72,6 +74,8 @@ class OwnerAccess {
     'closingTime': r.closingTime,
     'deliveryAvailable': r.deliveryAvailable,
     'deliveryCharges': r.deliveryCharges,
+    // Left out when there was none and there is none.
+    if (r.minOrderAmount != null || clearMinimum) 'minOrderAmount': r.minOrderAmount,
     'logoUrl': r.logoUrl,
     'coverImageUrl': r.coverImageUrl,
     'latitude': r.latitude,
@@ -178,8 +182,10 @@ class OwnerRepository {
   }
 
   /// Saves the owner-editable fields only (see [OwnerAccess.ownerFields]).
-  Future<void> saveRestaurant(Restaurant r) =>
-      Backend.db.collection(Backend.restaurants).doc(r.restaurantId).update(OwnerAccess.ownerUpdate(r));
+  Future<void> saveRestaurant(Restaurant r, {bool clearMinimum = false}) => Backend.db
+      .collection(Backend.restaurants)
+      .doc(r.restaurantId)
+      .update(OwnerAccess.ownerUpdate(r, clearMinimum: clearMinimum));
 
   /// The "Taking orders" switch: when off, customers see the restaurant isn't taking orders now.
   Future<void> setAcceptingOrders(String restaurantId, bool accepting) =>

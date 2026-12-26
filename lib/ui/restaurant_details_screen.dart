@@ -240,7 +240,12 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
         : c == 0
             ? tr('Free delivery')
             : trf('Delivery charges: {amount}', {'amount': Formatters.pkr(c)});
-    return '${tr('Delivery available')}\n$charges';
+    final least = r.minOrderAmount ?? 0;
+    return [
+      tr('Delivery available'),
+      charges,
+      if (least > 0) trf('Minimum order for delivery: {amount}', {'amount': Formatters.pkr(least)}),
+    ].join('\n');
   }
 
 }

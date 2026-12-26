@@ -35,8 +35,9 @@ void main() {
 
     test('empty form flags every required field', () {
       final errors = RestaurantValidator.validate();
-      expect(errors, containsAll(RestaurantField.values.where((f) => f != RestaurantField.charges)));
-      expect(errors, isNot(contains(RestaurantField.charges)));
+      // Delivery charges and the minimum order are optional.
+      const optional = {RestaurantField.charges, RestaurantField.minimum};
+      expect(errors, RestaurantField.values.toSet().difference(optional));
     });
 
     test('Google Maps link with coordinates is accepted, a plain place link is not', () {

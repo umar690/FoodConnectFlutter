@@ -5,7 +5,7 @@ import 'phone_utils.dart';
 /// Restaurant registration form fields (same checks as the Java app's RestaurantValidator).
 enum RestaurantField {
   name, owner, city, area, address, category, phone, whatsapp,
-  opening, closing, description, location, delivery, charges,
+  opening, closing, description, location, delivery, charges, minimum,
 }
 
 /// Fields of the dish editor.
@@ -16,6 +16,7 @@ class RestaurantValidator {
   RestaurantValidator._();
 
   static const maxDeliveryCharges = 5000.0;
+  static const maxMinOrder = 20000.0;
   static const maxItemPrice = 100000.0;
 
   /// [delivery] is 'yes', 'no', or null when not chosen; [locationText] is coordinates or a
@@ -35,6 +36,7 @@ class RestaurantValidator {
     String? locationText,
     String? delivery,
     String? chargesText,
+    String? minimumText,
   }) {
     final errors = <RestaurantField>{};
     if (_len(name) < 2) errors.add(RestaurantField.name);
@@ -52,6 +54,9 @@ class RestaurantValidator {
     if (delivery != 'yes' && delivery != 'no') errors.add(RestaurantField.delivery);
     if (delivery == 'yes' && _len(chargesText) > 0 && parseAmount(chargesText, maxDeliveryCharges) == null) {
       errors.add(RestaurantField.charges);
+    }
+    if (delivery == 'yes' && _len(minimumText) > 0 && parseAmount(minimumText, maxMinOrder) == null) {
+      errors.add(RestaurantField.minimum);
     }
     return errors;
   }
@@ -73,11 +78,13 @@ class RestaurantValidator {
     String? locationText,
     String? delivery,
     String? chargesText,
+    String? minimumText,
   }) {
     final errors = validate(
         name: name, owner: owner, cityId: cityId, area: area, address: address, category: category,
         phone: phone, whatsapp: whatsapp, opening: opening, closing: closing, description: description,
-        locationText: locationText, delivery: delivery, chargesText: chargesText);
+        locationText: locationText, delivery: delivery, chargesText: chargesText,
+        minimumText: minimumText);
     if (_len(owner) == 0) errors.remove(RestaurantField.owner);
     if (_len(description) == 0) errors.remove(RestaurantField.description);
     if (_len(phone) == 0) errors.remove(RestaurantField.phone);
@@ -90,6 +97,12 @@ class RestaurantValidator {
     }
     if (delivery == null) errors.remove(RestaurantField.delivery);
     return errors;
+  }
+
+  /// The smallest delivery order, or null for none (empty or 0).
+  static double? parseMinimum(String? text) {
+    final v = parseAmount(text, maxMinOrder);
+    return v == 0 ? null : v;
   }
 
   static Set<ItemField> validateItem(String? name, String? section, String? price) {

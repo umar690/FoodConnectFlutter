@@ -18,6 +18,7 @@ import 'mode_switch.dart';
 import 'owner_dashboard.dart';
 import 'owner_details_screen.dart';
 import 'owner_screen.dart';
+import 'promo_codes_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'riders_tab.dart';
 import 'shell.dart';
@@ -271,6 +272,11 @@ class _OwnerHomeState extends State<OwnerHome> {
                   Icons.delivery_dining_outlined,
                   trf('Delivery charges: {amount}', {'amount': Formatters.pkr(r.deliveryCharges!)}),
                 ),
+              if (r.isDeliveryConfirmed && r.minOrderAmount != null)
+                info(
+                  Icons.shopping_basket_outlined,
+                  trf('Minimum order for delivery: {amount}', {'amount': Formatters.pkr(r.minOrderAmount!)}),
+                ),
               const SizedBox(height: 8),
             ],
           ),
@@ -306,6 +312,14 @@ class _OwnerHomeState extends State<OwnerHome> {
               ),
           ],
         ),
+        if (approved) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => PromoCodesScreen.open(context, r),
+            icon: const Icon(Icons.percent, size: 18),
+            label: OneLineText(tr('Promo codes')),
+          ),
+        ],
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: _alertHelp,

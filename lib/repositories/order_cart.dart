@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/formatters.dart';
+import 'promo_codes.dart';
 
 /// One dish in a cart and how many.
 class CartLine {
@@ -30,6 +31,22 @@ class OrderCart {
 
   /// Remembered so the Cart tab can show whose cart it is.
   String? restaurantName;
+
+  PromoCode? _promo;
+
+  /// The promo code the customer added, kept until the cart is cleared.
+  PromoCode? get promo => _promo;
+
+  set promo(PromoCode? p) {
+    _promo = p;
+    _owner._changed();
+  }
+
+  /// What the promo code takes off now; 0 without a code, or while the order is too small for it.
+  double get discount => _promo?.discountFor(total, DateTime.now()) ?? 0;
+
+  /// The dishes less the discount.
+  double get payable => total - discount;
 
   final _items = <String, MenuItem>{};
   final _quantities = <String, int>{};
@@ -57,6 +74,7 @@ class OrderCart {
   void clear() {
     _items.clear();
     _quantities.clear();
+    _promo = null;
     _owner._changed();
   }
 
@@ -65,6 +83,7 @@ class OrderCart {
   /// Total number of portions, e.g. 2 karahi + 4 naan = 6.
   int get count => _quantities.values.fold(0, (n, q) => n + q);
 
+  /// The dishes at menu prices, before any promo code.
   double get total => lines.fold(0.0, (t, l) => t + l.total);
 
   /// Dishes in the order they were first added.
@@ -107,9 +126,15 @@ class OrderCart {
       if (l.item.price > 0) sb.write(' = ${Formatters.pkr(l.total)}');
       sb.write('\n');
     }
-    final t = total;
+    final t = total, off = discount;
     if (t > 0) {
-      sb.write('\n${trf('Total: {total}', {'total': Formatters.pkr(t)})}');
+      sb.write('\n');
+      if (off > 0) {
+        sb
+          ..write('${trf('Subtotal: {amount}', {'amount': Formatters.pkr(t)})}\n')
+          ..write('${trf('Promo code {code}: {amount} off', {'code': _promo!.code, 'amount': Formatters.pkr(off)})}\n');
+      }
+      sb.write(trf('Total: {total}', {'total': Formatters.pkr(t - off)}));
       if (pricesEstimated) sb.write(' ${tr('(estimated from the app\'s sample menu)')}');
       sb.write('\n');
     }
@@ -172,6 +197,7 @@ class OrderCarts extends ChangeNotifier {
     for (final c in _carts.values) {
       c._items.clear();
       c._quantities.clear();
+      c._promo = null;
     }
     notifyListeners();
   }

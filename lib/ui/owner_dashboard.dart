@@ -562,6 +562,18 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
               ].join(' · '),
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
+            if (o.hasDiscount)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: line(
+                  trf('🏷️ Promo code {code}: {amount} off {subtotal}', {
+                    'code': o.promoCode!,
+                    'amount': Formatters.pkr(o.discount),
+                    'subtotal': Formatters.pkr(o.subtotal),
+                  }),
+                  color: AppColors.primaryDark,
+                ),
+              ),
             // Customer
             Container(
               margin: const EdgeInsets.only(top: 12),
