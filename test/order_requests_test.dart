@@ -49,6 +49,21 @@ void main() {
       expect(confirmed.readyAt, now.add(const Duration(minutes: 30)));
     });
 
+    test('an order being prepared or sent today holds back deleting the account', () {
+      OrderRequest order(String status, Duration age) =>
+          OrderRequest(id: status, status: status, createdAt: now.subtract(age));
+      const hour = Duration(hours: 1);
+      for (final s in ['confirmed', 'ready']) {
+        expect(OrderRequests.stillGoing([order('delivered', hour), order(s, hour)], now)?.status, s);
+        // Never marked delivered: it doesn't hold the account back for ever.
+        expect(OrderRequests.stillGoing([order(s, const Duration(hours: 25))], now), isNull);
+      }
+      for (final s in ['sent', 'delivered', 'declined']) {
+        expect(OrderRequests.stillGoing([order(s, hour)], now), isNull);
+      }
+      expect(OrderRequests.stillGoing(const [], now), isNull);
+    });
+
     test('owner sees the last day, newest first, unstamped as just now', () {
       final list = [
         OrderRequest(id: 'old', createdAt: now.subtract(const Duration(hours: 25))),

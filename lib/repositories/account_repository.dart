@@ -10,7 +10,9 @@ import '../notifications/owner_push.dart';
 import '../utils/account_checks.dart';
 import 'backend.dart';
 import 'login_guard.dart';
+import 'order_requests.dart';
 import 'registration_repository.dart';
+import 'restaurant_ratings_repository.dart';
 
 /// Customer accounts: log in / sign up with email or phone number, plus the account's profile
 /// (name, phone, delivery address, photo, bio, interests), saved favourites and WhatsApp order
@@ -183,9 +185,10 @@ class AccountRepository extends ChangeNotifier {
   }
 
   /// Deletes the signed-in account: the profile (with photo, bio and interests), favourites,
-  /// WhatsApp order history and rider ratings it gave, then the login itself. The rider profile
-  /// ([riderId], if any) is removed too. Restaurant listings are a business's, not personal data,
+  /// WhatsApp order history, the orders restaurants got from it, and the ratings and reviews it
+  /// gave, then the login itself. Its rider profile (with ID details and photos) is removed too. Restaurant listings are a business's, not personal data,
   /// so they stay (owners ask City Food Cart to remove a listing).
+  /// Nothing is deleted while a restaurant is still busy with an order ([OrderInProgressException]).
   /// If the login was made long ago Firebase refuses to remove it: the data is gone, and
   /// [ReLoginNeededException] asks the user to sign in again and repeat.
   Future<void> deleteAccount(String? riderId) async {
@@ -195,7 +198,10 @@ class AccountRepository extends ChangeNotifier {
     if (u == null) throw StateError('Not signed in');
     final db = Backend.db;
     try {
-      if (riderId != null) {
+      final orderIds = await OrderRequests.prepareRemoval(u.uid);
+      await OwnerPush.unregister();
+      // A rider's profile id is their login id; older profiles have another one, kept on the phone.
+      for (final riderId in {?riderId, u.uid}) {
         try {
           try {
             await RegistrationRepository.identityDoc(riderId).delete();
@@ -207,15 +213,18 @@ class AccountRepository extends ChangeNotifier {
           // made on another login: the rules refuse it; it can be deleted from My Rider Profile
         }
       }
-      final deletes = <Future<void>>[];
+      await RegistrationRepository.deleteRiderPhotos(u.uid, {?riderId, u.uid});
+      final deletes = <Future<void>>[for (final id in orderIds) OrderRequests.remove(id)];
       for (final d in (await _favorites(u).get()).docs) {
         deletes.add(d.reference.delete());
       }
       for (final d in (await _orders(u).get()).docs) {
         deletes.add(d.reference.delete());
       }
-      for (final d in (await db.collection(riderRatings).where('uid', isEqualTo: u.uid).get()).docs) {
-        deletes.add(d.reference.delete());
+      for (final ratings in [riderRatings, RestaurantRatingsRepository.collection]) {
+        for (final d in (await db.collection(ratings).where('uid', isEqualTo: u.uid).get()).docs) {
+          deletes.add(d.reference.delete());
+        }
       }
       await Future.wait(deletes);
       await _userDoc(u).delete();

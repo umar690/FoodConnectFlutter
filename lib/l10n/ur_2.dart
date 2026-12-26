@@ -267,12 +267,18 @@ const Map<String, String> urPart2 = {
 
   // ---- Profile tab ----
   'Delete my account': 'میرا اکاؤنٹ ڈیلیٹ کریں',
-  'This permanently deletes your account: your profile, photo, delivery details, favourites, order '
-          'history, the rider ratings you gave and your rider profile. It can\'t be undone.\n\nRestaurant '
-          'listings aren\'t removed; owners can ask us to remove one.':
-      'اس سے آپ کا اکاؤنٹ ہمیشہ کے لیے ڈیلیٹ ہو جائے گا: پروفائل، تصویر، ڈیلیوری کی تفصیل، پسندیدہ، آرڈرز کی تاریخ، '
-          'آپ کی دی گئی رائیڈر ریٹنگز اور آپ کا رائیڈر پروفائل۔ یہ واپس نہیں ہو سکتا۔\n\n'
-          'ریسٹورنٹ لسٹنگز نہیں ہٹیں گی؛ مالکان ہٹانے کے لیے ہم سے کہہ سکتے ہیں۔',
+  'This permanently deletes your account: your profile, photo, delivery details, favourites, orders, '
+          'ratings and reviews, and your rider profile. An order no restaurant has accepted yet is cancelled. '
+          'It can\'t be undone.\n\nRestaurant listings aren\'t removed; owners can ask us to remove one.':
+      'اس سے آپ کا اکاؤنٹ ہمیشہ کے لیے ڈیلیٹ ہو جائے گا: پروفائل، تصویر، ڈیلیوری کی تفصیل، پسندیدہ، آرڈرز، '
+          'ریٹنگز اور ریویوز، اور آپ کا رائیڈر پروفائل۔ جو آرڈر ابھی کسی ریسٹورنٹ نے قبول نہیں کیا وہ منسوخ ہو جائے گا۔ '
+          'یہ واپس نہیں ہو سکتا۔\n\nریسٹورنٹ لسٹنگز نہیں ہٹیں گی؛ مالکان ہٹانے کے لیے ہم سے کہہ سکتے ہیں۔',
+  'The restaurant': 'ریسٹورنٹ',
+  'Your order isn\'t finished yet': 'آپ کا آرڈر ابھی مکمل نہیں ہوا',
+  '{restaurant} is still working on your order, so nothing was deleted. Try again when it has been '
+          'delivered.\n\nAlready got it? Ask the restaurant to mark it as delivered, or try again tomorrow.':
+      '{restaurant} ابھی آپ کے آرڈر پر کام کر رہا ہے، اس لیے کچھ ڈیلیٹ نہیں کیا گیا۔ آرڈر ڈیلیور ہونے کے بعد دوبارہ '
+          'کوشش کریں۔\n\nآرڈر مل چکا ہے؟ ریسٹورنٹ سے کہیں کہ اسے ڈیلیورڈ مارک کرے، یا کل دوبارہ کوشش کریں۔',
   'Delete forever': 'ہمیشہ کے لیے ڈیلیٹ کریں',
   'Deleting your account…': 'آپ کا اکاؤنٹ ڈیلیٹ ہو رہا ہے…',
   'Your account and its data were deleted.': 'آپ کا اکاؤنٹ اور اس کا ڈیٹا ڈیلیٹ ہو گیا۔',

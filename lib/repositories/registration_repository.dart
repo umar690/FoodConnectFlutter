@@ -144,6 +144,19 @@ class RegistrationRepository {
 
   static String idPhotoPath(String uid, String name) => 'rider_ids/$uid/$name.jpg';
 
+  /// Removes a login's rider photos, public and private (best effort: missing files are fine).
+  static Future<void> deleteRiderPhotos(String uid, Set<String> riderIds) async {
+    try {
+      await Future.wait([
+        deleteIdPhotos(uid),
+        for (final id in riderIds)
+          FirebaseStorage.instance.ref('riders/$uid/$id.jpg').delete().catchError((Object _) {}),
+      ]).timeout(const Duration(seconds: 12));
+    } catch (e) {
+      debugPrint('Rider photos not deleted: $e');
+    }
+  }
+
   /// Removes the rider's private ID photos (best effort: missing files are fine).
   static Future<void> deleteIdPhotos(String uid) async {
     for (final name in idPhotoNames) {

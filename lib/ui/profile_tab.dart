@@ -7,6 +7,7 @@ import '../repositories/account_repository.dart';
 import '../repositories/customer_contact.dart';
 import '../repositories/data_repository.dart';
 import '../repositories/last_order.dart';
+import '../repositories/order_requests.dart';
 import '../repositories/recent_searches.dart';
 import '../repositories/registration_repository.dart';
 import '../repositories/saved_addresses.dart';
@@ -175,9 +176,9 @@ class _ProfileTabState extends State<ProfileTab> {
         content: SingleChildScrollView(
           child: Text(
             tr(
-              'This permanently deletes your account: your profile, photo, delivery details, favourites, order '
-              'history, the rider ratings you gave and your rider profile. It can\'t be undone.\n\nRestaurant '
-              'listings aren\'t removed; owners can ask us to remove one.',
+              'This permanently deletes your account: your profile, photo, delivery details, favourites, orders, '
+              'ratings and reviews, and your rider profile. An order no restaurant has accepted yet is cancelled. '
+              'It can\'t be undone.\n\nRestaurant listings aren\'t removed; owners can ask us to remove one.',
             ),
           ),
         ),
@@ -244,6 +245,22 @@ class _ProfileTabState extends State<ProfileTab> {
               child: OneLineText(tr('OK')),
             ),
           ],
+        ),
+      );
+    } else if (error is OrderInProgressException) {
+      final name = error.restaurantName;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('Your order isn\'t finished yet')),
+          content: Text(
+            trf(
+              '{restaurant} is still working on your order, so nothing was deleted. Try again when it has been '
+              'delivered.\n\nAlready got it? Ask the restaurant to mark it as delivered, or try again tomorrow.',
+              {'restaurant': name.isEmpty ? tr('The restaurant') : name},
+            ),
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK')))],
         ),
       );
     } else {

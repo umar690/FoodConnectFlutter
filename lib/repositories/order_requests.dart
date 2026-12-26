@@ -301,6 +301,48 @@ class OrderRequests {
     return out;
   }
 
+  /// An order a restaurant is preparing or sending right now (taken in the last day), or null.
+  /// Its customer's account can't be deleted until it's over: the restaurant and rider need the details.
+  static OrderRequest? stillGoing(Iterable<OrderRequest> orders, DateTime now) {
+    for (final r in orders) {
+      if (canAssignRider(r.status) && isRecent(r.createdAt, now)) return r;
+    }
+    return null;
+  }
+
+  /// Clears the way for deleting a customer's account: orders no restaurant has answered are taken
+  /// back, and the ids of the others are returned to be deleted. Nothing is removed while an order
+  /// is still going ([OrderInProgressException]). Asks the server, so offline it fails at once.
+  static Future<List<String>> prepareRemoval(String uid) async {
+    final all = _list(
+      await _col
+          .where('customerUid', isEqualTo: uid)
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 20)),
+    );
+    final now = DateTime.now();
+    final going = stillGoing(all, now);
+    if (going != null) throw OrderInProgressException(going.restaurantName);
+    final rest = <String>[];
+    for (final r in all) {
+      if (!r.isWaiting || !isRecent(r.createdAt, now)) {
+        rest.add(r.id);
+        continue;
+      }
+      switch (await cancel(r.id)) {
+        case CancelResult.removed:
+          break;
+        case CancelResult.confirmed: // accepted a moment ago
+          throw OrderInProgressException(r.restaurantName);
+        case CancelResult.failed:
+          throw StateError('Order not cancelled');
+      }
+    }
+    return rest;
+  }
+
+  static Future<void> remove(String id) => _col.doc(id).delete();
+
   /// The step after this one for the owner's main button: ready after confirmed, delivered after ready.
   static String? nextStatus(String status) => switch (status) {
     statusConfirmed => statusReady,
@@ -685,4 +727,10 @@ class OrderRequests {
     }, timeout: const Duration(seconds: 15));
     return mine;
   }
+}
+
+/// The account can't be deleted yet: this restaurant is still preparing or sending an order.
+class OrderInProgressException implements Exception {
+  const OrderInProgressException(this.restaurantName);
+  final String restaurantName;
 }
