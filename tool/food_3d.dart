@@ -34,7 +34,7 @@ H bowl(V p,{double r=1,int out=0,int food=1,double level=.18}){ // half-sphere b
  final f=smax(p.len-(r-.07),p.y+level,.04); return u([H(m.min(m.min(shell,rim),foot),out),H(f,food)]);}
 Mat soup(int a,int b,[double g=.7]){final x=rgb(a),y=rgb(b);return Mat((p)=>mix(x,y,ss(.35,.65,fbm(p*3.2))),g);}
 Scene dip(int a,int b,List<int> bits,{int bowlCol=0xF4F1EE,double swirl=1}){final A=rgb(a),B=rgb(b);
- return Scene((p){final f=p+const V(0,.18,0);final ang=m.atan2(p.z,p.x),rad=m.sqrt(p.x*p.x+p.z*p.z);final h=swirl*.04*m.sin(ang+rad*9)*ss(.85,.2,rad);
+ return Scene((p){final ang=m.atan2(p.z,p.x),rad=m.sqrt(p.x*p.x+p.z*p.z);final h=swirl*.04*m.sin(ang+rad*9)*ss(.85,.2,rad);
   final l=[bowl(p,level:.16-h)];for(var i=0;i<bits.length*7;i++){final an=i*2.4,ra=.12+.6*m.sqrt(hash(i*1.0,3,1));final c=V(m.cos(an)*ra,-.13,m.sin(an)*ra);l.add(H(ell((p-c).ry(i*1.0),V(.075,.025,.045)),2+i%bits.length));}
   return u(l);},[flat(bowlCol,.6),Mat((p)=>mix(A,B,ss(.4,.7,fbm(p*2.5))),.6),for(final b in bits)flat(b,.3)],pitch:.8,cy:-.3,zoom:1.25);}
 final scenes=<String,Scene>{
@@ -89,14 +89,14 @@ final scenes=<String,Scene>{
  'chowmein':Scene((p){final f=p-const V(0,-.2,0);final n=.07*m.sin(f.x*16+5*noise(f*2.2))*1+.06*m.sin(f.z*15+6*noise(f*2.4+const V(3,0,0)));final mound=(ell(f,const V(.88,.5,.88))-n)*.42;
    return u([H(bowl(p,level:.3).d,bowl(p,level:.3).mat==0?0:1),H(p.y<.03?m.max(mound,p.len-.9):mound,1),for(var i=0;i<9;i++)H(ell((p-V(m.cos(i*2.4)*(.15+.06*i),.33-.028*i,m.sin(i*2.4)*(.15+.06*i))).ry(i*1.1).rz(.4),const V(.17,.05,.07)),2+i%3)]);},
   [flat(0xD8232F,.7),Mat((p)=>mix(rgb(0xF6C65A),rgb(0xD08A24),ss(.35,.7,fbm(p*5))),.45),flat(0x4CA83D,.5),flat(0xF0622D,.5),flat(0xA5522A,.4)],pitch:.6,cy:-.15,zoom:1.35),
- 'biryani':(){final gr=<V>[];return Scene((p){final f=p-const V(0,-.18,0);final cell=.13;final g=V((f.x/cell).roundToDouble(),0,(f.z/cell).roundToDouble());
+ 'biryani':(){return Scene((p){final f=p-const V(0,-.18,0);
    var d=ell(f,const V(.95,.48,.95));final n=m.sin(f.x*24+4*noise(f*3))*m.sin(f.z*24+4*noise(f*3+const V(5,0,0)));d=(d-.045*n)*.45;final b=bowl(p,level:.3);
    return u([H(b.d,b.mat==0?0:1),H(p.y<.03?m.max(d,p.len-.9):d,1),H((ell((p-const V(-.18,.36,.12)).rz(.5).ry(.3),const V(.36,.2,.24))-.05*noise(p*6))*.75,2),H((ell((p-const V(.36,.26,-.2)).rz(-.4),const V(.3,.18,.22))-.05*noise(p*6))*.75,2),
     H(ell((p-const V(.3,.3,.42)).rz(-.3),const V(.2,.16,.2)),3),for(var i=0;i<5;i++)H(ell((p-V(m.cos(i*1.9)*.55,.2,m.sin(i*1.9)*.55)).ry(i*1.0),const V(.13,.03,.07)),4)]);},
   [flat(0x2F6FB5,.7),Mat((p){final n=fbm(p*2.6);return mix(mix(rgb(0xFFF6DF),rgb(0xF9B52E),ss(.42,.55,n)),rgb(0xE2701A),ss(.62,.75,n));},.3),Mat((p)=>mix(rgb(0xC65A22),rgb(0x7A2A0C),ss(.35,.7,fbm(p*4))),.6),flat(0xFFF3E0,.6),flat(0x3E9A34,.4)],pitch:.6,cy:-.15,zoom:1.35);}(),
  'robot':(){ // face left empty: the apps draw eyes and smile on it, so it can blink and talk
   return Scene((p){final h=p-const V(0,.62,0);final head=box(h,const V(1.0,.66,.62),.44);final face=smax(box(h-const V(0,0,-.2),const V(.84,.5,.56),.36),-(h.z+.0)-.0-10,.02);
-   final body=p.y<.3?smax(ell(p-const V(0,-.86,0),const V(.68,.82,.56)),p.y+.22,.14):9.0;final belt=0.0;
+   final body=p.y<.3?smax(ell(p-const V(0,-.86,0),const V(.68,.82,.56)),p.y+.22,.14):9.0;
    return u([H(head,0),H(face,1),H(box(V(p.x.abs(),p.y,p.z)-const V(1.02,.62,.02),const V(.12,.27,.25),.1),2),H(cyl(p-const V(0,1.3,0),.26,.09,.06),2),H(cap(p,const V(0,1.3,0),const V(0,1.58,0),.045),3),H(sph(p-const V(0,1.66,0),.12),4),
     H(cyl(p-const V(0,-.12,0),.3,.14,.05),3),H(body,0),
     H(ell((V(p.x.abs(),p.y,p.z)-const V(.86,-.78,.02)).rz(.36),const V(.18,.5,.2)),2),
