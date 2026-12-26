@@ -14,8 +14,8 @@ const Map<String, String> urPart6 = {
   'Any deals?': 'کوئی ڈیل ہے؟',
   'Where is my order?': 'میرا آرڈر کہاں ہے؟',
   'How do I order?': 'آرڈر کیسے کروں؟',
-  'To cancel, call or WhatsApp the restaurant as soon as you can. Your order has their number.':
-      'منسوخ کرنے کے لیے جلد از جلد ریسٹورنٹ کو کال یا واٹس ایپ کریں۔ ان کا نمبر آپ کے آرڈر میں ہے۔',
+  'On Home, tap Cancel order on your order. If the restaurant has already confirmed it, call them.':
+      'ہوم پر اپنے آرڈر میں ”آرڈر منسوخ کریں“ دبائیں۔ اگر ریسٹورنٹ پہلے ہی تصدیق کر چکا ہے تو انہیں کال کریں۔',
   'Open a restaurant, tap + on the dishes you want, then open your cart and send the order. The restaurant confirms it with you.':
       'ریسٹورنٹ کھولیں، پسند کے کھانوں پر + دبائیں، پھر کارٹ کھول کر آرڈر بھیجیں۔ ریسٹورنٹ آپ سے اس کی تصدیق کرے گا۔',
   'Your orders are here, with what the restaurant said last.': 'آپ کے آرڈرز یہاں ہیں، ریسٹورنٹ کے تازہ جواب کے ساتھ۔',
@@ -52,4 +52,30 @@ const Map<String, String> urPart6 = {
   'You’re welcome! Enjoy your food.': 'خوش آمدید! کھانے کا لطف اٹھائیں۔',
   'I’m not sure what you mean. Ask me for a dish, a price, open restaurants, deals or your order.':
       'میں سمجھ نہیں سکا۔ مجھ سے کھانے، قیمت، کھلے ریسٹورنٹس، ڈیلز یا اپنے آرڈر کا پوچھیں۔',
+
+  // Cancelling an order (ui/order_cancel.dart)
+  'Did you send your order?': 'کیا آپ نے آرڈر بھیج دیا؟',
+  'Your order for {restaurant} only counts if you pressed Send in WhatsApp.':
+      '{restaurant} کا آرڈر تب ہی شمار ہوگا جب آپ نے واٹس ایپ میں بھیجیں دبایا ہو۔',
+  'Yes, I sent it': 'جی ہاں، بھیج دیا',
+  'Open WhatsApp again': 'واٹس ایپ دوبارہ کھولیں',
+  'No, I changed my mind': 'نہیں، ارادہ بدل گیا',
+  'Cancel this order?': 'یہ آرڈر منسوخ کریں؟',
+  'It’s removed from the app. WhatsApp then opens with a short message for the restaurant: press Send so they know.':
+      'یہ ایپ سے ہٹ جائے گا۔ پھر واٹس ایپ ریسٹورنٹ کے لیے مختصر پیغام کے ساتھ کھلے گا: بھیجیں دبائیں تاکہ انہیں پتا چل جائے۔',
+  'Keep order': 'آرڈر رہنے دیں',
+  'Cancel order': 'آرڈر منسوخ کریں',
+  'Call to cancel': 'منسوخی کے لیے کال',
+  'Assalam-o-Alaikum, please cancel my order sent on City Food Cart at {time}.':
+      'السلام علیکم، براہِ کرم میرا آرڈر منسوخ کر دیں جو میں نے {time} پر City Food Cart سے بھیجا تھا۔',
+  'Pickup code: {code}': 'پک اپ کوڈ: {code}',
+  'Couldn’t cancel the order. Check your internet and try again, or call the restaurant.':
+      'آرڈر منسوخ نہیں ہو سکا۔ اپنا انٹرنیٹ چیک کر کے دوبارہ کوشش کریں، یا ریسٹورنٹ کو کال کریں۔',
+  'Order cancelled. Your food is still in the cart.': 'آرڈر منسوخ ہو گیا۔ آپ کا کھانا اب بھی کارٹ میں ہے۔',
+  'Order cancelled.': 'آرڈر منسوخ ہو گیا۔',
+  'Already confirmed': 'پہلے ہی تصدیق ہو چکی',
+  '{restaurant} has confirmed this order and may be cooking it. Please call them to cancel.':
+      '{restaurant} اس آرڈر کی تصدیق کر چکا ہے اور شاید کھانا بن رہا ہے۔ منسوخ کرنے کے لیے انہیں کال کریں۔',
+  'This order isn’t there any more. The customer may have cancelled it.':
+      'یہ آرڈر اب موجود نہیں۔ ہو سکتا ہے کسٹمر نے منسوخ کر دیا ہو۔',
 };

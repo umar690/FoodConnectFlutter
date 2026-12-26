@@ -19,6 +19,7 @@ import '../utils/rider_safety.dart';
 import 'app_sounds.dart';
 import 'dish_sheet.dart';
 import 'form_widgets.dart';
+import 'order_cancel.dart';
 import 'rider_dialogs.dart';
 import 'theme.dart';
 
@@ -224,6 +225,15 @@ class _OrderSheetState extends State<_OrderSheet> {
     // Restaurants with an owner login confirm it in the app too; the order card follows.
     final lines = List.of(c.lines);
     final total = c.total;
+    // Logged in: keep it in "My orders".
+    final historyId = AccountRepository.instance.addOrder(
+      PastOrder.toMap(
+        restaurantId: r.restaurantId,
+        restaurantName: r.restaurantName,
+        cartLines: [for (final l in lines) (name: l.item.itemName ?? '', quantity: l.quantity)],
+        total: total,
+      ),
+    );
     final saved = LastOrder.instance
         .save(
           restaurantId: r.restaurantId,
@@ -235,9 +245,12 @@ class _OrderSheetState extends State<_OrderSheet> {
           pickupCode: pickupCode,
           now: sentAt,
         )
+        .then((_) => historyId == null ? null : LastOrder.instance.setHistoryId(sentAt, historyId))
         .then((_) => OrderRequests.create(r, lines, total, pickupCode, customer: customer))
         .then((id) async {
           if (id == null) return;
+          // The customer changed their mind while it was still being saved.
+          if (LastOrder.instance.wasRemoved(sentAt)) return OrderCancel.takeBack(id);
           await LastOrder.instance.setRequestId(sentAt, id);
           await AlertServer.ping(id);
         });
@@ -252,23 +265,18 @@ class _OrderSheetState extends State<_OrderSheet> {
         alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
       ),
     );
-    // Logged in: keep it in "My orders".
-    AccountRepository.instance.addOrder(
-      PastOrder.toMap(
-        restaurantId: r.restaurantId,
-        restaurantName: r.restaurantName,
-        cartLines: [for (final l in c.lines) (name: l.item.itemName ?? '', quantity: l.quantity)],
-        total: c.total,
-      ),
-    );
     try {
       await saved.timeout(_saveWait);
     } catch (e) {
       // Slow internet: saving goes on, and WhatsApp doesn't wait any longer.
       debugPrint('Order request: $e');
     }
-    if (app.mounted) unawaited(Contact.whatsApp(app, r.whatsappNumber, message));
     if (mounted) Navigator.pop(context);
+    if (!app.mounted) return;
+    Future<bool> openWhatsApp() => app.mounted ? Contact.whatsApp(app, r.whatsappNumber, message) : Future.value(false);
+    OrderCancel.reopen = openWhatsApp;
+    // Coming back from WhatsApp, the tabs ask whether it was sent. If it didn't open, ask now.
+    if (!await openWhatsApp() && app.mounted) unawaited(OrderCancel.askIfSent(app));
   }
 
   /// Something is missing: bring the fields into view.

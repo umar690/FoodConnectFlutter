@@ -94,7 +94,7 @@ void main() {
       expect(action('Where is my order?'), BotAction.orders);
       expect(action('mera order kahan hai'), BotAction.orders);
       expect(action('میرا آرڈر کہاں ہے؟'), BotAction.orders);
-      expect(action('cancel my order'), BotAction.orders);
+      expect(_ask('cancel my order').text, contains('Cancel order'));
       expect(action('How do I order?'), BotAction.restaurants);
       expect(action('any deals?'), BotAction.deals);
       expect(action('riders'), BotAction.riders);

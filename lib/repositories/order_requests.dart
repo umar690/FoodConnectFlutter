@@ -167,6 +167,15 @@ class WeekSummary {
 /// The owner's order tabs.
 enum OrderTab { newOrders, active, done }
 
+/// What happened when the customer took an order back: it is gone, the restaurant had confirmed it
+/// already, or the server could not be reached.
+enum CancelResult { removed, confirmed, failed }
+
+/// The owner answered an order the customer had just taken back.
+class OrderGoneException implements Exception {
+  const OrderGoneException();
+}
+
 /// Order requests: when a customer sends a WhatsApp order to a restaurant that has an owner login,
 /// the phone also saves the order in `OrderRequests` (same collection and rules as the Android
 /// app): the dishes, the customer's name and phone, and the delivery address and note if given.
@@ -529,12 +538,54 @@ class OrderRequests {
   /// One check of a restaurant's waiting orders (background).
   static Future<List<OrderRequest>> getWaiting(String restaurantId) async => _list(await _waiting(restaurantId).get());
 
+  /// Takes the customer's order back, unless the restaurant confirmed it already. Both are checked
+  /// in one step on the server, so a restaurant never confirms an order that has just gone.
+  static Future<CancelResult> cancel(String id) async {
+    final again = _cancelling.contains(id);
+    if (!Backend.isConfigured) return CancelResult.failed;
+    try {
+      return await Backend.db
+          .runTransaction((t) async {
+            final s = await t.get(_col.doc(id));
+            final result = cancelResultFor(s.data()?['status'] as String?);
+            if (s.exists && result == CancelResult.removed) {
+              _cancelling.add(id);
+              t.delete(s.reference);
+            }
+            return result;
+          }, maxAttempts: 3)
+          .timeout(const Duration(seconds: 12));
+    } catch (e) {
+      debugPrint('Cancel order: $e');
+      // An earlier try got through although its answer never arrived: the order can't be read any more.
+      if (again && e is FirebaseException && e.code == 'permission-denied') return CancelResult.removed;
+      return CancelResult.failed;
+    }
+  }
+
+  /// Orders this phone has asked the server to remove.
+  static final _cancelling = <String>{};
+
+  /// Whether an order at this step can still be taken back (null: it's gone already).
+  static CancelResult cancelResultFor(String? status) =>
+      status == null || status == statusSent || status == statusDeclined
+      ? CancelResult.removed
+      : CancelResult.confirmed;
+
   /// The owner's answer: confirmed with a ready time, or declined.
-  static Future<void> respond(String id, {required bool confirm, int readyInMinutes = 0}) => _col.doc(id).update({
-    'status': confirm ? statusConfirmed : statusDeclined,
-    if (confirm) 'readyInMinutes': readyInMinutes,
-    'respondedAt': FieldValue.serverTimestamp(),
-  });
+  static Future<void> respond(String id, {required bool confirm, int readyInMinutes = 0}) async {
+    try {
+      await _col.doc(id).update({
+        'status': confirm ? statusConfirmed : statusDeclined,
+        if (confirm) 'readyInMinutes': readyInMinutes,
+        'respondedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      // The customer took it back while the owner was answering.
+      if (e.code == 'not-found' || e.code == 'permission-denied') throw const OrderGoneException();
+      rethrow;
+    }
+  }
 
   /// The next step: ready, then delivered.
   static Future<void> setStatus(String id, String status) =>

@@ -58,11 +58,16 @@ class LastOrder extends ChangeNotifier {
   static const _kRequest = 'last_order.requestId';
   static const _kNotified = 'last_order.notifiedStatus';
   static const _kCode = 'last_order.pickupCode';
+  static const _kAsk = 'last_order.askSent';
+  static const _kHistory = 'last_order.historyId';
 
   LastOrderRecord? _record;
   bool _dismissed = false;
   String? _requestId;
   String _notified = '';
+  bool _ask = false;
+  String? _historyId;
+  DateTime? _removedSentAt;
   bool _loaded = false;
 
   /// Reads the saved order once.
@@ -89,6 +94,8 @@ class LastOrder extends ChangeNotifier {
     _dismissed = p.getBool(_kDismissed) ?? false;
     _requestId = p.getString(_kRequest);
     _notified = p.getString(_kNotified) ?? '';
+    _ask = p.getBool(_kAsk) ?? false;
+    _historyId = p.getString(_kHistory);
     notifyListeners();
   }
 
@@ -128,6 +135,8 @@ class LastOrder extends ChangeNotifier {
     _loaded = true;
     _requestId = null;
     _notified = '';
+    _ask = true;
+    _historyId = null;
     notifyListeners();
     final p = await SharedPreferences.getInstance();
     await p.setString(_kId, restaurantId);
@@ -142,8 +151,49 @@ class LastOrder extends ChangeNotifier {
     await _setOrRemove(p, _kCode, pickupCode);
     await p.remove(_kRequest);
     await p.remove(_kNotified);
+    await p.setBool(_kAsk, true);
+    await p.remove(_kHistory);
     return sentAt;
   }
+
+  /// Only the customer knows whether they pressed Send in WhatsApp: ask them, until they said yes
+  /// or the restaurant answered. Call after [load].
+  bool get shouldAskSent => _ask && _notified.isEmpty && recent(DateTime.now()) != null;
+
+  /// "Yes, I sent it".
+  Future<void> confirmSent() async {
+    _ask = false;
+    final p = await SharedPreferences.getInstance();
+    await p.setBool(_kAsk, false);
+  }
+
+  /// This order's entry in "My orders" (logged-in customers), or null.
+  String? get historyId => _historyId;
+
+  Future<void> setHistoryId(DateTime sentAt, String id) async {
+    if (_record?.sentAt != sentAt) return;
+    _historyId = id;
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kHistory, id);
+  }
+
+  /// Forgets the order: it wasn't sent, or was cancelled.
+  Future<void> remove() async {
+    _removedSentAt = _record?.sentAt;
+    _record = null;
+    _requestId = null;
+    _historyId = null;
+    _notified = '';
+    _ask = false;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    for (final key in p.getKeys().where((k) => k.startsWith('last_order.')).toList()) {
+      await p.remove(key);
+    }
+  }
+
+  /// The order sent at [sentAt] was removed while it was still being saved for the restaurant.
+  bool wasRemoved(DateTime sentAt) => _removedSentAt == sentAt;
 
   /// For the WhatsApp message to a rider: the pickup code of an order sent in the last day (even
   /// if its card was dismissed), or '' when there is none. Call after [load].

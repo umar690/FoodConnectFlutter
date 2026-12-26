@@ -336,8 +336,7 @@ class HelperBot {
     // ---- How the app works ----
     if (has(_cancel)) {
       return BotReply(
-        tr('To cancel, call or WhatsApp the restaurant as soon as you can. Your order has their number.'),
-        actions: const [BotAction.orders],
+        tr('On Home, tap Cancel order on your order. If the restaurant has already confirmed it, call them.'),
       );
     }
     if (has(_order) && has(_how) && !words.contains('track')) {

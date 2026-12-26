@@ -291,16 +291,16 @@ class AccountRepository extends ChangeNotifier {
 
   // ---- Order history ----
 
-  /// Remembers an order the customer just sent on WhatsApp (only when logged in; failures are ignored).
-  Future<void> addOrder(Map<String, dynamic> order) async {
+  /// Remembers an order the customer just sent on WhatsApp (only when logged in; failures are
+  /// ignored). Returns its id at once, or null when nobody is logged in.
+  String? addOrder(Map<String, dynamic> order) {
     final u = account;
-    if (u == null) return;
-    try {
-      await _orders(u).add({...order, 'sentAt': FieldValue.serverTimestamp()});
-      notifyListeners();
-    } catch (e) {
-      debugPrint('Order history: $e');
-    }
+    if (u == null) return null;
+    final doc = _orders(u).doc();
+    doc
+        .set({...order, 'sentAt': FieldValue.serverTimestamp()})
+        .then((_) => notifyListeners(), onError: (Object e) => debugPrint('Order history: $e'));
+    return doc.id;
   }
 
   Future<List<PastOrder>> getOrders() async {

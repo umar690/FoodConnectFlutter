@@ -12,6 +12,7 @@ import 'home_tab.dart';
 import 'location_check.dart';
 import 'mode_switch.dart';
 import 'offline_banner.dart';
+import 'order_cancel.dart';
 import 'helper_bot_view.dart';
 import 'profile_tab.dart';
 import 'restaurant_list_screen.dart';
@@ -33,7 +34,7 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => MainShellState();
 }
 
-class MainShellState extends State<MainShell> {
+class MainShellState extends State<MainShell> with WidgetsBindingObserver {
   ShellTab _tab = ShellTab.home;
 
   /// The restaurant list is made when its tab is first opened, so it loads nothing before that.
@@ -51,9 +52,21 @@ class MainShellState extends State<MainShell> {
         ShellTab.profile => tr('Account'),
       };
 
+  /// The app was really left (for WhatsApp, say), not just covered for a moment.
+  bool _left = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) _left = true;
+    if (state != AppLifecycleState.resumed || !_left) return;
+    _left = false;
+    OrderCancel.askIfSent(context);
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     AppData.instance.reload();
     // Follow the customer's login (Profile tab, favourites hearts).
     AccountRepository.instance.start();
@@ -66,6 +79,8 @@ class MainShellState extends State<MainShell> {
       if (!mounted) return;
       await checkUserCity(context);
       if (mounted) await AppNotifications.instance.askOnce(context);
+      // The phone closed the app while the customer was in WhatsApp.
+      if (mounted) await OrderCancel.askIfSent(context);
     });
     // A tapped notification can open Home now (order reminder), or its own screen.
     AppNotifications.instance.attachShell(_openHome);
@@ -81,6 +96,7 @@ class MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     AppNotifications.instance.detachShell(_openHome);
     UpdateChecks.instance.stop();
     RiderOrders.instance.stop();

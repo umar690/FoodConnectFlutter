@@ -28,6 +28,7 @@ import 'home_promo.dart';
 import 'location_check.dart';
 import 'map_screen.dart';
 import 'menu_screen.dart';
+import 'order_cancel.dart';
 import 'news_screen.dart';
 import 'notifications_screen.dart';
 import 'orders_screen.dart';
@@ -570,6 +571,39 @@ class _LastOrderCardState extends State<_LastOrderCard> {
   /// The order's step as last seen on this card (null until the first answer arrives).
   String? _heard;
 
+  /// The restaurant's step, for the Cancel button; null while waiting or with WhatsApp only.
+  final _step = ValueNotifier<String?>(null);
+
+  void _setStep(String? status) {
+    if (_step.value == status) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _step.value = status;
+    });
+  }
+
+  /// "Cancel order" until the restaurant confirms; then only a call can cancel it.
+  Widget _cancelButton(LastOrderRecord o) => ValueListenableBuilder<String?>(
+    valueListenable: _step,
+    builder: (context, status, _) {
+      final style = TextButton.styleFrom(foregroundColor: AppColors.textSecondary);
+      if (status == null || status == OrderRequests.statusSent) {
+        return TextButton.icon(
+          style: style,
+          onPressed: () => OrderCancel.cancel(context, o),
+          icon: const Icon(Icons.cancel_outlined),
+          label: OneLineText(tr('Cancel order')),
+        );
+      }
+      if (!OrderRequests.canAssignRider(status) || !notBlank(o.phone)) return const SizedBox.shrink();
+      return TextButton.icon(
+        style: style,
+        onPressed: () => Contact.dial(context, o.phone),
+        icon: const Icon(Icons.phone_disabled_outlined),
+        label: OneLineText(tr('Call to cancel')),
+      );
+    },
+  );
+
   /// A sound when the order moves on (confirmed, rider, ready, delivered) while it's on screen.
   void _soundIfMoved(OrderRequest? r) {
     if (r == null) return;
@@ -596,14 +630,23 @@ class _LastOrderCardState extends State<_LastOrderCard> {
   /// The two steps and the hint under them. No order request = WhatsApp only (the restaurant has
   /// no owner login); otherwise waiting, confirmed (with the ready time) or declined.
   Widget _status(BuildContext context, LastOrderRecord o, Widget Function(String, Color, Color) step) {
-    Widget row(Widget second, Color line) => Row(
-      children: [
-        step(tr('✓ Sent on WhatsApp'), AppColors.secondaryContainer, AppColors.secondary),
-        Expanded(
-          child: Container(height: 2, margin: const EdgeInsets.symmetric(horizontal: 6), color: line),
-        ),
-        second,
-      ],
+    // Each badge gets at most half the row, less the line between them (its text shrinks to fit).
+    Widget row(Widget second, Color line) => LayoutBuilder(
+      builder: (_, box) {
+        Widget badge(Widget child) => ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: (box.maxWidth - 24) / 2),
+          child: child,
+        );
+        return Row(
+          children: [
+            badge(step(tr('✓ Sent on WhatsApp'), AppColors.secondaryContainer, AppColors.secondary)),
+            Expanded(
+              child: Container(height: 2, margin: const EdgeInsets.symmetric(horizontal: 6), color: line),
+            ),
+            badge(second),
+          ],
+        );
+      },
     );
     Widget hint(String text) => Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -618,12 +661,16 @@ class _LastOrderCardState extends State<_LastOrderCard> {
       ],
     );
     final id = LastOrder.instance.requestId;
-    if (id == null || !Backend.isConfigured) return whatsAppOnly;
+    if (id == null || !Backend.isConfigured) {
+      _setStep(null);
+      return whatsAppOnly;
+    }
     return StreamBuilder<OrderRequest?>(
       stream: _answerFor(id),
       builder: (context, snap) {
         if (snap.hasError) return whatsAppOnly;
         final r = snap.data;
+        _setStep(r?.id == id ? r?.status : null);
         // Seen here: the background check won't announce it again.
         if (r != null && !r.isWaiting) OrderAlerts.answerSeen(OrderRequests.progressKey(r));
         _soundIfMoved(r);
@@ -775,6 +822,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
   @override
   void dispose() {
     _tick?.cancel();
+    _step.dispose();
     super.dispose();
   }
 
@@ -794,7 +842,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
       Widget step(String text, Color background, Color color) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(20)),
-        child: Text(
+        child: OneLineText(
           text,
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color),
         ),
@@ -912,12 +960,16 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                         ],
                       ),
                     ],
-                    Center(
-                      child: TextButton.icon(
-                        onPressed: () => MenuScreen.open(context, o.restaurantId),
-                        icon: const Icon(Icons.receipt_long_outlined),
-                        label: OneLineText(tr('Order again')),
-                      ),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () => MenuScreen.open(context, o.restaurantId),
+                          icon: const Icon(Icons.receipt_long_outlined),
+                          label: OneLineText(tr('Order again')),
+                        ),
+                        _cancelButton(o),
+                      ],
                     ),
                   ],
                 ),

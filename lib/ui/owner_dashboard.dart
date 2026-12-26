@@ -397,6 +397,9 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       await action();
       if (mounted) toast(context, done);
       return true;
+    } on OrderGoneException {
+      if (mounted) toast(context, tr('This order isn’t there any more. The customer may have cancelled it.'));
+      return false;
     } catch (e) {
       if (mounted) toast(context, trf('Couldn’t save: {error}', {'error': e}));
       return false;

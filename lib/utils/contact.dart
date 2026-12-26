@@ -47,11 +47,17 @@ class Contact {
   }
 
   /// Opens a WhatsApp chat with a pre-filled message (the WhatsApp app, or WhatsApp Web).
-  static Future<void> whatsApp(BuildContext context, String? phone, String message) async {
+  /// Returns whether WhatsApp (or its web page) opened.
+  static Future<bool> whatsApp(BuildContext context, String? phone, String message) async {
     final digits = PhoneUtils.toInternationalDigits(phone);
-    if (digits == null) return _toast(context, tr('This phone number is not valid.'));
+    if (digits == null) {
+      _toast(context, tr('This phone number is not valid.'));
+      return false;
+    }
     final uri = Uri.https('wa.me', '/$digits', {'text': message});
-    if (!await _open(uri) && context.mounted) _toast(context, tr('WhatsApp is not available on this device.'));
+    if (await _open(uri)) return true;
+    if (context.mounted) _toast(context, tr('WhatsApp is not available on this device.'));
+    return false;
   }
 
   static bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
