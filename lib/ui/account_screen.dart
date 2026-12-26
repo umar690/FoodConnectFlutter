@@ -18,6 +18,7 @@ import 'food_art.dart';
 import 'orders_screen.dart';
 import 'owner_screen.dart';
 import 'settings_screen.dart';
+import 'rider_login.dart';
 import 'theme.dart';
 import 'welcome_popup.dart';
 
@@ -145,6 +146,8 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
       _loginError = null;
     });
     if (_emailError != null || _passwordError != null || _againError != null || !_firebaseReady()) return;
+    // Signing up keeps the guest's rider profile; logging in to another account doesn't.
+    if (!signUp && (!await RiderLogin.okToSwitch(context) || !mounted)) return;
     _setBusy(true);
     try {
       if (signUp) {

@@ -16,6 +16,7 @@ import '../utils/account_checks.dart';
 import 'cart_refresh.dart';
 import 'form_widgets.dart';
 import 'owner_home.dart';
+import 'rider_login.dart';
 import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -97,6 +98,7 @@ class _OwnerScreenState extends State<OwnerScreen> with WidgetsBindingObserver {
       _againError = create ? AccountChecks.repeatError(p, _again.text) : null;
     });
     if (_emailError != null || _passwordError != null || _againError != null) return;
+    if (!await RiderLogin.okToSwitch(context) || !mounted) return;
     setState(() {
       _busy = true;
       _error = null;

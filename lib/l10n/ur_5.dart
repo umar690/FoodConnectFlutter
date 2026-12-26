@@ -362,4 +362,13 @@ const Map<String, String> urPart5 = {
   'Try another word: a restaurant, dish, area or category.': 'کوئی اور لفظ آزمائیں: ریسٹورنٹ، ڈش، علاقہ یا قسم۔',
   '1 of 5 wrong passwords': '5 میں سے 1 غلط پاس ورڈ',
   '{n} of 5 wrong passwords': '5 میں سے {n} غلط پاس ورڈ',
+  'Your rider profile needs its own login': 'آپ کی رائیڈر پروفائل کو اپنا لاگ ان چاہیے',
+  'It was made with another login on this phone, so orders can’t be answered and nothing can be changed. Log in with that account again from the Account tab. If you never made an account, register as a rider again.':
+      'یہ اس فون پر کسی دوسرے لاگ ان سے بنی تھی، اس لیے آرڈر کا جواب نہیں دیا جا سکتا اور کچھ تبدیل نہیں ہو سکتا۔ اکاؤنٹ ٹیب سے اسی اکاؤنٹ میں دوبارہ لاگ ان کریں۔ اگر آپ نے کبھی اکاؤنٹ نہیں بنایا تو دوبارہ رائیڈر رجسٹر کریں۔',
+  'Register again': 'دوبارہ رجسٹر کریں',
+  'This phone has a rider profile': 'اس فون پر رائیڈر پروفائل ہے',
+  'Logging in to another account disconnects it: you couldn’t answer orders or change it anymore. To keep it, first tap Sign up in the Account tab and make your own account.':
+      'کسی دوسرے اکاؤنٹ میں لاگ ان کرنے سے یہ الگ ہو جائے گی: آپ آرڈر کا جواب یا اس میں تبدیلی نہیں کر سکیں گے۔ اسے رکھنے کے لیے پہلے اکاؤنٹ ٹیب میں سائن اپ دبا کر اپنا اکاؤنٹ بنائیں۔',
+  'Log in anyway': 'پھر بھی لاگ ان کریں',
+  'Keep my profile': 'میری پروفائل رکھیں',
 };

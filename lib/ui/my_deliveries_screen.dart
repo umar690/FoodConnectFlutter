@@ -8,6 +8,7 @@ import '../repositories/registration_repository.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import 'app_sounds.dart';
+import 'rider_login.dart';
 import 'rider_order_popup.dart';
 import 'rider_dialogs.dart';
 import 'skeleton.dart';
@@ -38,10 +39,11 @@ class MyDeliveriesScreen extends StatelessWidget {
     return Scaffold(
       appBar: GradientAppBar(title: Text(tr('My deliveries'))),
       body: ListenableBuilder(
-        listenable: Listenable.merge([orders.mine, orders.failed, MyRegistrations.instance]),
+        listenable: Listenable.merge([orders.mine, orders.failed, orders.wrongLogin, MyRegistrations.instance]),
         builder: (context, _) {
           final id = MyRegistrations.instance.riderId;
           final mine = orders.mine.value;
+          if (id != null && orders.wrongLogin.value) return RiderLogin.message(context);
           if (orders.failed.value && mine == null) {
             return StateMessage(
               icon: Icons.cloud_off,

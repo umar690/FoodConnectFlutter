@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
@@ -9,12 +10,14 @@ import '../notifications/owner_push.dart';
 import '../notifications/rider_alerts.dart';
 import '../repositories/backend.dart';
 import '../repositories/order_requests.dart';
+import '../repositories/owner_repository.dart' show isPermissionDenied;
 import '../repositories/registration_repository.dart';
 import '../repositories/data_repository.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import 'app_sounds.dart';
 import 'my_deliveries_screen.dart';
+import 'rider_login.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -37,6 +40,12 @@ class RiderOrders with WidgetsBindingObserver {
   /// Couldn't follow the orders (offline, or signed in as someone else).
   final failed = ValueNotifier<bool>(false);
 
+  /// The profile was made with another login than the one on this phone now (see [RiderLogin]).
+  final wrongLogin = ValueNotifier<bool>(false);
+
+  StreamSubscription<User?>? _logins;
+  String? _uid;
+
   String? _riderId;
   bool _started = false;
   bool _showing = false;
@@ -49,6 +58,16 @@ class RiderOrders with WidgetsBindingObserver {
     _started = true;
     WidgetsBinding.instance.addObserver(this);
     MyRegistrations.instance.addListener(_sync);
+    if (Backend.isConfigured) {
+      _uid = FirebaseAuth.instance.currentUser?.uid;
+      // Logged in or out: whether the profile is this login's can change.
+      _logins = FirebaseAuth.instance.authStateChanges().listen((u) {
+        if (u?.uid == _uid) return;
+        final first = _uid == null;
+        _uid = u?.uid;
+        if (!first || _broken) retry();
+      });
+    }
     _sync();
   }
 
@@ -57,6 +76,8 @@ class RiderOrders with WidgetsBindingObserver {
     _started = false;
     WidgetsBinding.instance.removeObserver(this);
     MyRegistrations.instance.removeListener(_sync);
+    _logins?.cancel();
+    _logins = null;
     _unfollow();
   }
 
@@ -82,6 +103,23 @@ class RiderOrders with WidgetsBindingObserver {
     failed.value = true;
   }
 
+  /// The server refused this login. What the phone still remembers of the orders isn't asked about.
+  void refused() {
+    wrongLogin.value = true;
+    mine.value = null;
+    waiting.value = const [];
+    _fail();
+  }
+
+  /// Refused: because the profile is another login's? (Not when it can't be checked now.)
+  Future<void> _checkLogin(String id) async {
+    try {
+      if (!await RegistrationRepository.instance.isMyRider(id) && _riderId == id) refused();
+    } catch (e) {
+      debugPrint('Rider login: $e');
+    }
+  }
+
   void _unfollow() {
     for (final s in _subs) {
       s.cancel();
@@ -92,6 +130,7 @@ class RiderOrders with WidgetsBindingObserver {
     unawaited(RiderPush.sync());
     _broken = false;
     failed.value = false;
+    wrongLogin.value = false;
     mine.value = null;
     waiting.value = const [];
   }
@@ -103,13 +142,18 @@ class RiderOrders with WidgetsBindingObserver {
     _unfollow();
     if (id == null || !Backend.isConfigured) return;
     _riderId = id;
+    final bool mineHere;
     try {
-      await Backend.withUser();
+      mineHere = await RegistrationRepository.instance.isMyRider(id);
     } catch (e) {
       if (_riderId == id) _fail();
       return;
     }
     if (!_started || _riderId != id || _subs.isNotEmpty) return;
+    if (!mineHere) {
+      refused();
+      return;
+    }
     unawaited(RiderPush.sync());
     for (final status in const [OrderRequests.statusConfirmed, OrderRequests.statusReady]) {
       _subs.add(
@@ -126,6 +170,7 @@ class RiderOrders with WidgetsBindingObserver {
           onError: (Object e) {
             debugPrint('Rider orders: $e');
             _fail();
+            if (isPermissionDenied(e)) _checkLogin(id);
           },
         ),
       );
@@ -165,6 +210,7 @@ Future<bool> showRiderOrder(
   String riderId, {
   Future<bool> Function(String id, String riderId, {required bool accept}) answer = OrderRequests.answerAsRider,
   Future<Restaurant?> Function(String id)? restaurant,
+  Future<bool> Function(String riderId)? isMyRider,
 }) async =>
     await showGeneralDialog<bool>(
       context: context,
@@ -177,6 +223,7 @@ Future<bool> showRiderOrder(
         riderId: riderId,
         answer: answer,
         restaurant: restaurant ?? RestaurantRepository.instance.restaurant,
+        isMyRider: isMyRider ?? RegistrationRepository.instance.isMyRider,
       ),
       transitionBuilder: (_, a, _, child) => FadeTransition(
         opacity: CurvedAnimation(parent: a, curve: Curves.easeOut),
@@ -198,6 +245,7 @@ class _RiderOrderCard extends StatefulWidget {
     required this.riderId,
     required this.answer,
     required this.restaurant,
+    required this.isMyRider,
   });
 
   final OrderRequest order;
@@ -205,6 +253,7 @@ class _RiderOrderCard extends StatefulWidget {
   final String riderId;
   final Future<bool> Function(String id, String riderId, {required bool accept}) answer;
   final Future<Restaurant?> Function(String id) restaurant;
+  final Future<bool> Function(String riderId) isMyRider;
 
   @override
   State<_RiderOrderCard> createState() => _RiderOrderCardState();
@@ -315,6 +364,20 @@ class _RiderOrderCardState extends State<_RiderOrderCard> {
     } catch (e) {
       debugPrint('Rider answer: $e');
       if (!mounted) return;
+      if (isPermissionDenied(e)) {
+        // Trying again can't help. The restaurant just picked someone else (the order can't be read
+        // anymore), or the profile is another login's: let them out, and say which.
+        var mine = true;
+        try {
+          mine = await widget.isMyRider(widget.riderId);
+        } catch (e) {
+          debugPrint('Rider login: $e');
+        }
+        if (!mounted) return;
+        if (!mine) RiderOrders.instance.refused();
+        _close(mine ? tr('This order isn’t waiting for you anymore.') : '${RiderLogin.title}. ${RiderLogin.body}');
+        return;
+      }
       setState(() {
         _busy = false;
         _error = tr('Couldn’t send your answer. Check your internet and try again.');

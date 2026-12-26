@@ -8,6 +8,7 @@ import '../utils/rider_online.dart';
 import '../utils/share_text.dart';
 import 'my_deliveries_screen.dart';
 import 'rider_dialogs.dart';
+import 'rider_login.dart';
 import 'rider_registration_screen.dart';
 import 'riders_tab.dart';
 import 'skeleton.dart';
@@ -34,6 +35,9 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
   Object? _error;
   bool _loading = true, _saving = false, _missing = false;
 
+  /// Made with another login: the server would refuse every button here.
+  bool _notMine = false;
+
   /// The rider's average stars from customers; null until loaded (or if loading failed).
   String? _ratingText;
 
@@ -50,11 +54,14 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
     });
     try {
       final r = await _repo.myRider(widget.riderId);
-      if (r == null) await MyRegistrations.instance.setRiderId(null);
+      // Unreadable with another login: hidden, not deleted.
+      final notMine = r == null ? !_repo.isLoginId(widget.riderId) : !await _repo.isMyRider(widget.riderId);
+      if (r == null && !notMine) await MyRegistrations.instance.setRiderId(null);
       if (!mounted) return;
       setState(() {
         _rider = r;
-        _missing = r == null;
+        _missing = r == null && !notMine;
+        _notMine = notMine;
         _loading = false;
       });
       if (r != null) _loadMyRating(r.riderId);
@@ -243,6 +250,8 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
         action: tr('Back'),
         onAction: () => Navigator.pop(context),
       );
+    } else if (_notMine) {
+      body = RiderLogin.message(context);
     } else {
       final r = _rider!;
       final verified = r.isVerified && !r.deactivatedByAdmin;

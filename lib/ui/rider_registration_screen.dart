@@ -46,6 +46,10 @@ class RiderRegistrationScreen extends StatefulWidget {
     return Navigator.push(context, MaterialPageRoute(builder: (_) => const RiderRegistrationScreen()));
   }
 
+  /// A new profile for this login, when the one on this phone belongs to another login.
+  static Future<void> openNew(BuildContext context) =>
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const RiderRegistrationScreen()));
+
   /// The rider edits their own details. True when saved.
   static Future<bool?> openSelfEdit(BuildContext context, String riderId) => Navigator.push<bool>(
       context, MaterialPageRoute(builder: (_) => RiderRegistrationScreen(adminEditId: riderId, selfEdit: true)));

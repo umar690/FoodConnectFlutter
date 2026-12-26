@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodconnect_pakistan/models/models.dart';
 import 'package:foodconnect_pakistan/notifications/app_notifications.dart';
@@ -5,6 +6,7 @@ import 'package:foodconnect_pakistan/notifications/order_alerts.dart';
 import 'package:foodconnect_pakistan/notifications/owner_push.dart';
 import 'package:foodconnect_pakistan/notifications/rider_alerts.dart';
 import 'package:foodconnect_pakistan/repositories/order_requests.dart';
+import 'package:foodconnect_pakistan/ui/rider_login.dart';
 import 'package:foodconnect_pakistan/ui/rider_order_popup.dart';
 import 'package:foodconnect_pakistan/utils/formatters.dart';
 import 'package:material_ui/material_ui.dart';
@@ -146,11 +148,15 @@ void main() {
     late ValueNotifier<List<OrderRequest>> waiting;
     late List<bool> answers;
     late bool fails;
+    late bool refused;
+    late bool myRider;
 
     Future<void> open(WidgetTester t) async {
       waiting = ValueNotifier([order('a')]);
       answers = [];
       fails = false;
+      refused = false;
+      myRider = true;
       RiderAlerts.resetForTest();
       await t.pumpWidget(
         MaterialApp(
@@ -162,8 +168,10 @@ void main() {
                   waiting,
                   'r1',
                   restaurant: (_) async => Restaurant(restaurantName: 'Karahi House', address: 'Main Bazaar', cityName: 'Hasilpur'),
+                  isMyRider: (_) async => myRider,
                   answer: (_, _, {required accept}) async {
                     if (fails) throw StateError('offline');
+                    if (refused) throw FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied');
                     answers.add(accept);
                     return true;
                   },
@@ -216,6 +224,50 @@ void main() {
       waiting.value = const [];
       await t.pump(const Duration(seconds: 2));
       await t.pumpAndSettle();
+    });
+
+    testWidgets('closes and explains when the profile belongs to another login', (t) async {
+      await open(t);
+      refused = true;
+      myRider = false;
+      await t.ensureVisible(find.text('I’m available'));
+      await t.tap(find.text('I’m available'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('I’m available'), findsNothing);
+      expect(find.textContaining('made with another login'), findsOneWidget);
+      expect(find.textContaining('Check your internet'), findsNothing);
+      expect(RiderOrders.instance.wrongLogin.value, isTrue);
+      await t.pumpAndSettle(const Duration(seconds: 1));
+    });
+
+    testWidgets('refused because someone else was just picked: says so, not a login problem', (t) async {
+      RiderOrders.instance.wrongLogin.value = false;
+      await open(t);
+      refused = true;
+      await t.ensureVisible(find.text('Can’t take it'));
+      await t.tap(find.text('Can’t take it'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('I’m available'), findsNothing);
+      expect(find.text('This order isn’t waiting for you anymore.'), findsOneWidget);
+      expect(RiderOrders.instance.wrongLogin.value, isFalse);
+      await t.pumpAndSettle(const Duration(seconds: 1));
+    });
+
+    testWidgets('a guest rider is warned before another login replaces theirs', (t) async {
+      late BuildContext context;
+      await t.pumpWidget(MaterialApp(home: Builder(builder: (c) { context = c; return const SizedBox(); })));
+      final keep = RiderLogin.confirm(context);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Keep my profile'));
+      await t.pumpAndSettle();
+      expect(await keep, isFalse);
+      final go = RiderLogin.confirm(context);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Log in anyway'));
+      await t.pumpAndSettle();
+      expect(await go, isTrue);
     });
 
     testWidgets('closes by itself when the restaurant picks someone else', (t) async {

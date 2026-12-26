@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:image_picker/image_picker.dart';
@@ -214,6 +217,28 @@ class RegistrationRepository {
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') return null;
       rethrow;
+    }
+  }
+
+  /// A rider profile's id is the login id that made it.
+  bool isLoginId(String id) => FirebaseAuth.instance.currentUser?.uid == id;
+
+  /// False when the server says this phone's login isn't the one that made the profile: then it
+  /// refuses everything the rider does. True when that can't be checked now (offline).
+  Future<bool> isMyRider(String id) async {
+    final user = await Backend.withUser();
+    try {
+      final doc = await Backend.db
+          .collection(Backend.riders)
+          .doc(id)
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 10));
+      final data = doc.data();
+      return data == null || data['ownerUid'] == user.uid;
+    } on FirebaseException catch (e) {
+      return e.code != 'permission-denied';
+    } on TimeoutException {
+      return true;
     }
   }
 

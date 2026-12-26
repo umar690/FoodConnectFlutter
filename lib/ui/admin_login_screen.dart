@@ -10,6 +10,7 @@ import '../utils/account_checks.dart';
 import 'admin_dashboard_screen.dart';
 import 'form_widgets.dart';
 import 'mode_switch.dart';
+import 'rider_login.dart';
 import 'theme.dart';
 import 'welcome_popup.dart';
 
@@ -75,6 +76,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       setState(() => _error = problem);
       return;
     }
+    if (!await RiderLogin.okToSwitch(context) || !mounted) return;
     setState(() {
       _busy = true;
       _error = null;
