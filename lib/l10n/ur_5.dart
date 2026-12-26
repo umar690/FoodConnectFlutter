@@ -143,8 +143,8 @@ const Map<String, String> urPart5 = {
   '📍 No address given. Ask the restaurant or call the customer.': '📍 پتہ نہیں دیا گیا۔ ریسٹورنٹ سے پوچھیں یا کسٹمر کو کال کریں۔',
   'Nothing being prepared. Confirmed orders show here until they’re delivered.':
       'ابھی کچھ تیار نہیں ہو رہا۔ کنفرم آرڈرز پہنچنے تک یہاں نظر آتے ہیں۔',
-  'Delivered and declined orders from the last 7 days show here.':
-      'پچھلے 7 دنوں کے پہنچے ہوئے اور منع کیے گئے آرڈرز یہاں نظر آتے ہیں۔',
+  'Delivered, declined and cancelled orders from the last 7 days show here.':
+      'پچھلے 7 دنوں کے پہنچے ہوئے، منع کیے گئے اور منسوخ آرڈرز یہاں نظر آتے ہیں۔',
   '💡 Orders customers send you from the app show here with their name, phone and address. Confirm '
           'and pick a ready time, pick a rider, then mark it ready and delivered. The customer sees every '
           'step. Keep this screen open at busy times: new orders appear with a sound.':

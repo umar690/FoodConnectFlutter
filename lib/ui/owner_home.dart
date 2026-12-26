@@ -21,6 +21,7 @@ import 'owner_screen.dart';
 import 'promo_codes_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'riders_tab.dart';
+import 'sales_screen.dart';
 import 'shell.dart';
 import 'skeleton.dart';
 import 'theme.dart';
@@ -318,6 +319,12 @@ class _OwnerHomeState extends State<OwnerHome> {
             onPressed: () => PromoCodesScreen.open(context, r),
             icon: const Icon(Icons.percent, size: 18),
             label: OneLineText(tr('Promo codes')),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => SalesScreen.open(context, r),
+            icon: const Icon(Icons.bar_chart_rounded, size: 18),
+            label: OneLineText(tr('Sales report')),
           ),
         ],
         const SizedBox(height: 8),

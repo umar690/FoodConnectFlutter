@@ -90,6 +90,9 @@ class OrderRequest {
   bool get isReady => status == OrderRequests.statusReady;
   bool get isDelivered => status == OrderRequests.statusDelivered;
   bool get isDeclined => status == OrderRequests.statusDeclined;
+
+  /// Taken back by the customer; only the dishes, total and time are left.
+  bool get isCancelled => status == OrderRequests.statusCancelled;
   bool get hasRider => (riderName ?? '').trim().isNotEmpty;
 
   bool get riderDeclined => hasRider && riderId != null && riderDeclinedId == riderId;
@@ -206,6 +209,9 @@ class OrderRequests {
   static const statusReady = 'ready';
   static const statusDelivered = 'delivered';
   static const statusDeclined = 'declined';
+
+  /// Taken back by the customer before the restaurant answered.
+  static const statusCancelled = 'cancelled';
 
   /// "Ready in" choices for the owner, in minutes.
   static const readyChoices = [15, 30, 45, 60, 90];
@@ -350,14 +356,15 @@ class OrderRequests {
     _ => null,
   };
 
-  /// Delivered or declined: nothing more will happen to it.
-  static bool isFinished(String status) => status == statusDelivered || status == statusDeclined;
+  /// Delivered, declined or cancelled: nothing more will happen to it.
+  static bool isFinished(String status) =>
+      status == statusDelivered || status == statusDeclined || status == statusCancelled;
 
   /// A rider can be picked while the food is being prepared or is ready.
   static bool canAssignRider(String status) => status == statusConfirmed || status == statusReady;
 
   /// Which tab an order is in: new (waiting, last day), active (preparing or ready) or done
-  /// (delivered, declined, or never answered).
+  /// (delivered, declined, cancelled, or never answered).
   static OrderTab tabOf(OrderRequest r, DateTime now) {
     if (r.isWaiting) return isRecent(r.createdAt, now) ? OrderTab.newOrders : OrderTab.done;
     if (r.isConfirmed || r.isReady) return OrderTab.active;
@@ -598,12 +605,35 @@ class OrderRequests {
   static Stream<List<OrderRequest>> watchDay(String restaurantId, String day) =>
       _col.where('restaurantId', isEqualTo: restaurantId).where('day', isEqualTo: day).snapshots().map(_list);
 
+  /// A restaurant's orders from [days] ("20261221"), straight from the server: a saved copy could
+  /// miss some and show wrong totals. Throws when the server can't be reached.
+  static Future<List<OrderRequest>> getDays(String restaurantId, List<String> days) async {
+    final out = <OrderRequest>[];
+    for (var i = 0; i < days.length; i += 16) {
+      final part = await Future.wait([
+        for (final day in days.skip(i).take(16))
+          _col
+              .where('restaurantId', isEqualTo: restaurantId)
+              .where('day', isEqualTo: day)
+              .get(const GetOptions(source: Source.server))
+              .timeout(const Duration(seconds: 20)),
+      ]);
+      for (final q in part) {
+        out.addAll(_list(q));
+      }
+    }
+    return out;
+  }
+
   /// One check of a restaurant's waiting orders (background).
   static Future<List<OrderRequest>> getWaiting(String restaurantId) async => _list(await _waiting(restaurantId).get());
 
   /// Takes the customer's order back, unless the restaurant confirmed it already. Both are checked
   /// in one step on the server, so a restaurant never confirms an order that has just gone.
-  static Future<CancelResult> cancel(String id) async {
+  ///
+  /// With [keepRecord] the restaurant still sees that an order was cancelled (its dishes, total and
+  /// time, for its sales report); the customer's name, phone, address and note are removed.
+  static Future<CancelResult> cancel(String id, {bool keepRecord = false}) async {
     final again = _cancelling.contains(id);
     if (!Backend.isConfigured) return CancelResult.failed;
     try {
@@ -612,26 +642,39 @@ class OrderRequests {
             final s = await t.get(_col.doc(id));
             final result = cancelResultFor(s.data()?['status'] as String?);
             if (s.exists && result == CancelResult.removed) {
-              _cancelling.add(id);
-              t.delete(s.reference);
+              if (!keepRecord) {
+                _cancelling.add(id);
+                t.delete(s.reference);
+              } else if (s.data()?['status'] == statusSent) {
+                t.update(s.reference, {
+                  'status': statusCancelled,
+                  'cancelledAt': FieldValue.serverTimestamp(),
+                  for (final f in personalFields) f: FieldValue.delete(),
+                });
+              }
             }
             return result;
           }, maxAttempts: 3)
           .timeout(const Duration(seconds: 12));
     } catch (e) {
       debugPrint('Cancel order: $e');
+      // The rules don't allow keeping a record: the order is removed, as before.
+      if (keepRecord && e is FirebaseException && e.code == 'permission-denied') return cancel(id);
       // An earlier try got through although its answer never arrived: the order can't be read any more.
       if (again && e is FirebaseException && e.code == 'permission-denied') return CancelResult.removed;
       return CancelResult.failed;
     }
   }
 
+  /// What a cancelled order loses.
+  static const personalFields = ['customerName', 'customerPhone', 'deliveryAddress', 'note', 'deliveryLat', 'deliveryLng'];
+
   /// Orders this phone has asked the server to remove.
   static final _cancelling = <String>{};
 
   /// Whether an order at this step can still be taken back (null: it's gone already).
   static CancelResult cancelResultFor(String? status) =>
-      status == null || status == statusSent || status == statusDeclined
+      status == null || status == statusSent || status == statusDeclined || status == statusCancelled
       ? CancelResult.removed
       : CancelResult.confirmed;
 

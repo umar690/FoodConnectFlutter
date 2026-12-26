@@ -17,14 +17,18 @@ void main() {
   late DateTime sent;
   late List<String> takenBack;
 
-  void server(CancelResult result) => OrderCancel.takeBackOnServer = (id) async {
+  late List<bool> kept;
+
+  void server(CancelResult result) => OrderCancel.takeBackOnServer = (id, {keepRecord = false}) async {
     takenBack.add(id);
+    kept.add(keepRecord);
     return result;
   };
 
   Future<void> order({String? requestId = 'req1'}) async {
     SharedPreferences.setMockInitialValues({});
     takenBack = [];
+    kept = [];
     sent = DateTime.now();
     final cart = OrderCarts.instance.forRestaurant('r1')..clear();
     cart.change(_karahi, 1);
@@ -51,6 +55,7 @@ void main() {
     CancelResult at(String? s) => OrderRequests.cancelResultFor(s);
     expect(at('sent'), CancelResult.removed);
     expect(at('declined'), CancelResult.removed);
+    expect(at('cancelled'), CancelResult.removed);
     expect(at(null), CancelResult.removed);
     for (final s in ['confirmed', 'ready', 'delivered']) {
       expect(at(s), CancelResult.confirmed, reason: s);
@@ -120,6 +125,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
     expect(takenBack, ['req1']);
+    expect(kept, [true]); // the restaurant's sales report counts it
     expect(last.current(DateTime.now()), isNull);
     expect(find.text('Cancel order'), findsNothing);
     await tester.pumpWidget(const SizedBox());

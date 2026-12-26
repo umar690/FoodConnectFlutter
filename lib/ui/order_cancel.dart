@@ -19,7 +19,7 @@ class OrderCancel {
 
   /// Takes an order back on the server (replaced in tests).
   @visibleForTesting
-  static Future<CancelResult> Function(String id) takeBackOnServer = OrderRequests.cancel;
+  static Future<CancelResult> Function(String id, {bool keepRecord}) takeBackOnServer = OrderRequests.cancel;
 
   /// Opens WhatsApp again with the last order's message, or null (the app was closed since).
   static Future<bool> Function()? reopen;
@@ -115,7 +115,8 @@ class OrderCancel {
     );
     // The card (and its context) goes away with the order.
     final app = Navigator.of(context, rootNavigator: true).context;
-    if (await _remove(app, o) && app.mounted && (o.whatsapp ?? '').trim().isNotEmpty) {
+    // It was sent, so the restaurant keeps a record without the customer's details.
+    if (await _remove(app, o, keepRecord: true) && app.mounted && (o.whatsapp ?? '').trim().isNotEmpty) {
       await Contact.whatsApp(app, o.whatsapp, message(time, o.pickupCode));
     }
   }
@@ -127,9 +128,9 @@ class OrderCancel {
 
   /// Removes the order everywhere the app put it. False when the restaurant had confirmed it, or
   /// the server couldn't be reached (then nothing is removed, and the customer is told).
-  static Future<bool> _remove(BuildContext context, LastOrderRecord o) async {
+  static Future<bool> _remove(BuildContext context, LastOrderRecord o, {bool keepRecord = false}) async {
     final id = LastOrder.instance.requestId;
-    final result = id == null ? CancelResult.removed : await takeBackOnServer(id);
+    final result = id == null ? CancelResult.removed : await takeBackOnServer(id, keepRecord: keepRecord);
     switch (result) {
       case CancelResult.confirmed:
         await LastOrder.instance.confirmSent();

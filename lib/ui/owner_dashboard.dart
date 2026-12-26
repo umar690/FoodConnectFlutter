@@ -14,6 +14,7 @@ import '../utils/formatters.dart';
 import '../utils/rider_message.dart';
 import 'app_sounds.dart';
 import 'rider_dialogs.dart';
+import 'sales_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -500,6 +501,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       OrderRequests.statusConfirmed => (tr('Preparing'), AppColors.primaryContainer, AppColors.primaryDark),
       OrderRequests.statusReady => (tr('Ready'), RiderColors.onlineContainer(context), green),
       OrderRequests.statusDelivered => (tr('Delivered'), RiderColors.onlineContainer(context), green),
+      OrderRequests.statusCancelled => (tr('Cancelled'), AppColors.surfaceVariant, AppColors.textSecondary),
       _ => (tr('Declined'), AppColors.surfaceVariant, AppColors.textSecondary),
     };
     return Container(
@@ -749,7 +751,16 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       children: [
         _openCard(),
         const SizedBox(height: 20),
-        Text(tr('Today'), style: title),
+        Row(
+          children: [
+            Expanded(child: Text(tr('Today'), style: title)),
+            TextButton.icon(
+              onPressed: () => SalesScreen.open(context, widget.restaurant),
+              icon: const Icon(Icons.bar_chart_rounded, size: 20),
+              label: OneLineText(tr('Sales report')),
+            ),
+          ],
+        ),
         _stats(OrderRequests.today(all, now)),
         const SizedBox(height: 20),
         Text(tr('Orders'), style: title),
@@ -785,7 +796,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
               switch (_tab) {
                 OrderTab.newOrders => tr('No new orders right now.'),
                 OrderTab.active => tr('Nothing being prepared. Confirmed orders show here until they’re delivered.'),
-                OrderTab.done => tr('Delivered and declined orders from the last 7 days show here.'),
+                OrderTab.done => tr('Delivered, declined and cancelled orders from the last 7 days show here.'),
               },
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textSecondary, height: 1.35),
