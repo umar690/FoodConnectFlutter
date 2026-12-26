@@ -647,7 +647,7 @@ class _ProfileTabState extends State<ProfileTab> {
     Widget fallback() => Container(
       decoration: BoxDecoration(gradient: AppGradients.soft),
       alignment: Alignment.center,
-      child: FoodPicture(picture3d, size: 64),
+      child: t.favorite.isRider ? FoodPicture(picture3d, size: 64) : FoodPicture.fill(picture3d),
     );
     final sub = t.subtitle;
     return Semantics(

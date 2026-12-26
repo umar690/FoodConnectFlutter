@@ -735,7 +735,7 @@ class _OrderSheetState extends State<_OrderSheet> {
             border: Border.all(color: AppColors.outline),
             borderRadius: BorderRadius.circular(14),
           ),
-          child: DishPicture(line.item, emojiSize: 28),
+          child: DishPicture(line.item),
         ),
         const SizedBox(width: 12),
         Expanded(

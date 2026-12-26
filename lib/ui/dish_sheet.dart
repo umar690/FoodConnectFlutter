@@ -93,11 +93,11 @@ class _DishSheetState extends State<_DishSheet> {
                     alignment: Alignment.topCenter,
                     children: [
                       SizedBox(
-                        height: photo ? 260 : 180,
+                        height: 260,
                         width: double.infinity,
                         child: GestureDetector(
                           onTap: photo ? () => showImage(context, item.imageUrl!, item.itemName) : null,
-                          child: DishPicture(item, emojiSize: 84),
+                          child: DishPicture(item, sayItsSample: true),
                         ),
                       ),
                       Container(
@@ -204,7 +204,7 @@ class _DishSheetState extends State<_DishSheet> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: SizedBox(width: 54, height: 54, child: DishPicture(e, emojiSize: 26)),
+                      child: SizedBox(width: 54, height: 54, child: DishPicture(e)),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -273,27 +273,31 @@ class _DishSheetState extends State<_DishSheet> {
   }
 }
 
-/// A dish's photo, or its food emoji on a soft background, filling the space it gets.
+/// A dish's own photo, or a sample photo of that kind of dish, filling the space it gets.
 class DishPicture extends StatelessWidget {
-  const DishPicture(this.item, {super.key, this.emojiSize = 56});
+  const DishPicture(this.item, {super.key, this.sayItsSample = false});
 
   final MenuItem item;
-  final double emojiSize;
+
+  /// Labels a sample photo (where it is shown large).
+  final bool sayItsSample;
 
   @override
   Widget build(BuildContext context) {
-    final emoji = Container(
-      color: AppColors.primaryContainer,
-      alignment: Alignment.center,
-      child: FoodPicture(FoodPictures.forDish(item.itemName, item.category), size: emojiSize * 1.55),
+    final sample = Stack(
+      fit: StackFit.expand,
+      children: [
+        FoodPicture.fill(FoodPictures.forDish(item.itemName, item.category)),
+        if (sayItsSample) const Align(alignment: AlignmentDirectional.bottomStart, child: SamplePhotoTag()),
+      ],
     );
-    if (!notBlank(item.imageUrl)) return emoji;
+    if (!notBlank(item.imageUrl)) return sample;
     return Image.network(
       item.imageUrl!,
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
-      errorBuilder: (_, _, _) => emoji,
+      errorBuilder: (_, _, _) => sample,
       loadingBuilder: (_, child, progress) => progress == null ? child : ColoredBox(color: AppColors.surfaceVariant),
     );
   }

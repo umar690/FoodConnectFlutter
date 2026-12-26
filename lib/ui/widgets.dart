@@ -1,4 +1,3 @@
-import 'dart:math' show min;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -64,23 +63,29 @@ class DeliveryPill extends StatelessWidget {
   }
 }
 
-/// Cover photo (or logo), or a warm placeholder with the category's food emoji.
+/// Cover photo (or logo), or a sample photo of the restaurant's kind of food.
 class CoverImage extends StatelessWidget {
-  const CoverImage(this.r, {super.key, this.height = 140, this.emojiSize = 44});
+  const CoverImage(this.r, {super.key, this.height = 140, this.tagAt = AlignmentDirectional.bottomStart});
 
   final Restaurant r;
   final double height;
-  final double emojiSize;
+
+  /// Where a sample photo says that it is one.
+  final AlignmentGeometry tagAt;
 
   @override
   Widget build(BuildContext context) {
     final picture = RestaurantPictures.cover(r);
-    final placeholder = Container(
+    final placeholder = SizedBox(
       height: height,
       width: double.infinity,
-      color: AppColors.primaryContainer,
-      alignment: Alignment.center,
-      child: FoodPicture(FoodPictures.forRestaurant(r.category), size: min(emojiSize * 1.7, height * .85)),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          FoodPicture.fill(FoodPictures.forRestaurant(r.category)),
+          Align(alignment: tagAt, child: const SamplePhotoTag()),
+        ],
+      ),
     );
     if (picture == null) return placeholder;
     return Image(
@@ -115,7 +120,7 @@ class RestaurantCompactCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CoverImage(r, height: 100, emojiSize: 36),
+              CoverImage(r, height: 100),
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
                 child: Column(
@@ -237,12 +242,9 @@ class MenuItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final emoji = Container(
-      width: 64,
-      height: 64,
-      color: AppColors.primaryContainer,
-      alignment: Alignment.center,
-      child: FoodPicture(FoodPictures.forDish(item.itemName, item.category), size: 50),
+    final emoji = SizedBox.square(
+      dimension: 64,
+      child: FoodPicture.fill(FoodPictures.forDish(item.itemName, item.category)),
     );
     final photo = notBlank(item.imageUrl)
         ? GestureDetector(

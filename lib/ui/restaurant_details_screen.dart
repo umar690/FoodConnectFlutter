@@ -104,7 +104,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, shadows: [Shadow(blurRadius: 6, color: Color(0x99000000))])),
           background: Stack(fit: StackFit.expand, children: [
-            CoverImage(r, height: 260, emojiSize: 72),
+            CoverImage(r, height: 260, tagAt: const AlignmentDirectional(1, .3)),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

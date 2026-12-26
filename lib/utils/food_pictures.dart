@@ -1,4 +1,4 @@
-/// Which 3D food picture (in assets/food) stands in for a dish, food type or restaurant
+/// Which food photo (in assets/food) stands in for a dish, food type or restaurant
 /// that has no photo of its own. The Android app's FoodPictures uses the same words and pictures.
 class FoodPictures {
   FoodPictures._();

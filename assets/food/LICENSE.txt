@@ -1,3 +1,63 @@
+Food photos (.jpg) from Pexels, free to use and change under the Pexels License:
+https://www.pexels.com/license/
+Each one is https://www.pexels.com/photo/<number>/
+
+hamburger.jpg 11354487
+pizza.jpg 18333716
+burrito.jpg 38108419
+stuffed_flatbread.jpg 11286814
+sandwich.jpg 15662232
+french_fries.jpg 29150162
+poultry_leg.jpg 33254639
+hot_dog.jpg 4113501
+taco.jpg 18574186
+spring_rolls.jpg 35407775
+biryani.jpg 39536491
+karahi.jpg 39378356
+tikka_boti.jpg 29173114
+seekh_kabab.jpg 38579058
+nihari.jpg 30203312
+daal.jpg 38108860
+saag.jpg 5031947
+naan.jpg 38163958
+roti.jpg 39833406
+raita.jpg 29699511
+mint_chutney.jpg 37845143
+green_salad.jpg 17303318
+samosa.jpg 29037266
+cooked_rice.jpg 34668500
+chowmein.jpg 40263070
+takeout_box.jpg 7594058
+spaghetti.jpg 4134430
+soup.jpg 29538431
+finger_fish.jpg 19841843
+shrimp.jpg 15476833
+cut_of_meat.jpg 27643022
+garlic_sauce.jpg 8053728
+red_sauce.jpg 10519486
+baguette_bread.jpg 13062441
+bread.jpg 8599589
+croissant.jpg 30403209
+cookie.jpg 33739446
+brownie.jpg 5773862
+shortcake.jpg 10249461
+doughnut.jpg 34565248
+gulab_jamun.jpg 11887844
+mithai.jpg 8887052
+kheer.jpg 31109623
+ice_cream.jpg 17653878
+lassi.jpg 18142603
+bubble_tea.jpg 36937762
+hot_beverage.jpg 11833310
+teacup_without_handle.jpg 463445
+tropical_drink.jpg 30591641
+cup_with_straw.jpg 37925075
+soda_bottle.jpg 8879617
+glass_of_milk.jpg 34199673
+cooking.jpg 5836444
+plate.jpg 37898505
+
+The other pictures (.png):
 Food pictures from Microsoft Fluent UI Emoji (3D):
 https://github.com/microsoft/fluentui-emoji
 The other pictures here were drawn for City Food Cart (tool/food_3d.dart in the Flutter project).

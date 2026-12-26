@@ -93,6 +93,7 @@ const Map<String, String> urPart6 = {
   'Use this code': 'یہ کوڈ استعمال کریں',
   'More offers here': 'یہاں مزید آفرز',
   'Not now': 'ابھی نہیں',
+  'Sample photo': 'نمونہ تصویر',
   '{n}% off': '{n}% رعایت',
   '{amount} off': '{amount} رعایت',
   'On orders from {amount}': '{amount} یا زیادہ کے آرڈر پر',

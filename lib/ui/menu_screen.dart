@@ -391,7 +391,7 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
     ),
   );
 
-  Widget _logoEmoji() => Center(child: FoodPicture(FoodPictures.forRestaurant(r.category), size: 64));
+  Widget _logoEmoji() => FoodPicture.fill(FoodPictures.forRestaurant(r.category));
 
   Widget _about() => Padding(
     padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
@@ -782,7 +782,7 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
                   label: item.itemName,
                   child: InkWell(
                     onTap: () => _open(item),
-                    child: Padding(padding: const EdgeInsets.all(1), child: DishPicture(item, emojiSize: 58)),
+                    child: Padding(padding: const EdgeInsets.all(1), child: DishPicture(item)),
                   ),
                 ),
               ),

@@ -499,7 +499,7 @@ class _CategoryBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final emoji = FoodPicture(FoodPictures.forCategory(name), size: 58);
+    final emoji = FoodPicture.fill(FoodPictures.forCategory(name));
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: onTap,
@@ -517,7 +517,7 @@ class _CategoryBubble extends StatelessWidget {
                 border: Border.all(color: AppColors.outline),
                 borderRadius: BorderRadius.circular(18),
               ),
-              // The admin's category picture when set, otherwise the emoji.
+              // The admin's category picture when set, otherwise the app's photo.
               child: notBlank(imageUrl)
                   ? Image.network(imageUrl!, width: 74, height: 74, fit: BoxFit.cover, errorBuilder: (_, _, _) => emoji)
                   : emoji,
@@ -540,17 +540,19 @@ class _CategoryBubble extends StatelessWidget {
   }
 }
 
-/// The large emoji at the bottom of a tall card.
+/// The picture at the bottom of a tall card: a food photo fills it, a drawing keeps some space around it.
 class _CardPicture extends StatelessWidget {
   const _CardPicture(this.name);
 
   final String name;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-    child: FittedBox(child: FoodPicture(name, size: 128)),
-  );
+  Widget build(BuildContext context) => FoodPicture.drawings.contains(name)
+      ? Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          child: FittedBox(child: FoodPicture(name, size: 128)),
+        )
+      : Padding(padding: const EdgeInsets.only(top: 8), child: FoodPicture.fill(name));
 }
 
 /// The last order sent on WhatsApp (for a day after sending): what, when, and quick follow-ups.

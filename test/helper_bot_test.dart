@@ -12,6 +12,7 @@ import 'package:foodconnect_pakistan/ui/restaurant_list_screen.dart';
 import 'package:foodconnect_pakistan/ui/shell.dart';
 import 'package:foodconnect_pakistan/ui/theme.dart';
 import 'package:foodconnect_pakistan/utils/food_pictures.dart';
+import 'package:foodconnect_pakistan/ui/food_picture.dart';
 import 'package:foodconnect_pakistan/utils/helper_bot.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -126,10 +127,10 @@ void main() {
     });
   });
 
-  group('3D food pictures', () {
+  group('food pictures', () {
     test('every picture is in the app', () {
-      for (final p in {...FoodPictures.all, 'robot', 'label', 'motor_scooter', 'world_map', 'receipt'}) {
-        expect(File('assets/food/$p.png').existsSync(), isTrue, reason: p);
+      for (final p in {...FoodPictures.all, ...FoodPicture.drawings}) {
+        expect(File(FoodPicture.asset(p)).existsSync(), isTrue, reason: p);
       }
     });
 

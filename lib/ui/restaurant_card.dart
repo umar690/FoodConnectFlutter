@@ -62,7 +62,7 @@ class RestaurantCard extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          CoverImage(r, height: double.infinity, emojiSize: 60),
+          CoverImage(r, height: double.infinity),
           if (r.isFeatured)
             PositionedDirectional(
               end: 12,

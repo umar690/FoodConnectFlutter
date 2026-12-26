@@ -458,7 +458,7 @@ class _BotChatState extends State<BotChat> {
     String? price,
     required VoidCallback onTap,
   }) {
-    final art = Center(child: FoodPicture(picture, size: 74));
+    final art = FoodPicture.fill(picture);
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 8),
       child: SizedBox(
