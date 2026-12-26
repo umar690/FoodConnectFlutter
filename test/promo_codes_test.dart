@@ -9,6 +9,7 @@ import 'package:foodconnect_pakistan/ui/menu_screen.dart';
 import 'package:foodconnect_pakistan/ui/order_sheet.dart';
 import 'package:foodconnect_pakistan/ui/promo_box.dart';
 import 'package:foodconnect_pakistan/ui/promo_codes_screen.dart';
+import 'package:foodconnect_pakistan/ui/promo_popup.dart';
 import 'package:foodconnect_pakistan/ui/theme.dart';
 import 'package:foodconnect_pakistan/utils/validators.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,7 +66,12 @@ void phone(WidgetTester tester, Size size) {
   addTearDown(tester.view.reset);
 }
 
-Future<void> openCart(WidgetTester tester, Restaurant r, {TextDirection dir = TextDirection.ltr, double text = 1}) async {
+Future<void> openCart(
+  WidgetTester tester,
+  Restaurant r, {
+  TextDirection dir = TextDirection.ltr,
+  double text = 1,
+}) async {
   await tester.pumpWidget(
     app(
       Scaffold(
@@ -141,8 +147,13 @@ void main() {
   });
 
   test('form checks', () {
-    Set<PromoField> check({String code = 'EID20', bool percent = true, String value = '20', String min = '', String most = ''}) =>
-        validatePromo(code: code, isPercent: percent, value: value, minOrder: min, maxDiscount: most);
+    Set<PromoField> check({
+      String code = 'EID20',
+      bool percent = true,
+      String value = '20',
+      String min = '',
+      String most = '',
+    }) => validatePromo(code: code, isPercent: percent, value: value, minOrder: min, maxDiscount: most);
     expect(check(), isEmpty);
     expect(check(code: 'E'), {PromoField.code});
     expect(check(value: '95'), {PromoField.value});
@@ -199,7 +210,13 @@ void main() {
     expect(RestaurantValidator.parseMinimum('500'), 500);
     expect(
       RestaurantValidator.validateAdmin(
-        name: 'Abc', cityId: 'c', area: 'Area', address: 'Address', category: 'Fast', delivery: 'yes', minimumText: '30000', //
+        name: 'Abc',
+        cityId: 'c',
+        area: 'Area',
+        address: 'Address',
+        category: 'Fast',
+        delivery: 'yes',
+        minimumText: '30000', //
       ),
       {RestaurantField.minimum},
     );
@@ -268,7 +285,12 @@ void main() {
     OrderCarts.instance.forRestaurant('r1').change(burger, 1);
     await openCart(tester, restaurant(minimum: 600));
     bool canSend() =>
-        tester.widget<ButtonStyleButton>(find.ancestor(of: find.text('Send order on WhatsApp'), matching: find.bySubtype<ButtonStyleButton>())).onPressed != null;
+        tester
+            .widget<ButtonStyleButton>(
+              find.ancestor(of: find.text('Send order on WhatsApp'), matching: find.bySubtype<ButtonStyleButton>()),
+            )
+            .onPressed !=
+        null;
     expect(find.text('Delivery starts from Rs. 600. Add Rs. 150 more, or choose pick-up.'), findsOneWidget);
     expect(canSend(), isFalse);
     await tester.tap(find.text('Pick-up'));
@@ -291,11 +313,41 @@ void main() {
     phone(tester, const Size(390, 1400));
     await tester.pumpWidget(app(RestaurantMenuView(restaurant: restaurant(minimum: 500), items: [burger])));
     await tester.pumpAndSettle();
+    expect(find.text('Special offer at ${restaurant().restaurantName}'), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(OrderCarts.instance.forRestaurant('r1').promo, isNull);
     expect(find.text('Minimum order for delivery: Rs. 500'), findsOneWidget);
     await tester.tap(find.text('20% off with code EID20'));
     await tester.pump();
     expect(OrderCarts.instance.forRestaurant('r1').promo?.code, 'EID20');
     await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('offer popup: on every visit, puts the picked code in the cart, and not without a code', (tester) async {
+    phone(tester, const Size(390, 1400));
+    Future<void> visit() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(app(RestaurantMenuView(restaurant: restaurant(), items: [burger])));
+      await tester.pumpAndSettle();
+    }
+
+    await visit();
+    await tester.tap(find.text('Use this code'));
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    expect(find.text('Use this code'), findsNothing);
+    expect(OrderCarts.instance.forRestaurant('r1').promo?.code, 'EID20');
+
+    PromoLookup.public = (_) async => [percent(), rupees];
+    await visit(); // again, with a second offer
+    expect(find.text('More offers here'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(PromoPopup), matching: find.byType(PromoTicket)));
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    expect(OrderCarts.instance.forRestaurant('r1').promo?.code, rupees.code);
+
+    PromoLookup.public = (_) async => const [];
+    await visit();
+    expect(find.byType(PromoPopup), findsNothing);
   });
 
   testWidgets('owner form: checks the boxes, then saves the code', (tester) async {
@@ -314,12 +366,17 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Smallest order (Rs., optional)'), '500');
     await tester.tap(find.text('Save code'));
     await tester.pumpAndSettle();
-    expect((saved?.code, saved?.value, saved?.minOrder, saved?.isPublic, saved?.isActive), ('EID20', 20, 500, true, true));
+    expect(
+      (saved?.code, saved?.value, saved?.minOrder, saved?.isPublic, saved?.isActive),
+      ('EID20', 20, 500, true, true),
+    );
   });
 
   testWidgets('every new part fits a small phone, in English and Urdu, large text and dark', (tester) async {
     phone(tester, const Size(320, 568));
-    PromoLookup.public = (_) async => [percent(minOrder: 500, most: 200, ends: PromoCode.endOfDay(DateTime(2099, 1, 31)))];
+    PromoLookup.public = (_) async => [
+      percent(minOrder: 500, most: 200, ends: PromoCode.endOfDay(DateTime(2099, 1, 31))),
+    ];
     for (final (lang, dir, text, dark) in [
       ('en', TextDirection.ltr, 1.0, false),
       ('en', TextDirection.ltr, 1.4, true),
@@ -338,12 +395,15 @@ void main() {
         PromoForm(restaurant: restaurant()),
         PromoForm(restaurant: restaurant(), existing: rupees),
         RestaurantMenuView(restaurant: restaurant(minimum: 500), items: [burger]),
+        PromoPopup(restaurant: restaurant(), codes: [percent(minOrder: 500, most: 200), rupees, rupees]),
       ]) {
+        await tester.pumpWidget(const SizedBox()); // a popup of the last screen goes too
         await tester.pumpWidget(app(screen, dir: dir, text: text));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(tester.takeException(), isNull, reason: '${screen.runtimeType} $lang $text');
       }
+      await tester.pumpWidget(const SizedBox());
       for (final p in [null, percent(), percent(minOrder: 5000)]) {
         cart.promo = p;
         await openCart(tester, restaurant(minimum: 600), dir: dir, text: text);

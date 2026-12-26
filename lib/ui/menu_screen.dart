@@ -22,6 +22,7 @@ import 'favorite_button.dart';
 import 'news_screen.dart';
 import 'order_sheet.dart';
 import 'promo_box.dart';
+import 'promo_popup.dart';
 import 'restaurant_details_screen.dart';
 import 'skeleton.dart';
 import 'food_picture.dart';
@@ -164,10 +165,22 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
 
   Restaurant get r => widget.restaurant;
 
+  /// The codes this restaurant shows to everyone.
+  late final Future<List<PromoCode>> _promos = PromoLookup.public(r);
+
+  /// Every visit starts with the restaurant's offer, unless the customer is already somewhere else.
+  Future<void> _offerPromo() async {
+    final codes = await _promos;
+    if (codes.isEmpty || !mounted || _cart == null || ModalRoute.of(context)?.isCurrent == false) return;
+    final picked = await showPromoPopup(context, r, codes);
+    if (picked != null && mounted) _usePromo(picked);
+  }
+
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    if (_cart != null) WidgetsBinding.instance.addPostFrameCallback((_) => _offerPromo());
     final id = widget.highlightItemId;
     if (id != null && widget.scrollToHighlight) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollTo('item:$id', alignment: .2));
@@ -436,7 +449,7 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
         const SizedBox(height: 8),
         _deliveryBox(),
         ListenableBuilder(listenable: HomeNews.instance, builder: (context, _) => _deals()),
-        if (_cart != null) PromoTickets(restaurant: r, onPick: _usePromo),
+        if (_cart != null) PromoTickets(restaurant: r, codes: _promos, onPick: _usePromo),
         if (!r.acceptingOrders)
           _notice(
             trf('🔴 {restaurant} isn’t taking orders right now. You can still see the menu or call them.', {

@@ -22,17 +22,20 @@ class PromoLookup {
 
 /// A restaurant's public promo codes as small tickets; nothing at all when it has none.
 class PromoTickets extends StatefulWidget {
-  const PromoTickets({super.key, required this.restaurant, required this.onPick});
+  const PromoTickets({super.key, required this.restaurant, required this.onPick, this.codes});
 
   final Restaurant restaurant;
   final ValueChanged<PromoCode> onPick;
+
+  /// The codes when they are loaded already; otherwise it loads them itself.
+  final Future<List<PromoCode>>? codes;
 
   @override
   State<PromoTickets> createState() => _PromoTicketsState();
 }
 
 class _PromoTicketsState extends State<PromoTickets> {
-  late final Future<List<PromoCode>> _codes = PromoLookup.public(widget.restaurant);
+  late final Future<List<PromoCode>> _codes = widget.codes ?? PromoLookup.public(widget.restaurant);
 
   @override
   Widget build(BuildContext context) => FutureBuilder<List<PromoCode>>(
@@ -44,20 +47,29 @@ class _PromoTicketsState extends State<PromoTickets> {
         padding: const EdgeInsets.only(top: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [for (final p in list) _ticket(context, p)],
+          children: [for (final p in list) PromoTicket(promo: p, onTap: () => widget.onPick(p))],
         ),
       );
     },
   );
+}
 
-  Widget _ticket(BuildContext context, PromoCode p) => Padding(
+/// One public code; a tap uses it.
+class PromoTicket extends StatelessWidget {
+  const PromoTicket({super.key, required this.promo, required this.onTap});
+
+  final PromoCode promo;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: Material(
       color: AppColors.primaryContainer,
       borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => widget.onPick(p),
+        onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: Row(
@@ -69,18 +81,23 @@ class _PromoTicketsState extends State<PromoTickets> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      trf('{discount} with code {code}', {'discount': p.label, 'code': p.code}),
+                      trf('{discount} with code {code}', {'discount': promo.label, 'code': promo.code}),
                       style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                     ),
-                    if (p.terms.isNotEmpty)
-                      Text(p.terms, style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+                    if (promo.terms.isNotEmpty)
+                      Text(promo.terms, style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                tr('Use'),
-                style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark),
+              // Long in Urdu: it wraps instead of pushing the offer out.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 84),
+                child: Text(
+                  tr('Use'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark),
+                ),
               ),
             ],
           ),
