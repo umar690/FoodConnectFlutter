@@ -1,6 +1,7 @@
 # New-order alert server
 
-Sends restaurants a push notification for each new order, even when the app is closed there.
+Sends restaurants a push notification for each new order, and riders one when a restaurant picks them,
+even when the app is closed there.
 Runs free on Cloudflare Workers, with no bank card; Firebase stays on its free (Spark) plan.
 Android phones only for now: iPhone needs a paid Apple Developer account.
 
@@ -24,10 +25,10 @@ Worker > **Settings** > **Triggers** > **Add** > **Cron Triggers** > `* * * * *`
 Open the Worker's address (`https://cityfoodcart-alerts.<your name>.workers.dev`). It should say `"keySet":true`.
 
 **5. The apps**
-Put that address in `AlertServer.url` (`lib/notifications/owner_push.dart`) and send a Shorebird patch;
-also in `OwnerPush.SERVER` in the Java app. Without it, alerts still go out, up to about a minute late.
+Put that address in `AlertServer.url` (`lib/notifications/owner_push.dart`) and `OwnerPush.SERVER` (the Java
+app), then update both apps. Riders' phones only register once it's there.
 
-The Firestore rules must include `OwnerDevices` (firestore.rules in the Java project).
+The Firestore rules must include `OwnerDevices` and `RiderDevices` (firestore.rules in the Java project).
 
 ## If alerts don't arrive
 - Worker > **Logs** shows each order and any error. "none registered" means no owner's phone has

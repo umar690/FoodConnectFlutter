@@ -76,6 +76,10 @@ const Map<String, String> urPart6 = {
   'Already confirmed': 'پہلے ہی تصدیق ہو چکی',
   '{restaurant} has confirmed this order and may be cooking it. Please call them to cancel.':
       '{restaurant} اس آرڈر کی تصدیق کر چکا ہے اور شاید کھانا بن رہا ہے۔ منسوخ کرنے کے لیے انہیں کال کریں۔',
+  '🛵 New delivery from {restaurant}': '🛵 {restaurant} سے نئی ڈیلیوری',
+  'Order {code} · {items} · {total}': 'آرڈر {code} · {items} · {total}',
+  'Tap to answer.': 'جواب دینے کے لیے ٹیپ کریں۔',
+  'Deliveries for you (rider)': 'آپ کی ڈیلیوریز (رائیڈر)',
   'This order isn’t there any more. The customer may have cancelled it.':
       'یہ آرڈر اب موجود نہیں۔ ہو سکتا ہے کسٹمر نے منسوخ کر دیا ہو۔',
 };

@@ -230,8 +230,8 @@ class _NotificationSwitchesState extends State<_NotificationSwitches> {
           (
             AppNotifications.typeRider,
             Icons.delivery_dining_outlined,
-            tr('Rider approval'),
-            tr('when your rider profile is approved'),
+            tr('Rider alerts'),
+            tr('deliveries for you, and when your profile is approved'),
           ),
           (
             AppNotifications.typeOrder,

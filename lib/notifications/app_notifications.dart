@@ -15,6 +15,7 @@ import '../ui/admin_logins_screen.dart';
 import '../ui/admin_news_screen.dart';
 import '../ui/admin_restaurants_screen.dart';
 import '../ui/admin_riders_screen.dart';
+import '../ui/my_deliveries_screen.dart';
 import '../ui/news_screen.dart';
 import '../ui/owner_screen.dart';
 import '../ui/rider_profile_screen.dart';
@@ -23,6 +24,7 @@ import '../utils/formatters.dart';
 import 'admin_alerts.dart';
 import 'order_alerts.dart';
 import 'owner_push.dart';
+import 'rider_alerts.dart';
 
 /// One notification in the in-app list (the Home bell).
 class AppNotification {
@@ -188,6 +190,9 @@ class AppNotifications extends ChangeNotifier {
       await android?.createNotificationChannel(
         AndroidNotificationChannel(OwnerPush.channel, tr('New orders (restaurant)'), importance: Importance.max),
       );
+      await android?.createNotificationChannel(
+        AndroidNotificationChannel(RiderPush.channel, tr('Deliveries for you (rider)'), importance: Importance.max),
+      );
       _plugin = plugin;
       // Opened by tapping a notification while the app was closed.
       final launch = await plugin.getNotificationAppLaunchDetails();
@@ -266,26 +271,76 @@ class AppNotifications extends ChangeNotifier {
     await p.setBool('$_kEnabled$type', enabled);
     if (type == typeOrder && !enabled) await cancelOrderReminder();
     if (type == typeOrder) unawaited(OwnerPush.settingChanged());
+    if (type == typeRider) unawaited(RiderPush.sync());
   }
 
   // ---------------------------------------------------------------- posting
 
   /// Adds to the list and, if switched on and allowed, shows it on the phone.
-  Future<void> post(String type, String title, String body, {String? target, bool phone = true}) async {
+  Future<void> post(String type, String title, String body, {String? target, bool phone = true}) =>
+      _post(type, title, body, target: target, phone: phone);
+
+  /// A delivery for this phone's rider: one entry and one notification per order.
+  Future<void> postDelivery(String title, String body, String orderId, {required bool phone}) => _post(
+    typeRider,
+    title,
+    body,
+    target: '${RiderAlerts.target}$orderId',
+    phone: phone,
+    id: deliveryId(orderId),
+    details: _deliveryDetails(),
+  );
+
+  /// Takes a delivery's notification off the phone (its own, or the alert server's); it stays in the list.
+  Future<void> cancelDelivery(String orderId) async {
+    try {
+      await _plugin?.cancel(id: deliveryId(orderId));
+      if (defaultTargetPlatform == TargetPlatform.android) await _plugin?.cancel(id: 0, tag: 'rider_$orderId');
+    } catch (e) {
+      debugPrint('Notification: $e');
+    }
+  }
+
+  /// Always the same for an order, and never one of the counted ids (1 to 100,000).
+  static int deliveryId(String orderId) =>
+      200000 + orderId.codeUnits.fold(7, (h, c) => (h * 31 + c) & 0x3fffffff) % 1000000;
+
+  static NotificationDetails _deliveryDetails() => NotificationDetails(
+    android: AndroidNotificationDetails(
+      RiderPush.channel,
+      tr('Deliveries for you (rider)'),
+      importance: Importance.max,
+      priority: Priority.max,
+      styleInformation: const BigTextStyleInformation(''),
+    ),
+    iOS: const DarwinNotificationDetails(presentAlert: true, presentBanner: true, presentSound: true),
+  );
+
+  Future<void> _post(
+    String type,
+    String title,
+    String body, {
+    String? target,
+    bool phone = true,
+    int? id,
+    NotificationDetails? details,
+  }) async {
     await load();
     final item = AppNotification(type: type, title: title, body: body, at: DateTime.now(), target: target);
     await _save(addNewest(_items, item, maxItems));
     final plugin = _plugin;
     if (!phone || plugin == null || !isEnabled(type)) return;
     try {
-      final p = await SharedPreferences.getInstance();
-      final id = p.getInt(_kNextId) ?? 1;
-      await p.setInt(_kNextId, id >= 100000 ? 1 : id + 1);
+      if (id == null) {
+        final p = await SharedPreferences.getInstance();
+        id = p.getInt(_kNextId) ?? 1;
+        await p.setInt(_kNextId, id >= 100000 ? 1 : id + 1);
+      }
       await plugin.show(
         id: id,
         title: title,
         body: body,
-        notificationDetails: _details(type),
+        notificationDetails: details ?? _details(type),
         payload: payload(type, target),
       );
     } catch (e) {
@@ -463,6 +518,9 @@ class AppNotifications extends ChangeNotifier {
   /// A new-order alert was tapped: the owner's orders.
   void showNewOrders() => _route(payload(typeOrder, OrderAlerts.targetOwner), null);
 
+  /// A new-delivery alert was tapped: the rider's deliveries.
+  void showDelivery(String orderId) => _route(payload(typeRider, '${RiderAlerts.target}$orderId'), null);
+
   void _route(String? payload, String? actionId) {
     final context = navigatorKey.currentContext;
     if (_openHome == null || context == null) {
@@ -481,6 +539,9 @@ class AppNotifications extends ChangeNotifier {
   void open(BuildContext context, String type, String? target) {
     if (type == typeNews) {
       NewsScreen.open(context);
+    } else if (type == typeRider && RiderAlerts.orderOf(target) != null) {
+      // The order pops up over this screen until it's answered, then it's listed there.
+      MyDeliveriesScreen.open(context);
     } else if (type == typeRider && target != null) {
       RiderProfileScreen.open(context, target);
     } else if (type == typeAdmin) {
@@ -543,9 +604,12 @@ class AppNotifications extends ChangeNotifier {
     await p.setString(_kItems, toJson(items));
   }
 
-  /// Newest first, at most [max].
-  static List<AppNotification> addNewest(List<AppNotification> items, AppNotification item, int max) =>
-      [item, ...items].take(max).toList();
+  /// Newest first, at most [max]; an order's delivery is listed once.
+  static List<AppNotification> addNewest(List<AppNotification> items, AppNotification item, int max) => [
+    item,
+    for (final i in items)
+      if (RiderAlerts.orderOf(item.target) == null || i.target != item.target) i,
+  ].take(max).toList();
 
   static String toJson(List<AppNotification> items) => jsonEncode([for (final i in items) i.toMap()]);
 

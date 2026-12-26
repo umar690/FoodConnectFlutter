@@ -2,7 +2,7 @@
 <!-- Runs worker.js against a pretend Firestore and FCM (no network, a throwaway key).
      Open through a local web server, or see the "Alert server" workflow. -->
 <script type="module">
-import worker, { checkNewOrders, message, toOrder } from './worker.js';
+import worker, { message, toOrder } from './worker.js';
 const out = [];
 const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(extra)}`);
 
@@ -48,7 +48,7 @@ window.fetch = async (url, o = {}) => {
   if (path === ':runQuery') {
     const q = JSON.parse(o.body).structuredQuery, f = q.where.fieldFilter, name = f.field.fieldPath;
     const hit = Object.keys(docs).filter((k) => k.startsWith(q.from[0].collectionId + '/')).filter((k) =>
-      f.op === 'EQUAL' ? docs[k][name].stringValue === f.value.stringValue : docs[k][name].timestampValue > f.value.timestampValue);
+      f.op === 'EQUAL' ? docs[k][name].stringValue === f.value.stringValue : docs[k][name]?.timestampValue > f.value.timestampValue);
     reads += Math.max(1, hit.length);
     return reply(200, hit.length ? hit.slice(0, q.limit).map((k) => ({ document: asDoc(k) })) : [{ readTime: 'x' }]);
   }
@@ -127,8 +127,44 @@ try {
   r = await worker.fetch(new Request('https://w.test/'), {}); const h = await r.json();
   check('status page shows a missing key', h.ok === true && h.keySet === false);
 
+  // Riders
+  const nowText = () => ({ timestampValue: new Date().toISOString() });
+  const picked = (over = {}) => order(ID, { status: s('confirmed'), riderId: s('rd1'), riderName: s('Ali'), customerName: s('Sana'),
+    deliveryAddress: s('House 4,\nMain Bazaar'), createdAt: { timestampValue: new Date(Date.now() - 3600e3).toISOString() },
+    updatedAt: nowText(), ...over });
+  const riderPhone = (id, token, over = {}) => ({ [`RiderDevices/${id}`]: {
+    riderId: s('rd1'), uid: s('u1'), [over.app ? 'token' : 'fid']: s(token), app: s('flutter'), lang: s('en'), ...over } });
+  const rider = { 'DeliveryRiders/rd1': { ownerUid: s('u1') } };
+  reset(rider, picked(), device('d1', 't1'), riderPhone('p1', 'r1'), riderPhone('p2', 'r2', { app: s('java'), lang: s('ur') }));
+  await ping({ orderId: ID });
+  check("a picked rider's phones ring, not the restaurant's", sent.length === 2 && !sent.some((m) => m.fid === 't1'), sent);
+  const rm = sent.find((m) => m.fid === 'r1');
+  check('the rider sees the order and where it goes', rm.notification.title === '🛵 New delivery from Tandoori'
+    && rm.notification.body === 'Order 4821 · 3 items · Rs. 1,850\n📍 House 4, Main Bazaar\n⏳ Being prepared\nTap to answer.'
+    && rm.android.notification.channel_id === 'rider_orders' && rm.data.type === 'riderOrder', rm);
+  check('the rider in Urdu, on the Java app', sent.find((m) => m.token === 'r2').data.title.includes('نئی ڈیلیوری'));
+  check("no customer name or number", !/923001234567|Sana/.test(JSON.stringify(sent)));
+  await ping({ orderId: ID }); await cron();
+  check('the rider is told once', sent.length === 2, sent.length);
+  docs[`OrderRequests/${ID}`].status = s('ready'); docs[`OrderRequests/${ID}`].updatedAt = { timestampValue: new Date(Date.now() + 5).toISOString() };
+  await cron();
+  check('and again when it is ready and they have not answered', sent.length === 4 && sent[3].data.type === 'riderOrder', sent.length);
+  reset(rider, picked(), riderPhone('p1', 'r1')); await cron();
+  check('the minute check finds a picked rider', sent.length === 1);
+  for (const [why, over] of [['accepted', { riderAcceptedId: s('rd1') }], ['declined', { riderDeclinedId: s('rd1') }],
+    ['delivered', { status: s('delivered') }], ['no rider', { riderId: s('') }]]) {
+    reset(rider, picked(over), riderPhone('p1', 'r1')); await cron(); await ping({ orderId: ID });
+    check(`nothing for the rider: ${why}`, sent.length === 0, sent);
+  }
+  reset(rider, picked({ riderDeclinedId: s('other') }), riderPhone('p1', 'r1')); await cron();
+  check("another rider's answer does not count", sent.length === 1);
+  reset(rider, picked(), riderPhone('p1', 'r1', { uid: s('stranger') })); await cron();
+  check("someone else's phone gets nothing", sent.length === 0);
+  reset(rider, picked(), riderPhone('p1', 'r1')); fcm = () => [404, { error: { details: [{ errorCode: 'UNREGISTERED' }] } }]; await cron();
+  check("a rider's removed app is forgotten", !docs['RiderDevices/p1']);
+
   reset(); reads = 0; await cron();
-  check('a quiet minute costs one read', reads === 1, reads);
+  check('a quiet minute costs two reads', reads === 2, reads);
   check('one sign-in is reused', signIns === 1, signIns);
   let t = performance.now(); for (let i = 0; i < 200; i++) message(toOrder({ name: 'a/b', fields: order(ID)[`OrderRequests/${ID}`] }), { lang: 'ur' });
   out.push(`INFO building a message: ${((performance.now() - t) / 200).toFixed(3)} ms`);

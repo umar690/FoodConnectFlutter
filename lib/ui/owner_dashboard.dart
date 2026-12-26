@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../notifications/order_alerts.dart';
+import '../notifications/owner_push.dart';
 import '../repositories/data_repository.dart';
 import '../repositories/order_requests.dart';
 import '../repositories/owner_repository.dart';
@@ -348,6 +349,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     if (rider == null || !mounted) return;
     try {
       await OrderRequests.assignRider(o.id, rider);
+      unawaited(AlertServer.ping(o.id));
     } catch (e) {
       if (mounted) toast(context, trf('Couldn’t save: {error}', {'error': e}));
       return;

@@ -154,12 +154,12 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: const SettingsScreen()));
     await tester.pumpAndSettle();
-    for (final t in ['News and deals', 'Rider approval', 'Order reminder']) {
+    for (final t in ['News and deals', 'Rider alerts', 'Order reminder']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
-    await tester.tap(find.text('Rider approval'));
+    await tester.tap(find.text('Rider alerts'));
     await tester.pumpAndSettle();
     expect(n.isEnabled(AppNotifications.typeRider), isFalse);
-    expect(find.text('Off · when your rider profile is approved'), findsOneWidget);
+    expect(find.text('Off · deliveries for you, and when your profile is approved'), findsOneWidget);
   });
 }

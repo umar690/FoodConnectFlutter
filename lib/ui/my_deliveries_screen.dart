@@ -112,6 +112,12 @@ class DeliveryList extends StatelessWidget {
         );
 }
 
+/// "Main Bazaar, Model Town, Hasilpur": a restaurant's address in one line, or "".
+String placeOf(Restaurant? r) => {
+  for (final s in [r?.address, r?.area, r?.cityName])
+    if ((s ?? '').trim().isNotEmpty) s!.trim(),
+}.join(', ');
+
 class _DeliveryCard extends StatefulWidget {
   const _DeliveryCard({super.key, required this.order, required this.pickUp, required this.restaurant});
 
@@ -202,7 +208,7 @@ class _DeliveryCardState extends State<_DeliveryCard> {
     String? has(String? s) => (s ?? '').trim().isEmpty ? null : s!.trim();
     final address = has(o.deliveryAddress);
     final phone = has(o.customerPhone);
-    final place = [has(r?.address), has(r?.area), has(r?.cityName)].nonNulls.toSet().join(', ');
+    final place = placeOf(r);
     final onTheWay = o.riderPickedUp;
     return Card(
       margin: const EdgeInsets.only(top: 12),

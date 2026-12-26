@@ -1,8 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodconnect_pakistan/models/models.dart';
+import 'package:foodconnect_pakistan/notifications/app_notifications.dart';
 import 'package:foodconnect_pakistan/notifications/order_alerts.dart';
+import 'package:foodconnect_pakistan/notifications/owner_push.dart';
+import 'package:foodconnect_pakistan/notifications/rider_alerts.dart';
 import 'package:foodconnect_pakistan/repositories/order_requests.dart';
 import 'package:foodconnect_pakistan/ui/rider_order_popup.dart';
+import 'package:foodconnect_pakistan/utils/formatters.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   final now = DateTime(2026, 12, 24, 19);
@@ -16,6 +22,7 @@ void main() {
   }) => OrderRequest(
     id: id,
     status: status,
+    restaurantId: 'k1',
     restaurantName: 'Karahi House',
     pickupCode: '4821',
     lines: ['Karahi × 2'],
@@ -67,7 +74,75 @@ void main() {
     );
   });
 
+  group('notifications', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      AppNotifications.instance.resetForTest();
+    });
+
+    test('say what to collect and where it goes', () {
+      final o = OrderRequest(
+        id: 'a',
+        status: 'ready',
+        restaurantName: 'Karahi House',
+        pickupCode: '4821',
+        lines: ['Karahi × 2'],
+        itemCount: 2,
+        total: 1850,
+        deliveryAddress: 'House 4,\nMain  Bazaar',
+        deliveryLat: 29.7,
+        deliveryLng: 72.5,
+      );
+      expect(RiderAlerts.message(o).body.split('\n'), [
+        'Order 4821 · 2 items · ${Formatters.pkr(1850)}',
+        '📍 House 4, Main Bazaar',
+        '📌 Exact location shared',
+        'Karahi × 2',
+        '✅ Ready to collect now',
+        'Tap to answer.',
+      ]);
+      expect(RiderAlerts.message(order('b')).body, contains('No address given'));
+      expect(RiderAlerts.shorten('x' * 300).length, 150);
+    });
+
+    test('each order is announced once, and again only after "Can’t take it"', () async {
+      final n = AppNotifications.instance;
+      await Future.wait([
+        RiderAlerts.announce([order('a')], phone: true),
+        RiderAlerts.announce([order('a'), order('b')], phone: false),
+      ]);
+      await RiderAlerts.announce([order('a')], phone: true);
+      expect([for (final i in n.items) RiderAlerts.orderOf(i.target)], ['b', 'a']);
+      await n.markAllRead();
+      await RiderAlerts.declined('a');
+      await RiderAlerts.announce([order('a')], phone: true);
+      // Listed once, as unread again.
+      expect([for (final i in n.items) RiderAlerts.orderOf(i.target)], ['a', 'b']);
+      expect(n.unreadCount, 1);
+    });
+
+    test('deliveries and profile notifications are told apart', () {
+      expect(RiderAlerts.orderOf('${RiderAlerts.target}abc'), 'abc');
+      expect(RiderAlerts.orderOf('someRiderId'), isNull);
+      expect(RiderAlerts.orderOf(null), isNull);
+      expect(RiderPush.isDelivery({'type': 'riderOrder'}), isTrue);
+      expect(RiderPush.isDelivery({'type': 'newOrder'}), isFalse);
+      expect(AppNotifications.deliveryId('AbCdEfGhIj1234567890'), greaterThanOrEqualTo(200000));
+      expect(AppNotifications.deliveryId('a'), isNot(AppNotifications.deliveryId('b')));
+    });
+
+    test('nothing is registered before the alert server is set up', () async {
+      await RiderPush.sync();
+      await RiderPush.remove();
+      expect(RiderPush.isRegistered, isFalse);
+    });
+  });
+
   group('popup', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      AppNotifications.instance.resetForTest();
+    });
     late ValueNotifier<List<OrderRequest>> waiting;
     late List<bool> answers;
     late bool fails;
@@ -76,6 +151,7 @@ void main() {
       waiting = ValueNotifier([order('a')]);
       answers = [];
       fails = false;
+      RiderAlerts.resetForTest();
       await t.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -85,6 +161,7 @@ void main() {
                   c,
                   waiting,
                   'r1',
+                  restaurant: (_) async => Restaurant(restaurantName: 'Karahi House', address: 'Main Bazaar', cityName: 'Hasilpur'),
                   answer: (_, _, {required accept}) async {
                     if (fails) throw StateError('offline');
                     answers.add(accept);
@@ -101,6 +178,19 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Order 4821 from Karahi House'), findsOneWidget);
     }
+
+    testWidgets('says where to collect, and joins the notification list once', (t) async {
+      await open(t);
+      expect(find.text('🏪 Main Bazaar, Hasilpur'), findsOneWidget);
+      expect(find.text('COLLECT FROM'), findsOneWidget);
+      expect(find.text('DELIVER TO'), findsOneWidget);
+      final items = AppNotifications.instance.items;
+      expect(items.single.title, '🛵 New delivery from Karahi House');
+      expect(RiderAlerts.orderOf(items.single.target), 'a');
+      waiting.value = const [];
+      await t.pump(const Duration(seconds: 2));
+      await t.pumpAndSettle();
+    });
 
     testWidgets('stays when tapped outside or on back, and closes on "available"', (t) async {
       await open(t);

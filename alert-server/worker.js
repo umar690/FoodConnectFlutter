@@ -1,10 +1,14 @@
-// City Food Cart: new-order alerts for restaurants (Cloudflare Worker, free plan).
+// City Food Cart: new-order alerts for restaurants and new-delivery alerts for riders (Cloudflare
+// Worker, free plan).
 //
 // When a customer's order is saved in Firestore, this sends a push notification to the phones
 // where that restaurant's owner is logged in, even if the app is closed there:
 //   1. POST / {"orderId": "..."}  the customer's phone calls this right after saving an order;
 //   2. every minute (Cron Trigger "* * * * *") it looks for orders nobody announced yet.
 // Each order is announced once: OrderAlerts/{orderId} is created first, and only one run can.
+//
+// The same two ways, a restaurant that picks a rider rings that rider's phones: once when picked,
+// and once more if the food is marked ready before they answered.
 //
 // Secret (Settings > Variables and Secrets): FIREBASE_KEY = the whole service account JSON file.
 // Never put the key in this file. Setup steps: README.md.
@@ -35,6 +39,7 @@ export default {
       const doc = await firestore(env, 'GET', `/OrderRequests/${id}`);
       const order = doc && toOrder(doc);
       if (order && isFresh(order, Date.now())) await announce(env, order);
+      else if (order && waitsForRider(order, Date.now())) await announceToRider(env, order);
     } catch (e) {
       console.error(`Order ${id}: ${e.message}`); // the next minute's check tries again
       return json({ ok: false }, 502);
@@ -44,34 +49,23 @@ export default {
   },
 
   async scheduled(event, env) {
-    await checkNewOrders(env, Date.now());
+    await checkOrders(env, Date.now());
   },
 };
 
-export async function checkNewOrders(env, now) {
-  const rows = await firestore(env, 'POST', ':runQuery', {
-    structuredQuery: {
-      from: [{ collectionId: 'OrderRequests' }],
-      where: {
-        fieldFilter: {
-          field: { fieldPath: 'createdAt' },
-          op: 'GREATER_THAN',
-          value: { timestampValue: new Date(now - LOOK_BACK_MS).toISOString() },
-        },
-      },
-      orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'ASCENDING' }],
-      limit: 30,
-    },
-  });
-  let calls = 2;
-  for (const row of rows || []) {
+export async function checkOrders(env, now) {
+  const [created, changed] = await Promise.all([ordersSince(env, 'createdAt', now), ordersSince(env, 'updatedAt', now)]);
+  const jobs = [
+    ...created.filter((o) => isFresh(o, now)).map((o) => [o, announce]),
+    ...changed.filter((o) => waitsForRider(o, now)).map((o) => [o, announceToRider]),
+  ];
+  let calls = 3;
+  for (const [order, send] of jobs) {
     // The free plan allows 50 calls per run, and one order can take 14 (10 phones). The rest wait
     // for the next minute.
     if (calls + 14 > 50) break;
-    const order = row.document && toOrder(row.document);
-    if (!order || !isFresh(order, now)) continue;
     try {
-      calls += (await announce(env, order)) === 'already' ? 1 : 14;
+      calls += (await send(env, order)) === 'already' ? 1 : 14;
     } catch (e) {
       calls += 14;
       console.error(`Order ${order.id}: ${e.message}`); // the others still go out
@@ -79,21 +73,49 @@ export async function checkNewOrders(env, now) {
   }
 }
 
+/** The orders whose [field] (a time) is in the last few minutes, oldest first. */
+async function ordersSince(env, field, now) {
+  const rows = await firestore(env, 'POST', ':runQuery', {
+    structuredQuery: {
+      from: [{ collectionId: 'OrderRequests' }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: field },
+          op: 'GREATER_THAN',
+          value: { timestampValue: new Date(now - LOOK_BACK_MS).toISOString() },
+        },
+      },
+      orderBy: [{ field: { fieldPath: field }, direction: 'ASCENDING' }],
+      limit: 30,
+    },
+  });
+  return (rows || []).filter((r) => r.document).map((r) => toOrder(r.document));
+}
+
 /** Sends the order to the restaurant's phones, once. */
-export async function announce(env, order) {
-  const claimed = await firestore(env, 'POST', `/OrderAlerts?documentId=${order.id}`, {
+export function announce(env, order) {
+  return once(env, order, order.id, () => devicesOf(env, order.restaurantId), message);
+}
+
+/** Sends the delivery to the picked rider's phones, once for each time the restaurant changed it. */
+export function announceToRider(env, order) {
+  return once(env, order, `${order.id}_${order.updatedAt}`, () => riderDevicesOf(env, order.riderId), riderMessage);
+}
+
+async function once(env, order, key, findDevices, write) {
+  const claimed = await firestore(env, 'POST', `/OrderAlerts?documentId=${key}`, {
     fields: { at: { timestampValue: new Date().toISOString() }, restaurantId: { stringValue: order.restaurantId } },
   });
   if (!claimed) return 'already';
   try {
-    const devices = await devicesOf(env, order.restaurantId);
-    const results = await Promise.all(devices.map((d) => push(env, order, d)));
+    const devices = await findDevices();
+    const results = await Promise.all(devices.map((d) => push(env, write(order, d), d)));
     if (results.length && !results.includes('sent') && results.includes('failed')) throw new Error('Nothing sent');
-    console.log(`Order ${order.id}: ${results.length} phone(s), ${results.join(', ') || 'none registered'}`);
+    console.log(`Order ${key}: ${results.length} phone(s), ${results.join(', ') || 'none registered'}`);
     return results.length ? 'sent' : 'no devices';
   } catch (e) {
     // Let the next check try again.
-    await firestore(env, 'DELETE', `/OrderAlerts/${order.id}`).catch(() => {});
+    await firestore(env, 'DELETE', `/OrderAlerts/${key}`).catch(() => {});
     throw e;
   }
 }
@@ -102,24 +124,40 @@ export async function announce(env, order) {
 async function devicesOf(env, restaurantId) {
   const [restaurant, rows] = await Promise.all([
     firestore(env, 'GET', `/Restaurants/${encodeURIComponent(restaurantId)}?mask.fieldPaths=ownerEmail`),
-    firestore(env, 'POST', ':runQuery', {
-      structuredQuery: {
-        from: [{ collectionId: 'OwnerDevices' }],
-        where: {
-          fieldFilter: { field: { fieldPath: 'restaurantId' }, op: 'EQUAL', value: { stringValue: restaurantId } },
-        },
-        limit: 10,
-      },
-    }),
+    registered(env, 'OwnerDevices', 'restaurantId', restaurantId),
   ]);
   const owner = restaurant && text(restaurant, 'ownerEmail').toLowerCase();
-  if (!owner) return [];
+  return owner ? toDevices(rows, 'OwnerDevices', (d) => text(d, 'email') === owner) : [];
+}
+
+/** Phones registered for the rider by the person whose profile it is. */
+async function riderDevicesOf(env, riderId) {
+  const [rider, rows] = await Promise.all([
+    firestore(env, 'GET', `/DeliveryRiders/${encodeURIComponent(riderId)}?mask.fieldPaths=ownerUid`),
+    registered(env, 'RiderDevices', 'riderId', riderId),
+  ]);
+  const uid = rider && text(rider, 'ownerUid');
+  return uid ? toDevices(rows, 'RiderDevices', (d) => text(d, 'uid') === uid) : [];
+}
+
+function registered(env, collection, field, id) {
+  return firestore(env, 'POST', ':runQuery', {
+    structuredQuery: {
+      from: [{ collectionId: collection }],
+      where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: id } } },
+      limit: 10,
+    },
+  });
+}
+
+function toDevices(rows, collection, allowed) {
   // The Flutter app gives a Firebase Installation ID, the Java app a registration token.
   const byAddress = new Map();
   for (const { document: d } of rows || []) {
     const address = d && (text(d, 'fid') || text(d, 'token'));
-    if (!address || text(d, 'email') !== owner) continue;
+    if (!address || !allowed(d)) continue;
     byAddress.set(address, {
+      collection,
       id: d.name.split('/').pop(),
       to: text(d, 'fid') ? { fid: address } : { token: address },
       app: text(d, 'app'),
@@ -129,25 +167,25 @@ async function devicesOf(env, restaurantId) {
   return [...byAddress.values()];
 }
 
-async function push(env, order, device) {
+async function push(env, content, device) {
   const { project } = await serviceAccount(env);
   const res = await fetch(`https://fcm.googleapis.com/v1/projects/${project}/messages:send`, {
     method: 'POST',
     headers: { authorization: `Bearer ${await accessToken(env)}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ message: message(order, device) }),
+    body: JSON.stringify({ message: content }),
   });
   if (res.ok) return 'sent';
   const error = await res.text();
   // The app was removed or logged out there: forget that phone.
   if (res.status === 404 && error.includes('UNREGISTERED')) {
-    await firestore(env, 'DELETE', `/OwnerDevices/${encodeURIComponent(device.id)}`).catch(() => {});
+    await firestore(env, 'DELETE', `/${device.collection}/${encodeURIComponent(device.id)}`).catch(() => {});
     return 'gone';
   }
   console.error(`Push ${res.status}: ${error.slice(0, 300)}`);
   return 'failed';
 }
 
-/** The notification. No customer name, phone or address: it can show on a locked screen. */
+/** The restaurant's notification. No customer name, phone or address: it can show on a locked screen. */
 export function message(order, device) {
   const total = `Rs. ${Math.round(order.total).toLocaleString('en-US')}`;
   const ur = device.lang === 'ur';
@@ -157,6 +195,30 @@ export function message(order, device) {
     ? `آرڈر ${order.pickupCode} · ${items} · ${total}۔ تصدیق کے لیے ٹیپ کریں۔`
     : `Order ${order.pickupCode} · ${items} · ${total}. Tap to confirm it.`;
   const data = { type: 'newOrder', orderId: order.id, restaurantId: order.restaurantId };
+  return toPhone(device, title, body, data, 'new_orders', order.id);
+}
+
+/**
+ * The rider's notification: what to collect and where to take it. The customer's name and phone
+ * number are only in the app, as this can show on a locked screen.
+ */
+export function riderMessage(order, device) {
+  const total = `Rs. ${Math.round(order.total).toLocaleString('en-US')}`;
+  const ur = device.lang === 'ur';
+  const title = ur ? `🛵 ${order.restaurantName} سے نئی ڈیلیوری` : `🛵 New delivery from ${order.restaurantName}`;
+  const items = ur ? `${order.itemCount} آئٹم` : order.itemCount === 1 ? '1 item' : `${order.itemCount} items`;
+  const ready = order.status === 'ready';
+  const address = order.address.replace(/\s+/g, ' ').trim();
+  const body = [
+    `${ur ? 'آرڈر' : 'Order'} ${order.pickupCode} · ${items} · ${total}`,
+    address && `📍 ${address.length > 150 ? `${address.slice(0, 149)}…` : address}`,
+    ready ? (ur ? '✅ ابھی لے جانے کے لیے تیار' : '✅ Ready to collect now') : ur ? '⏳ تیار ہو رہا ہے' : '⏳ Being prepared',
+    ur ? 'جواب دینے کے لیے ٹیپ کریں۔' : 'Tap to answer.',
+  ].filter(Boolean).join('\n');
+  return toPhone(device, title, body, { type: 'riderOrder', orderId: order.id }, 'rider_orders', `rider_${order.id}`);
+}
+
+function toPhone(device, title, body, data, channel, tag) {
   // The Java app draws the notification itself.
   if (device.app === 'java') {
     return { ...device.to, data: { ...data, title, body }, android: { priority: 'HIGH', ttl: '3600s' } };
@@ -168,7 +230,7 @@ export function message(order, device) {
     android: {
       priority: 'HIGH',
       ttl: '3600s',
-      notification: { channel_id: 'new_orders', tag: order.id, sound: 'default' },
+      notification: { channel_id: channel, tag, sound: 'default' },
     },
     apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
   };
@@ -185,8 +247,18 @@ export function toOrder(doc) {
     pickupCode: text(doc, 'pickupCode'),
     itemCount: number(doc, 'itemCount'),
     total: number(doc, 'total'),
-    createdAt: Date.parse(doc.fields?.createdAt?.timestampValue || '') || 0,
+    createdAt: time(doc, 'createdAt'),
+    updatedAt: time(doc, 'updatedAt'),
+    address: text(doc, 'deliveryAddress'),
+    riderId: text(doc, 'riderId'),
+    riderAnswered: [text(doc, 'riderAcceptedId'), text(doc, 'riderDeclinedId')].includes(text(doc, 'riderId')),
   };
+}
+
+/** A rider was just picked (or the food just got ready) and hasn't answered. */
+export function waitsForRider(order, now) {
+  return ['confirmed', 'ready'].includes(order.status) && Boolean(order.riderId) && !order.riderAnswered
+    && now - order.updatedAt < MAX_ORDER_AGE_MS;
 }
 
 export function isFresh(order, now) {
@@ -195,6 +267,10 @@ export function isFresh(order, now) {
 
 function text(doc, field) {
   return doc.fields?.[field]?.stringValue || '';
+}
+
+function time(doc, field) {
+  return Date.parse(doc.fields?.[field]?.timestampValue || '') || 0;
 }
 
 function number(doc, field) {
