@@ -266,7 +266,7 @@ class MenuItemTile extends StatelessWidget {
               Text(item.description!, style: t.bodySmall?.copyWith(color: AppColors.textSecondary)),
             const SizedBox(height: 4),
             Row(children: [
-              Text(Formatters.pkr(item.price),
+              Text(Formatters.dishPrice(item),
                   style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.bold)),
               const SizedBox(width: 8),
               if (showAvailability)

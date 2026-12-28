@@ -29,6 +29,7 @@ import 'location_check.dart';
 import 'map_screen.dart';
 import 'menu_screen.dart';
 import 'order_cancel.dart';
+import 'order_problem.dart';
 import 'news_screen.dart';
 import 'notifications_screen.dart';
 import 'orders_screen.dart';
@@ -732,6 +733,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                     : trf('{restaurant} says your order is ready.', {'restaurant': restaurant}),
               ),
               ?rider,
+              OrderProblemLine(r),
             ],
           );
         }
@@ -755,6 +757,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                     label: OneLineText(trf('Rate {name}', {'name': restaurant})),
                   ),
                 ),
+              OrderProblemLine(r),
             ],
           );
         }
@@ -780,6 +783,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                       }),
               ),
               ?rider,
+              OrderProblemLine(r),
             ],
           );
         }
@@ -966,7 +970,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                       alignment: WrapAlignment.center,
                       children: [
                         TextButton.icon(
-                          onPressed: () => MenuScreen.open(context, o.restaurantId),
+                          onPressed: () => MenuScreen.open(context, o.restaurantId, orderAgain: o.lines),
                           icon: const Icon(Icons.receipt_long_outlined),
                           label: OneLineText(tr('Order again')),
                         ),

@@ -176,7 +176,7 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
                       : null,
                   title: Text(m.itemName ?? ''),
                   subtitle: Text([
-                    Formatters.pkr(m.price),
+                    Formatters.dishPrice(m),
                     if (!m.isAvailable) tr('Not available'),
                     if ((m.description ?? '').isNotEmpty) m.description!,
                   ].join(' · ')),

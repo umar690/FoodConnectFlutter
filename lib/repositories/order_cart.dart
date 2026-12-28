@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/formatters.dart';
+import '../utils/payment.dart';
 import 'promo_codes.dart';
 
 /// One dish in a cart and how many.
@@ -51,9 +52,19 @@ class OrderCart {
   final _items = <String, MenuItem>{};
   final _quantities = <String, int>{};
 
-  static String _key(MenuItem item) => item.itemId.isNotEmpty ? item.itemId : '${item.itemName}';
+  static String _dishKey(MenuItem item) => item.itemId.isNotEmpty ? item.itemId : '${item.dishName}';
+
+  /// A large pizza and a small one are two lines.
+  static String _key(MenuItem item) =>
+      item.choice.isEmpty ? _dishKey(item) : '${_dishKey(item)}|${item.choice}';
 
   int quantity(MenuItem item) => _quantities[_key(item)] ?? 0;
+
+  /// How many of a dish, in any size and with any extras.
+  int quantityOfDish(MenuItem dish) => _items.entries.fold(
+    0,
+    (n, e) => _dishKey(e.value) == _dishKey(dish) ? n + (_quantities[e.key] ?? 0) : n,
+  );
 
   /// Adds (delta > 0) or removes (delta < 0) portions of a dish; 0 removes it from the cart.
   void change(MenuItem item, int delta) => setQuantity(item, quantity(item) + delta);
@@ -113,6 +124,7 @@ class OrderCart {
     String? customerPhone,
     String? address,
     String? mapLink,
+    String? payment,
   }) {
     // With a phone or address, the note is just a note ("less spicy"); otherwise it's the old
     // "delivery address / note" line.
@@ -138,6 +150,7 @@ class OrderCart {
       if (pricesEstimated) sb.write(' ${tr('(estimated from the app\'s sample menu)')}');
       sb.write('\n');
     }
+    if (Payment.line(payment) case final line?) sb.write('$line\n');
     if (!separate && note != null && note.trim().isNotEmpty) {
       sb.write('${trf('Delivery address / note: {note}', {'note': note.trim()})}\n');
     }

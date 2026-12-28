@@ -1,3 +1,4 @@
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 
 /// Display formatting shared by all screens.
@@ -18,6 +19,10 @@ class Formatters {
     final sign = amount < 0 ? '-' : '';
     return 'Rs. $sign$buf${parts.length > 1 ? '.${parts[1]}' : ''}';
   }
+
+  /// A dish's price on the menu: "Rs. 450", or "From Rs. 450" when it has sizes.
+  static String dishPrice(MenuItem i) =>
+      i.sizes.length > 1 ? trf('From {price}', {'price': pkr(i.price)}) : pkr(i.price);
 
   /// "Gulberg, Lahore" style line.
   static String locationLine(Restaurant r) {

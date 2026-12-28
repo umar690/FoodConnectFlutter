@@ -1,0 +1,65 @@
+/// Urdu texts: sizes and extras, payment, order again and order problems.
+const Map<String, String> urPart7 = {
+  'From {price}': '{price} سے',
+  'Choose a size': 'سائز چنیں',
+  'Required': 'ضروری',
+  'Extras': 'اضافی چیزیں',
+  'Sizes (optional)': 'سائز (اختیاری)',
+  'The customer picks one. Each size has its own price.': 'گاہک ایک سائز چنتا ہے۔ ہر سائز کی اپنی قیمت ہے۔',
+  'Add a size': 'سائز شامل کریں',
+  'e.g. Large': 'مثلاً Large',
+  'Extras (optional)': 'اضافی چیزیں (اختیاری)',
+  'The customer can add any of these. The price is added to the dish.':
+      'گاہک ان میں سے کچھ بھی شامل کر سکتا ہے۔ قیمت ڈش میں جمع ہو جاتی ہے۔',
+  'Add an extra': 'اضافی چیز شامل کریں',
+  'e.g. Extra cheese': 'مثلاً Extra cheese',
+  'Name': 'نام',
+  'Two lines have the same name': 'دو لائنوں کا نام ایک جیسا ہے',
+  'Type a name and a price on every line': 'ہر لائن میں نام اور قیمت لکھیں',
+  'Can’t order this again': 'یہ دوبارہ آرڈر نہیں ہو سکتا',
+  'Some dishes aren’t in your cart': 'کچھ ڈشیں آپ کی ٹوکری میں نہیں ہیں',
+  'Not available now, or the restaurant changed its menu. You can pick something else from the menu.':
+      'ابھی دستیاب نہیں، یا ریستوران نے مینو بدل دیا ہے۔ آپ مینو سے کچھ اور چن سکتے ہیں۔',
+  'How will you pay?': 'آپ ادائیگی کیسے کریں گے؟',
+  'Cash': 'نقد',
+  'Payment: {method}': 'ادائیگی: {method}',
+  'Pay when your food arrives.': 'کھانا پہنچنے پر ادائیگی کریں۔',
+  'Pay when you collect your food.': 'کھانا لیتے وقت ادائیگی کریں۔',
+  'Ask the restaurant for its {method} number on WhatsApp, and pay only after it confirms your order. Never send money to a rider in advance.':
+      'WhatsApp پر ریستوران سے اس کا {method} نمبر پوچھیں، اور آرڈر کی تصدیق کے بعد ہی ادائیگی کریں۔ رائیڈر کو کبھی پہلے سے پیسے نہ بھیجیں۔',
+  'Order is late': 'آرڈر دیر سے ہے',
+  'Wrong item': 'غلط چیز آئی',
+  'Missing item': 'کوئی چیز کم ہے',
+  'Something else': 'کچھ اور',
+  'Report a problem': 'مسئلہ بتائیں',
+  '✅ Your report “{problem}” was marked as solved.': '✅ آپ کا بتایا ہوا مسئلہ “{problem}” حل ہو گیا ہے۔',
+  '🚩 You reported “{problem}”. The restaurant and City Food Cart can see it.':
+      '🚩 آپ نے “{problem}” کی اطلاع دی۔ ریستوران اور City Food Cart اسے دیکھ سکتے ہیں۔',
+  '🚩 Customer reported: {problem}': '🚩 گاہک نے بتایا: {problem}',
+  'Mark as solved': 'حل شدہ کریں',
+  'Marked as solved': 'حل شدہ کر دیا گیا',
+  '✅ Solved': '✅ حل ہو گیا',
+  'Thank you. The restaurant and City Food Cart can see your report.':
+      'شکریہ۔ ریستوران اور City Food Cart آپ کی اطلاع دیکھ سکتے ہیں۔',
+  'Choose what went wrong': 'چنیں کہ کیا مسئلہ ہوا',
+  'Write what went wrong': 'لکھیں کہ کیا مسئلہ ہوا',
+  'Couldn’t send it. Check your internet and try again, or call the restaurant.':
+      'نہیں بھیجا جا سکا۔ انٹرنیٹ چیک کر کے دوبارہ کوشش کریں، یا ریستوران کو کال کریں۔',
+  'What went wrong?': 'کیا مسئلہ ہوا؟',
+  'What happened?': 'کیا ہوا؟',
+  'The restaurant and City Food Cart’s team see this with your order, name and phone, so they can call you. You pay the restaurant directly, so it also decides about money back.':
+      'ریستوران اور City Food Cart کی ٹیم اسے آپ کے آرڈر، نام اور فون نمبر کے ساتھ دیکھتی ہے تاکہ آپ کو کال کر سکے۔ آپ ریستوران کو براہ راست ادائیگی کرتے ہیں، اس لیے پیسے واپس کرنے کا فیصلہ بھی وہی کرتا ہے۔',
+  'Order problems': 'آرڈر کے مسائل',
+  'What customers reported in the last 30 days. The restaurant sees it too and answers first.':
+      'گاہکوں نے پچھلے 30 دنوں میں جو مسائل بتائے۔ ریستوران بھی انہیں دیکھتا ہے اور پہلے جواب دیتا ہے۔',
+  'No problems reported.': 'کوئی مسئلہ نہیں بتایا گیا۔',
+  '🚩 Problem with order {code}': '🚩 آرڈر {code} میں مسئلہ',
+  'Did you call the customer and sort it out? They will see that it is solved.':
+      'کیا آپ نے گاہک کو کال کر کے مسئلہ حل کر دیا؟ گاہک دیکھے گا کہ یہ حل ہو گیا ہے۔',
+  '1 customer reported a problem': '1 گاہک نے مسئلہ بتایا',
+  '{n} customers reported a problem': '{n} گاہکوں نے مسئلہ بتایا',
+  '1 order has a problem': '1 آرڈر میں مسئلہ ہے',
+  '{n} orders have a problem': '{n} آرڈرز میں مسئلہ ہے',
+  '🚩 A customer reported a problem': '🚩 ایک گاہک نے مسئلہ بتایا',
+  '🚩 {n} customers reported a problem': '🚩 {n} گاہکوں نے مسئلہ بتایا',
+};

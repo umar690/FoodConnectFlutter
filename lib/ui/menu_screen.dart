@@ -14,6 +14,7 @@ import '../utils/contact.dart';
 import '../utils/food_pictures.dart';
 import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
+import '../utils/reorder.dart';
 import '../utils/rider_ratings.dart';
 import '../utils/share_text.dart';
 import '../utils/restaurant_pictures.dart';
@@ -33,7 +34,13 @@ import 'widgets.dart';
 /// search field, section tabs that follow the scrolling, and dishes two in a row. When the
 /// restaurant has WhatsApp, dishes can be added to a cart that is sent as a WhatsApp message.
 class MenuScreen extends StatefulWidget {
-  const MenuScreen({super.key, required this.restaurantId, this.highlightItemId, this.openOrder = false});
+  const MenuScreen({
+    super.key,
+    required this.restaurantId,
+    this.highlightItemId,
+    this.openOrder = false,
+    this.orderAgain,
+  });
 
   final String restaurantId;
 
@@ -43,11 +50,25 @@ class MenuScreen extends StatefulWidget {
   /// Opened from the Cart tab: show the cart page straight away.
   final bool openOrder;
 
-  static Future<void> open(BuildContext context, String restaurantId, {String? itemId, bool openOrder = false}) =>
+  /// "Order again": the dishes of an earlier order, to put back in the cart.
+  final List<String>? orderAgain;
+
+  static Future<void> open(
+    BuildContext context,
+    String restaurantId, {
+    String? itemId,
+    bool openOrder = false,
+    List<String>? orderAgain,
+  }) =>
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => MenuScreen(restaurantId: restaurantId, highlightItemId: itemId, openOrder: openOrder),
+          builder: (_) => MenuScreen(
+            restaurantId: restaurantId,
+            highlightItemId: itemId,
+            openOrder: openOrder,
+            orderAgain: orderAgain,
+          ),
         ),
       );
 
@@ -110,6 +131,12 @@ class _MenuScreenState extends State<MenuScreen> {
             if (mounted) showOrderSheet(context, r);
           });
         }
+        if (!_orderOpened && widget.orderAgain != null) {
+          _orderOpened = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) orderDishesAgain(context, r, items, widget.orderAgain!);
+          });
+        }
         final first = !_scrolledToItem;
         _scrolledToItem = true;
         return RestaurantMenuView(
@@ -122,6 +149,34 @@ class _MenuScreenState extends State<MenuScreen> {
       },
     );
   }
+}
+
+/// Puts the dishes of an earlier order back in the cart at today's prices and shows the cart. What
+/// can't be ordered now is named first. Other dishes already in the cart stay.
+Future<void> orderDishesAgain(BuildContext context, Restaurant r, List<MenuItem> menu, List<String> lines) async {
+  Future<void> say(String title, String body) => showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: SingleChildScrollView(child: Text(body)),
+      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK')))],
+    ),
+  );
+  // The page says itself that the restaurant isn't taking orders.
+  if (!r.hasWhatsapp || !r.acceptingOrders) return;
+  final again = Reorder.match(lines, menu, anyDish: r.menuIsSample);
+  final cart = OrderCarts.instance.forRestaurant(r.restaurantId)..restaurantName = r.restaurantName;
+  for (final (item, quantity) in again.found) {
+    cart.setQuantity(item, quantity);
+  }
+  if (again.missing.isNotEmpty) {
+    final names = again.missing.map((n) => '• $n').join('\n');
+    await say(
+      again.found.isEmpty ? tr('Can’t order this again') : tr('Some dishes aren’t in your cart'),
+      '$names\n\n${tr('Not available now, or the restaurant changed its menu. You can pick something else from the menu.')}',
+    );
+  }
+  if (again.found.isNotEmpty && context.mounted) await showOrderSheet(context, r);
 }
 
 /// The page itself, once the restaurant and its menu are loaded.
@@ -756,7 +811,7 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
   Widget _dish(MenuItem item) {
     final can = _canAdd(item);
     final cart = _cart;
-    final q = can ? cart!.quantity(item) : 0;
+    final q = can ? cart!.quantityOfDish(item) : 0;
     final lit = item.itemId == widget.highlightItemId;
     return Column(
       key: _key('item:${item.itemId}'),
@@ -790,11 +845,13 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
                 PositionedDirectional(
                   end: 8,
                   bottom: 8,
-                  child: q == 0
+                  child: item.hasChoices && q > 0
+                      ? _inCart(item, q)
+                      : q == 0
                       ? RoundButton(
                           icon: Icons.add,
                           tooltip: trf('Add {item} to your order', {'item': item.itemName}),
-                          onTap: () => cart!.change(item, 1),
+                          onTap: () => item.hasChoices ? _open(item) : cart!.change(item, 1),
                           size: 40,
                           shadow: true,
                         )
@@ -828,7 +885,7 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
               ),
               const SizedBox(height: 3),
               Text(
-                '${Formatters.pkr(item.price)}${r.menuIsSample ? ' ${tr('(est.)')}' : ''}',
+                '${Formatters.dishPrice(item)}${r.menuIsSample ? ' ${tr('(est.)')}' : ''}',
                 style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark),
               ),
               if (!r.menuIsSample && !item.isAvailable)
@@ -839,6 +896,35 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
       ],
     );
   }
+
+  /// How many of a dish with sizes or extras are in the cart; tapping adds another one.
+  Widget _inCart(MenuItem item, int q) => Tooltip(
+    message: trf('Add {item} to your order', {'item': item.itemName}),
+    child: Semantics(
+      button: true,
+      label: trf('{n} of {item} in your order', {'n': q, 'item': item.itemName ?? ''}),
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.primary,
+        elevation: 3,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _open(item),
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 40),
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            alignment: Alignment.center,
+            child: Text(
+              '$q',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   void _open(MenuItem item) =>
       showDishSheet(context, restaurant: r, item: item, menu: widget.items, cart: _canAdd(item) ? _cart : null);

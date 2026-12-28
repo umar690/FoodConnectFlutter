@@ -5,7 +5,7 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/validators.dart';
 import 'form_widgets.dart' show PickedPhoto, pickPhoto;
-import 'theme.dart' show OneLineText;
+import 'theme.dart' show AppColors, OneLineText;
 
 /// Add or edit one dish. Returns a new [MenuItem] (the original is untouched), or null on Cancel.
 /// [sections] are the menu sections already used, offered as suggestions.
@@ -43,12 +43,30 @@ class _MenuItemDialog extends StatefulWidget {
   State<_MenuItemDialog> createState() => _MenuItemDialogState();
 }
 
+/// One size or extra being typed.
+class _OptionRow {
+  _OptionRow([DishOption? o])
+    : name = TextEditingController(text: o?.name),
+      price = TextEditingController(text: o == null ? '' : _MenuItemDialogState._plain(o.price));
+
+  final TextEditingController name;
+  final TextEditingController price;
+
+  void dispose() {
+    name.dispose();
+    price.dispose();
+  }
+}
+
 class _MenuItemDialogState extends State<_MenuItemDialog> {
   late final _name = TextEditingController(text: widget.existing?.itemName);
   late final _section = TextEditingController(text: widget.existing?.category);
   late final _price = TextEditingController(text: _plain(widget.existing?.price));
   late final _description = TextEditingController(text: widget.existing?.description);
   late bool _available = widget.existing?.isAvailable ?? true;
+  late final _sizes = [for (final s in widget.existing?.sizes ?? const <DishOption>[]) _OptionRow(s)];
+  late final _extras = [for (final e in widget.existing?.extras ?? const <DishOption>[]) _OptionRow(e)];
+  OptionProblem? _sizesProblem, _extrasProblem;
   Set<ItemField> _errors = {};
 
   static String _plain(double? v) {
@@ -61,13 +79,32 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
     for (final c in [_name, _section, _price, _description]) {
       c.dispose();
     }
+    for (final o in [..._sizes, ..._extras]) {
+      o.dispose();
+    }
     super.dispose();
   }
 
   void _save() {
-    final errors = RestaurantValidator.validateItem(_name.text, _section.text, _price.text);
-    if (errors.isNotEmpty) {
-      setState(() => _errors = errors);
+    final (sizes, sizesProblem) = RestaurantValidator.options([
+      for (final s in _sizes) (s.name.text, s.price.text),
+    ], sizes: true);
+    final (extras, extrasProblem) = RestaurantValidator.options([
+      for (final e in _extras) (e.name.text, e.price.text),
+    ], sizes: false);
+    // With sizes, the dish's own price is the lowest of them.
+    final price = sizes.isEmpty
+        ? _price.text
+        : _plain(sizes.map((s) => s.price).reduce((a, b) => a < b ? a : b));
+    final errors = RestaurantValidator.validateItem(_name.text, _section.text, price);
+    if (sizesProblem != null) errors.remove(ItemField.price);
+    if (errors.isNotEmpty || sizesProblem != null || extrasProblem != null) {
+      setState(() {
+        _errors = errors;
+        _sizesProblem = sizesProblem;
+        _extrasProblem = extrasProblem;
+      });
+
       return;
     }
     final old = widget.existing;
@@ -81,7 +118,9 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
           imageUrl: _imageUrl,
           itemName: _name.text.trim(),
           category: _section.text.trim(),
-          price: RestaurantValidator.parseAmount(_price.text, RestaurantValidator.maxItemPrice)!,
+          price: RestaurantValidator.parseAmount(price, RestaurantValidator.maxItemPrice)!,
+          sizes: sizes,
+          extras: extras,
           description: description.isEmpty ? null : description,
           isAvailable: _available,
         ),
@@ -132,6 +171,87 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
     );
   }
 
+  /// Sizes or extras: a name and a price per line, with a button for one more.
+  Widget _options(
+    List<_OptionRow> rows, {
+    required String title,
+    required String help,
+    required String add,
+    required String example,
+    required int max,
+    required OptionProblem? problem,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: 16),
+      Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+      Text(help, style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+      for (final row in rows)
+        Padding(
+          key: ObjectKey(row),
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: row.name,
+                  maxLength: DishOption.maxName,
+                  textCapitalization: TextCapitalization.sentences,
+                  // A comma separates the choices in an order.
+                  inputFormatters: [FilteringTextInputFormatter.deny(RegExp('[,\n]'))],
+                  decoration: InputDecoration(
+                    labelText: tr('Name'),
+                    hintText: example,
+                    counterText: '',
+                    isDense: true,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 84,
+                child: TextField(
+                  controller: row.price,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                  decoration: const InputDecoration(labelText: 'Rs.', isDense: true, border: OutlineInputBorder()),
+                ),
+              ),
+              IconButton(
+                tooltip: tr('Remove'),
+                visualDensity: VisualDensity.compact,
+                onPressed: () {
+                  setState(() => rows.remove(row));
+                  WidgetsBinding.instance.addPostFrameCallback((_) => row.dispose());
+                },
+                icon: const Icon(Icons.close, size: 20),
+              ),
+            ],
+          ),
+        ),
+      if (problem != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            problem == OptionProblem.repeated
+                ? tr('Two lines have the same name')
+                : tr('Type a name and a price on every line'),
+            style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+      if (rows.length < max)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => setState(() => rows.add(_OptionRow())),
+            icon: const Icon(Icons.add, size: 20),
+            label: OneLineText(add),
+          ),
+        ),
+    ],
+  );
+
   InputDecoration _decoration(String label, {String? error, String? helper}) =>
       InputDecoration(labelText: label, errorText: error, helperText: helper, border: const OutlineInputBorder());
 
@@ -142,6 +262,7 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
         .take(6)
         .toList();
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       title: Text(widget.existing == null ? tr('Add dish') : tr('Edit dish')),
       // The dialog moves above the keyboard; the fields scroll inside it.
       content: SingleChildScrollView(
@@ -173,8 +294,8 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
                   ),
               ]),
             ),
-          const SizedBox(height: 12),
-          TextField(
+          if (_sizes.isEmpty) const SizedBox(height: 12),
+          if (_sizes.isEmpty) TextField(
             controller: _price,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
@@ -188,6 +309,24 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
             minLines: 1,
             maxLines: 3,
             decoration: _decoration(tr('Description (optional)')),
+          ),
+          _options(
+            _sizes,
+            title: tr('Sizes (optional)'),
+            help: tr('The customer picks one. Each size has its own price.'),
+            add: tr('Add a size'),
+            example: tr('e.g. Large'),
+            max: DishOption.maxSizes,
+            problem: _sizesProblem,
+          ),
+          _options(
+            _extras,
+            title: tr('Extras (optional)'),
+            help: tr('The customer can add any of these. The price is added to the dish.'),
+            add: tr('Add an extra'),
+            example: tr('e.g. Extra cheese'),
+            max: DishOption.maxExtras,
+            problem: _extrasProblem,
           ),
           if (widget.allowPhoto) _photoRow(),
           SwitchListTile(

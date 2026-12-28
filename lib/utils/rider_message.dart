@@ -3,6 +3,7 @@ import '../models/models.dart';
 import '../repositories/order_requests.dart';
 import 'contact.dart';
 import 'formatters.dart';
+import 'payment.dart';
 
 /// The WhatsApp message a restaurant sends the rider: where to collect the food, where to take it
 /// (both with a directions link) and what's in the order.
@@ -48,6 +49,7 @@ class RiderMessage {
       '*${tr('ORDER')}*',
       ...o.lines.map((l) => '• $l'),
       trf('Total: {amount}', {'amount': Formatters.pkr(o.total)}),
+      ?Payment.line(o.payment),
     ].join('\n').trim();
   }
 }

@@ -11,6 +11,7 @@ import '../utils/map_places_parser.dart';
 import '../utils/rider_safety.dart';
 import 'backend.dart';
 import 'login_guard.dart';
+import 'order_requests.dart';
 import 'places_repository.dart';
 import 'registration_repository.dart';
 
@@ -46,6 +47,9 @@ class AdminStats {
 
   /// Restaurant logins locked after five wrong passwords.
   int lockedLogins = 0;
+
+  /// Orders with a problem nobody marked as solved.
+  int orderProblems = 0;
 }
 
 enum RiderTab { pending, verified, deactivated }
@@ -231,6 +235,10 @@ class AdminRepository {
     try {
       lockedLogins = (await LoginGuard.locked()).length;
     } catch (_) {}
+    var orderProblems = 0;
+    try {
+      orderProblems = (await OrderRequests.reported(DateTime.now())).where((o) => o.hasOpenProblem).length;
+    } catch (_) {}
     // Config is optional: a failure means "not imported".
     DocumentSnapshot<Map<String, dynamic>>? config;
     try {
@@ -250,6 +258,7 @@ class AdminRepository {
     s.cities = c[7];
     s.categories = c[8];
     s.lockedLogins = lockedLogins;
+    s.orderProblems = orderProblems;
     s.starterImported = config?.data()?[Backend.starterImportedField] == true;
     // Without the Config flag, restaurants already in Firestore mean an import ran before.
     if (!s.starterImported && config == null) s.starterImported = c[0] > 0;

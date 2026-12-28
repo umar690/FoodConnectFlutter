@@ -295,7 +295,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
         r,
         [for (final m in _menu) MenuItem(
             itemName: m.itemName, category: m.category, price: m.price,
-            description: m.description, isAvailable: m.isAvailable)],
+            description: m.description, isAvailable: m.isAvailable, sizes: m.sizes, extras: m.extras)],
         logo: withoutPhotos ? null : _logo?.file,
         cover: withoutPhotos ? null : _cover?.file,
       );
@@ -571,7 +571,7 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
       child: ListTile(
         title: Text(m.itemName ?? ''),
         subtitle: Text([
-          Formatters.pkr(m.price),
+          Formatters.dishPrice(m),
           if (!m.isAvailable) tr('Not available'),
           if ((m.description ?? '').isNotEmpty) m.description!,
         ].join(' · ')),

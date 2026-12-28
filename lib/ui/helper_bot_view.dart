@@ -525,7 +525,7 @@ class _BotChatState extends State<BotChat> {
       photo: notBlank(d.imageUrl) ? NetworkImage(d.imageUrl!) : null,
       title: d.itemName ?? '',
       sub: r?.restaurantName ?? '',
-      price: '${Formatters.pkr(d.price)}${r?.menuIsSample == true ? ' ${tr('(est.)')}' : ''}',
+      price: '${Formatters.dishPrice(d)}${r?.menuIsSample == true ? ' ${tr('(est.)')}' : ''}',
       onTap: () => _leave((c) => MenuScreen.open(c, d.restaurantId!, itemId: d.itemId)),
     );
   }

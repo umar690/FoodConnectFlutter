@@ -8,6 +8,7 @@ import '../repositories/admin_repository.dart';
 import '../repositories/backend.dart';
 import '../repositories/login_guard.dart';
 import '../repositories/news_repository.dart';
+import '../repositories/order_requests.dart';
 import '../utils/rider_safety.dart';
 import 'app_notifications.dart';
 
@@ -33,6 +34,9 @@ class AdminAlerts {
 
   /// Restaurant logins locked after five wrong passwords.
   static const kindLogins = 'logins';
+
+  /// Orders customers reported a problem with.
+  static const kindProblems = 'problems';
 
   /// Most ids kept per kind.
   static const maxIds = 500;
@@ -95,6 +99,13 @@ class AdminAlerts {
       _kind(kindLogins, () async {
         return [for (final l in await LoginGuard.locked()) AdminAlertItem(lockId(l), l.restaurantName ?? l.email)];
       }),
+      _kind(kindProblems, () async {
+        return [
+          for (final o in await OrderRequests.reported(DateTime.now()))
+            if (o.hasOpenProblem)
+              AdminAlertItem(o.id, '${o.restaurantName}: ${OrderRequests.problemLabel(o.problem)}'),
+        ];
+      }),
     ]);
   }
 
@@ -141,6 +152,7 @@ class AdminAlerts {
       '🔒 Restaurant login locked: 5 wrong passwords',
       '🔒 {n} restaurant logins locked: 5 wrong passwords',
     ),
+    kindProblems => trn(n, '🚩 A customer reported a problem', '🚩 {n} customers reported a problem'),
     _ => trn(n, '🚩 A rider was reported', '🚩 {n} new rider reports'),
   };
 

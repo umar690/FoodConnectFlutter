@@ -129,7 +129,7 @@ class _SearchTabState extends State<SearchTab> {
     final byId = DishStats.index(restaurants);
     for (final item in DishStats.searchItems(restaurants, data.menuItems, query, _maxFood)) {
       final r = byId[item.restaurantId];
-      final price = '${Formatters.pkr(item.price)}${r?.menuIsSample == true ? ' ${tr('(est.)')}' : ''}';
+      final price = '${Formatters.dishPrice(item)}${r?.menuIsSample == true ? ' ${tr('(est.)')}' : ''}';
       results.add(_Result(_Kind.food, item.itemName ?? '', r == null ? price : '${r.restaurantName} · $price',
           (ctx) => MenuScreen.open(ctx, item.restaurantId!, itemId: item.itemId)));
     }

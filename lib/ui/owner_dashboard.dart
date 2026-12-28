@@ -11,8 +11,10 @@ import '../repositories/order_requests.dart';
 import '../repositories/owner_repository.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
+import '../utils/payment.dart';
 import '../utils/rider_message.dart';
 import 'app_sounds.dart';
+import 'order_problem.dart';
 import 'rider_dialogs.dart';
 import 'sales_screen.dart';
 import 'theme.dart';
@@ -45,6 +47,9 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
 
   /// Orders with a rider: whether the food was picked up when last seen.
   final _onTheWay = <String, bool>{};
+
+  /// Orders whose problem was shown already.
+  final _problems = <String>{};
   OrderTab _tab = OrderTab.newOrders;
   late bool _taking = widget.restaurant.acceptingOrders;
   bool _savingSwitch = false;
@@ -95,6 +100,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
             setState(() => _lists[key] = list);
             _announceNew();
             _announceRiders();
+            _announceProblems();
           },
           // Offline, or the rules aren't published yet: what loaded stays.
           onError: (Object e) => debugPrint('Owner orders: $e'),
@@ -154,6 +160,29 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
         );
       }
     }
+  }
+
+  /// A customer just reported a problem: a sound and what it is.
+  void _announceProblems() {
+    final now = DateTime.now();
+    for (final o in _all) {
+      if (!o.hasOpenProblem || !_problems.add(o.id)) continue;
+      final at = o.problemAt;
+      if (at == null || now.difference(at) >= const Duration(minutes: 2)) continue;
+      AppSounds.orderStep(
+        trf('🚩 Problem with order {code}', {'code': o.pickupCode ?? ''}),
+        OrderRequests.problemLabel(o.problem),
+      );
+    }
+  }
+
+  Future<void> _solve(OrderRequest o) async {
+    final ok = await _ask(
+      trf('Order {code}', {'code': o.pickupCode ?? ''}),
+      tr('Did you call the customer and sort it out? They will see that it is solved.'),
+      tr('Mark as solved'),
+    );
+    if (ok == true) await _save(() => OrderRequests.solveProblem(o.id), tr('Marked as solved'));
   }
 
   // ---- Taking orders ----
@@ -576,6 +605,8 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                   color: AppColors.primaryDark,
                 ),
               ),
+            if (Payment.line(o.payment) case final pay?) line('💵 $pay'),
+            if (o.problem != null) OrderProblemBox(o, onSolve: () => _solve(o)),
             // Customer
             Container(
               margin: const EdgeInsets.only(top: 12),
@@ -738,7 +769,9 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final all = _all;
-    final shown = OrderRequests.inTab(all, _tab, now);
+    final inTab = OrderRequests.inTab(all, _tab, now);
+    final shown = _tab == OrderTab.done ? OrderRequests.openFirst(inTab) : inTab;
+    final reported = all.where((o) => o.hasOpenProblem).toList();
     int count(OrderTab t) => OrderRequests.inTab(all, t, now).length;
     String label(OrderTab t, String text) {
       final n = count(t);
@@ -762,6 +795,22 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
           ],
         ),
         _stats(OrderRequests.today(all, now)),
+        if (reported.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.danger,
+                side: BorderSide(color: AppColors.danger, width: 1.5),
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: () => setState(() => _tab = OrderRequests.tabOf(reported.first, now)),
+              icon: const Icon(Icons.outlined_flag),
+              label: OneLineText(
+                trn(reported.length, '1 customer reported a problem', '{n} customers reported a problem'),
+              ),
+            ),
+          ),
         const SizedBox(height: 20),
         Text(tr('Orders'), style: title),
         const SizedBox(height: 8),

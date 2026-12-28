@@ -30,11 +30,12 @@ Future<void> showDishSheet(
 );
 
 /// Up to four other dishes to offer with [item]: from the other parts of the menu first (a drink
-/// with a burger), in menu order; only dishes that can be ordered and have a price.
+/// with a burger), in menu order; only dishes that can be ordered with one tap: they have a price
+/// and no sizes to choose from.
 List<MenuItem> otherDishes(MenuItem item, List<MenuItem> menu, Restaurant r, {int limit = 4}) {
   final can = [
     for (final m in menu)
-      if (m.itemId != item.itemId && m.itemName != item.itemName && m.price > 0 && (r.menuIsSample || m.isAvailable)) m,
+      if (m.itemId != item.itemId && m.itemName != item.itemName && m.price > 0 && m.sizes.isEmpty && (r.menuIsSample || m.isAvailable)) m,
   ];
   final seen = <String>{};
   // One from each other section, then the rest.
@@ -58,16 +59,31 @@ class _DishSheet extends StatefulWidget {
 }
 
 class _DishSheetState extends State<_DishSheet> {
-  late final int _before = widget.cart?.quantity(widget.item) ?? 0;
+  // A dish with sizes or extras is always added as another one: it may be wanted differently.
+  late final int _before = widget.item.hasChoices ? 0 : widget.cart?.quantity(widget.item) ?? 0;
   late int _quantity = _before == 0 ? 1 : _before;
-  final _extras = <MenuItem>{};
 
-  double get _total => widget.item.price * _quantity + _extras.fold(0.0, (t, e) => t + e.price);
+  /// Other dishes ticked under "Add something more?".
+  final _others = <MenuItem>{};
+
+  late DishOption? _size = widget.item.sizes.length == 1 ? widget.item.sizes.first : null;
+  final _extras = <DishOption>{};
+
+  bool get _needsSize => widget.item.sizes.isNotEmpty && _size == null;
+
+  /// The dish as picked so far.
+  MenuItem get _chosen => widget.item.hasChoices ? widget.item.chosen(size: _size, extras: _extras) : widget.item;
+
+  double get _total => _chosen.price * _quantity + _others.fold(0.0, (t, e) => t + e.price);
 
   void _done() {
     final cart = widget.cart!;
-    cart.setQuantity(widget.item, _quantity);
-    for (final e in _extras) {
+    if (widget.item.hasChoices) {
+      cart.change(_chosen, _quantity);
+    } else {
+      cart.setQuantity(widget.item, _quantity);
+    }
+    for (final e in _others) {
       cart.change(e, 1);
     }
     Navigator.pop(context);
@@ -128,7 +144,7 @@ class _DishSheetState extends State<_DishSheet> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              Formatters.pkr(item.price),
+                              _needsSize || widget.cart == null ? Formatters.dishPrice(item) : Formatters.pkr(_chosen.price),
                               style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.primaryDark),
                             ),
                             if (r.menuIsSample)
@@ -161,6 +177,8 @@ class _DishSheetState extends State<_DishSheet> {
                       ],
                     ),
                   ),
+                  if (item.sizes.isNotEmpty) _sizes(),
+                  if (item.extras.isNotEmpty) _extrasList(),
                   if (widget.cart != null && widget.others.isNotEmpty) _more(),
                 ],
               ),
@@ -215,7 +233,7 @@ class _DishSheetState extends State<_DishSheet> {
                       '+${Formatters.pkr(e.price)}',
                       style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark),
                     ),
-                    Checkbox(value: _extras.contains(e), onChanged: (_) => _tick(e)),
+                    Checkbox(value: _others.contains(e), onChanged: (_) => _tick(e)),
                   ],
                 ),
               ),
@@ -225,12 +243,100 @@ class _DishSheetState extends State<_DishSheet> {
     ),
   );
 
-  void _tick(MenuItem e) => setState(() => _extras.remove(e) ? null : _extras.add(e));
+  void _tick(MenuItem e) => setState(() => _others.remove(e) ? null : _others.add(e));
+
+  Widget _choiceTitle(String title, String tag, {bool strong = false}) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          title,
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+        ),
+      ),
+      Pill(
+        tag,
+        background: strong ? AppColors.primaryContainer : AppColors.outline,
+        color: strong ? AppColors.primaryDark : AppColors.textPrimary,
+      ),
+    ],
+  );
+
+  /// One size or extra: its name, its price and whether it's picked.
+  Widget _choice(String name, String price, bool on, {required bool one, required VoidCallback pick}) => Semantics(
+    inMutuallyExclusiveGroup: one,
+    checked: on,
+    child: InkWell(
+      onTap: widget.cart == null ? null : pick,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Row(
+          children: [
+            if (widget.cart != null) ...[
+              Icon(
+                on
+                    ? (one ? Icons.radio_button_checked : Icons.check_circle)
+                    : (one ? Icons.radio_button_off : Icons.circle_outlined),
+                color: on ? AppColors.primary : AppColors.textSecondary,
+              ),
+              const SizedBox(width: 14),
+            ],
+            Expanded(
+              child: Text(
+                name,
+                style: TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: on ? FontWeight.bold : FontWeight.normal,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(price, style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _sizes() => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _choiceTitle(tr('Choose a size'), tr('Required'), strong: true),
+        const SizedBox(height: 4),
+        for (final s in widget.item.sizes)
+          _choice(s.name, Formatters.pkr(s.price), _size == s, one: true, pick: () => setState(() => _size = s)),
+      ],
+    ),
+  );
+
+  Widget _extrasList() => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _choiceTitle(tr('Extras'), tr('Optional')),
+        const SizedBox(height: 4),
+        for (final e in widget.item.extras)
+          _choice(
+            e.name,
+            e.price > 0 ? '+${Formatters.pkr(e.price)}' : tr('Free'),
+            _extras.contains(e),
+            one: false,
+            pick: () => setState(() => _extras.remove(e) ? null : _extras.add(e)),
+          ),
+      ],
+    ),
+  );
+
 
   Widget _bottom() {
     // In the cart already: going down to 0 takes it out.
     final least = _before > 0 ? 0 : 1;
-    final label = _quantity == 0
+    final label = _needsSize
+        ? tr('Choose a size')
+        : _quantity == 0
         ? tr('Remove from cart')
         : '${_before > 0 ? tr('Update cart') : tr('Add to cart')} · ${Formatters.pkr(_total)}';
     return Container(
@@ -263,7 +369,7 @@ class _DishSheetState extends State<_DishSheet> {
           Expanded(
             child: FilledButton(
               style: gradientButtonStyle(AppGradients.button, minimumSize: const Size.fromHeight(50)),
-              onPressed: _done,
+              onPressed: _needsSize ? null : _done,
               child: OneLineText(label),
             ),
           ),
@@ -287,7 +393,7 @@ class DishPicture extends StatelessWidget {
     final sample = Stack(
       fit: StackFit.expand,
       children: [
-        FoodPicture.fill(FoodPictures.forDish(item.itemName, item.category)),
+        FoodPicture.fill(FoodPictures.forDish(item.dishName, item.category)),
         if (sayItsSample) const Align(alignment: AlignmentDirectional.bottomStart, child: SamplePhotoTag()),
       ],
     );

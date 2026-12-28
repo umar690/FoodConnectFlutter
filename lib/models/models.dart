@@ -222,6 +222,36 @@ class Category {
   Category copy() => Category(categoryId, categoryName, categoryImage: categoryImage, isActive: isActive);
 }
 
+/// A size of a dish ("Large", with its own price) or an extra ("Extra cheese", added to the price).
+class DishOption {
+  const DishOption(this.name, this.price);
+
+  static const maxSizes = 6;
+  static const maxExtras = 15;
+  static const maxName = 30;
+
+  final String name;
+  final double price;
+
+  /// The usable entries of a saved list, no more than [max].
+  static List<DishOption> listFrom(Object? v, int max) {
+    final out = <DishOption>[];
+    for (final e in v is List ? v : const []) {
+      final name = e is Map ? (_str(e['name']) ?? '').trim() : '';
+      if (name.isNotEmpty && out.length < max) out.add(DishOption(name, _double((e as Map)['price'])));
+    }
+    return out;
+  }
+
+  Map<String, dynamic> toMap() => {'name': name, 'price': price};
+
+  @override
+  bool operator ==(Object other) => other is DishOption && other.name == name && other.price == price;
+
+  @override
+  int get hashCode => Object.hash(name, price);
+}
+
 class MenuItem {
   String itemId;
   String? restaurantId;
@@ -232,6 +262,19 @@ class MenuItem {
   String? imageUrl;
   bool isAvailable;
 
+  /// With sizes the customer picks one, and [price] is the lowest of them.
+  List<DishOption> sizes;
+  List<DishOption> extras;
+
+  /// What the customer picked, "Large, Extra cheese" (only on a copy made by [chosen]; not saved).
+  final String choice;
+
+  /// The dish's own name, without the choice.
+  final String? _dishName;
+  String? get dishName => _dishName ?? itemName;
+
+  bool get hasChoices => sizes.isNotEmpty || extras.isNotEmpty;
+
   MenuItem({
     this.itemId = '',
     this.restaurantId,
@@ -241,7 +284,32 @@ class MenuItem {
     this.price = 0,
     this.imageUrl,
     this.isAvailable = true,
+    this.sizes = const [],
+    this.extras = const [],
+    this.choice = '',
+    this._dishName,
   });
+
+  /// This dish as the customer wants it: "Chicken Pizza (Large, Extra cheese)" at its full price.
+  MenuItem chosen({DishOption? size, Iterable<DishOption> extras = const []}) {
+    // In menu order, so the same choice is always the same line in the cart.
+    final picked = this.extras.where(extras.contains).toList();
+    final choice = [?size?.name, for (final e in picked) e.name].join(', ');
+    return MenuItem(
+      itemId: itemId,
+      restaurantId: restaurantId,
+      itemName: choice.isEmpty ? itemName : '$itemName ($choice)',
+      description: description,
+      category: category,
+      price: (size?.price ?? price) + picked.fold(0.0, (t, e) => t + e.price),
+      imageUrl: imageUrl,
+      isAvailable: isAvailable,
+      sizes: sizes,
+      extras: this.extras,
+      choice: choice,
+      dishName: itemName,
+    );
+  }
 
   factory MenuItem.fromMap(String id, Map<String, dynamic> m) => MenuItem(
     itemId: id,
@@ -252,6 +320,8 @@ class MenuItem {
     price: _double(m['price']),
     imageUrl: _str(m['imageUrl']),
     isAvailable: _bool(m['isAvailable'], true),
+    sizes: DishOption.listFrom(m['sizes'], DishOption.maxSizes),
+    extras: DishOption.listFrom(m['extras'], DishOption.maxExtras),
   );
 
   Map<String, dynamic> toMap() => {
@@ -263,6 +333,8 @@ class MenuItem {
     'price': price,
     'imageUrl': imageUrl,
     'isAvailable': isAvailable,
+    if (sizes.isNotEmpty) 'sizes': [for (final s in sizes) s.toMap()],
+    if (extras.isNotEmpty) 'extras': [for (final e in extras) e.toMap()],
   };
 }
 

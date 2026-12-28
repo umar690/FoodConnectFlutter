@@ -1,3 +1,4 @@
+import '../models/models.dart';
 import 'formatters.dart';
 import 'opening_hours.dart';
 import 'phone_utils.dart';
@@ -12,6 +13,9 @@ enum RestaurantField {
 enum ItemField { name, section, price }
 
 /// Validation for the restaurant registration form and the dish editor.
+/// A line of sizes or extras without a name or price, or two with the same name.
+enum OptionProblem { incomplete, repeated }
+
 class RestaurantValidator {
   RestaurantValidator._();
 
@@ -112,6 +116,22 @@ class RestaurantValidator {
     final p = parseAmount(price, maxItemPrice);
     if (p == null || p <= 0) errors.add(ItemField.price);
     return errors;
+  }
+
+  /// The sizes or extras typed in the dish editor, as (name, price) lines; empty lines are left out.
+  /// A size needs a price; an extra may be free (0 or no price).
+  static (List<DishOption>, OptionProblem?) options(Iterable<(String, String)> rows, {required bool sizes}) {
+    final out = <DishOption>[];
+    final names = <String>{};
+    for (final (rawName, rawPrice) in rows) {
+      final name = rawName.replaceAll(',', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (name.isEmpty && rawPrice.trim().isEmpty) continue;
+      final price = !sizes && rawPrice.trim().isEmpty ? 0.0 : parseAmount(rawPrice, maxItemPrice);
+      if (name.isEmpty || price == null || (sizes && price <= 0)) return (out, OptionProblem.incomplete);
+      if (!names.add(name.toLowerCase())) return (out, OptionProblem.repeated);
+      out.add(DishOption(name, price));
+    }
+    return (out, null);
   }
 
   /// Amount in PKR from 0 to [max], or null if invalid or empty.

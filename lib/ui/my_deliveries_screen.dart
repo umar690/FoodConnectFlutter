@@ -7,6 +7,7 @@ import '../repositories/order_requests.dart';
 import '../repositories/registration_repository.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
+import '../utils/payment.dart';
 import 'app_sounds.dart';
 import 'rider_login.dart';
 import 'rider_order_popup.dart';
@@ -284,7 +285,7 @@ class _DeliveryCardState extends State<_DeliveryCard> {
             Text(o.lines.join('\n'), style: const TextStyle(fontSize: 15, height: 1.4)),
             const SizedBox(height: 4),
             Text(
-              trf('Total: {amount}', {'amount': Formatters.pkr(o.total)}),
+              [trf('Total: {amount}', {'amount': Formatters.pkr(o.total)}), ?Payment.line(o.payment)].join(' · '),
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             if (!onTheWay) ...[

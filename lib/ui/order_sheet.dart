@@ -17,6 +17,7 @@ import '../repositories/promo_codes.dart';
 import '../repositories/saved_addresses.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
+import '../utils/payment.dart';
 import '../utils/rider_safety.dart';
 import 'app_sounds.dart';
 import 'dish_sheet.dart';
@@ -62,6 +63,7 @@ class _OrderSheetState extends State<_OrderSheet> {
 
   /// Delivered, or collected by the customer (then no address is asked or sent).
   late bool _delivery = widget.restaurant.deliveryAvailable != false;
+  String _payment = Payment.cash;
   bool _checked = false;
   bool _sending = false;
 
@@ -349,6 +351,7 @@ class _OrderSheetState extends State<_OrderSheet> {
       address: address,
       mapLink: pin == null ? null : Contact.pinLink(Contact.latLng(pin.lat, pin.lng)),
       pickupCode: pickupCode,
+      payment: _payment,
     );
     // Still there if the customer closes this sheet while the order is being saved.
     final app = Navigator.of(context, rootNavigator: true).context;
@@ -388,6 +391,7 @@ class _OrderSheetState extends State<_OrderSheet> {
             customer: customer,
             promoCode: promoCode,
             discount: discount,
+            payment: _payment,
           ),
         )
         .then((id) async {
@@ -561,6 +565,8 @@ class _OrderSheetState extends State<_OrderSheet> {
                 ),
               ),
               gap,
+              _payBox(),
+              gap,
               Padding(
                 key: _detailsKey,
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
@@ -623,6 +629,34 @@ class _OrderSheetState extends State<_OrderSheet> {
       ),
     );
   }
+
+  /// Cash, Easypaisa or JazzCash: only passed on to the restaurant and the rider.
+  Widget _payBox() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(tr('How will you pay?'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final p in Payment.all)
+              ChoiceChip(
+                label: Text(Payment.label(p)),
+                selected: _payment == p,
+                onSelected: (_) => setState(() => _payment = p),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          Payment.advice(_payment, delivery: _delivery),
+          style: TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary),
+        ),
+      ],
+    ),
+  );
 
   static String _deliveryLine(Restaurant r) => r.deliveryAvailable == null
       ? tr('Ask the restaurant whether they deliver')

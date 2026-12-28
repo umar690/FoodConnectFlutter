@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/contact.dart';
 import '../utils/phone_utils.dart';
@@ -36,6 +37,11 @@ class OrderRequest {
     this.deliveryLng,
     this.promoCode,
     this.discount = 0,
+    this.payment,
+    this.problem,
+    this.problemNote,
+    this.problemAt,
+    this.problemSolvedAt,
   });
 
   final String id;
@@ -73,6 +79,18 @@ class OrderRequest {
   /// The promo code used and what it took off; [total] is what is left to pay.
   final String? promoCode;
   final double discount;
+
+  /// How the customer will pay the restaurant (see [Payment]); null from older versions of the app.
+  final String? payment;
+
+  /// What the customer reported about this order ([OrderRequests.problems]), and when the
+  /// restaurant (or an administrator) marked it solved.
+  final String? problem;
+  final String? problemNote;
+  final DateTime? problemAt;
+  final DateTime? problemSolvedAt;
+
+  bool get hasOpenProblem => problem != null && problemSolvedAt == null;
 
   bool get hasDiscount => promoCode != null && discount > 0;
 
@@ -143,6 +161,11 @@ class OrderRequest {
       deliveryLng: (m['deliveryLng'] as num?)?.toDouble(),
       promoCode: text(m['promoCode']),
       discount: (m['discount'] as num?)?.toDouble() ?? 0,
+      payment: text(m['payment']),
+      problem: text(m['problem']),
+      problemNote: text(m['problemNote']),
+      problemAt: date(m['problemAt']),
+      problemSolvedAt: date(m['problemSolvedAt']),
     );
   }
 }
@@ -267,6 +290,7 @@ class OrderRequests {
     String? day,
     String? promoCode,
     double discount = 0,
+    String? payment,
   }) {
     final name = _clip(customer?.name, maxName);
     final phone = PhoneUtils.toE164(customer?.phone);
@@ -289,6 +313,7 @@ class OrderRequests {
       'note': ?note,
       if (customer?.pin case (final lat, final lng)) ...{'deliveryLat': lat, 'deliveryLng': lng},
       if (promoCode != null && discount > 0) ...{'promoCode': promoCode, 'discount': discount},
+      'payment': ?payment,
     };
   }
 
@@ -487,6 +512,7 @@ class OrderRequests {
     OrderCustomer? customer,
     String? promoCode,
     double discount = 0,
+    String? payment,
   }) async {
     if (!Backend.isConfigured || r.restaurantId.isEmpty || cartLines.isEmpty) return null;
     // Now: the cart may change while signing in.
@@ -502,6 +528,7 @@ class OrderRequests {
     final name = fresh?.restaurantName ?? r.restaurantName ?? '';
     // One id for every try: a try that timed out may still arrive, and is never doubled.
     final doc = _col.doc();
+    var pay = payment;
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
         if (attempt > 0 && await _arrived(doc)) return doc.id;
@@ -521,6 +548,7 @@ class OrderRequests {
                 day: day,
                 promoCode: promoCode,
                 discount: discount,
+                payment: pay,
               ),
             )
             .timeout(const Duration(seconds: 20));
@@ -530,6 +558,12 @@ class OrderRequests {
         // Refused by the rules: this restaurant doesn't take orders in the app (no retry).
         if (e.code == 'permission-denied') {
           if (attempt > 0 && await _arrived(doc)) return doc.id;
+          // The rules may not know the payment choice yet: it is in the WhatsApp message anyway.
+          if (pay != null) {
+            pay = null;
+            attempt--;
+            continue;
+          }
           return known ? _notDelivered(name) : null;
         }
       } catch (e) {
@@ -692,6 +726,56 @@ class OrderRequests {
       rethrow;
     }
   }
+
+  // ---- Problems with an order ----
+
+  /// What a customer can report (same ids as firestore.rules and the Android app).
+  static const problems = ['late', 'wrong_item', 'missing_item', 'other'];
+
+  static String problemLabel(String? id) => switch (id) {
+    'late' => tr('Order is late'),
+    'wrong_item' => tr('Wrong item'),
+    'missing_item' => tr('Missing item'),
+    _ => tr('Something else'),
+  };
+
+  /// One report per order, once the restaurant has accepted it.
+  static bool canReportProblem(OrderRequest o) =>
+      o.problem == null && (o.isConfirmed || o.isReady || o.isDelivered);
+
+  /// Tells the restaurant and the administrator. Needs the internet (a transaction), so the
+  /// customer never sees a report as sent when it wasn't.
+  static Future<void> reportProblem(String id, String problem, String note) =>
+      Backend.db.runTransaction<void>((tx) async {
+        final doc = await tx.get(_col.doc(id));
+        final data = doc.data();
+        if (data == null || !canReportProblem(OrderRequest.fromMap(id, data))) return;
+        tx.update(doc.reference, {
+          'problem': problem,
+          'problemNote': ?_clip(note, maxNote),
+          'problemAt': FieldValue.serverTimestamp(),
+        });
+      }, timeout: const Duration(seconds: 15));
+
+  /// The restaurant or the administrator sorted it out.
+  static Future<void> solveProblem(String id) =>
+      _col.doc(id).update({'problemSolvedAt': FieldValue.serverTimestamp()}).timeout(const Duration(seconds: 15));
+
+  /// Orders customers reported in the last 30 days, newest first (administrators only).
+  static Future<List<OrderRequest>> reported(DateTime now) async => _list(
+    await _col
+        .where('problemAt', isGreaterThan: Timestamp.fromDate(now.subtract(const Duration(days: 30))))
+        .orderBy('problemAt', descending: true)
+        .limit(100)
+        .get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 20)),
+  );
+
+  /// Not solved yet first, each group in the order it came.
+  static List<OrderRequest> openFirst(Iterable<OrderRequest> orders) => [
+    ...orders.where((o) => o.hasOpenProblem),
+    ...orders.where((o) => !o.hasOpenProblem),
+  ];
 
   /// The next step: ready, then delivered.
   static Future<void> setStatus(String id, String status) =>

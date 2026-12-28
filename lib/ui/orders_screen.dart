@@ -12,7 +12,7 @@ import 'theme.dart';
 import 'widgets.dart';
 
 /// "My orders": the orders the logged-in customer sent on WhatsApp, newest first, with
-/// "Order again" (opens the restaurant's menu). The app never knows whether the restaurant
+/// "Order again" (puts the same dishes back in the cart). The app never knows whether the restaurant
 /// accepted an order; this is just what was sent.
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
@@ -63,7 +63,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             FilledButton(
               onPressed: () {
                 Navigator.pop(ctx);
-                MenuScreen.open(context, o.restaurantId!);
+                MenuScreen.open(context, o.restaurantId!, orderAgain: o.lines);
               },
               child: OneLineText(tr('Order again')),
             ),
