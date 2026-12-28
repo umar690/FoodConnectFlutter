@@ -76,22 +76,29 @@ class RiderRatingsRepository {
 
 /// One rating: stars and an optional short review.
 class RiderReview {
-  const RiderReview(this.stars, this.comment, this.updatedAt);
+  const RiderReview(this.stars, this.comment, this.updatedAt, {this.id = '', this.reply = ''});
 
   static const none = RiderReview(0, '', null);
 
-  factory RiderReview.fromMap(Map<String, dynamic>? m) {
+  factory RiderReview.fromMap(Map<String, dynamic>? m, {String id = ''}) {
     if (m == null) return none;
     final s = m['stars'];
     final c = m['comment'];
     final at = m['updatedAt'];
     return RiderReview(s is num ? s.toInt() : 0, c is String ? c.trim() : '',
-        at is Timestamp ? at.toDate() : (at is DateTime ? at : null));
+        at is Timestamp ? at.toDate() : (at is DateTime ? at : null),
+        id: id, reply: m['reply'] is String ? (m['reply'] as String).trim() : '');
   }
 
   final int stars;
   final String comment;
   final DateTime? updatedAt;
+
+  /// The document, for the restaurant's answer.
+  final String id;
+
+  /// What the restaurant answered, or empty.
+  final String reply;
 }
 
 /// Remembers the rider the customer last called or WhatsApped, to ask for a rating later.

@@ -20,6 +20,7 @@ import '../repositories/user_location.dart';
 import '../utils/contact.dart';
 import '../utils/food_pictures.dart';
 import '../utils/formatters.dart';
+import '../utils/order_time.dart';
 import '../utils/rider_safety.dart';
 import 'cart_refresh.dart';
 import 'app_sounds.dart';
@@ -655,6 +656,16 @@ class _LastOrderCardState extends State<_LastOrderCard> {
       padding: const EdgeInsets.only(top: 8),
       child: Text(text, style: TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary)),
     );
+    // "For later: Today, 8:30 PM", until it's delivered.
+    Widget? later(OrderRequest? r) => r?.scheduledFor == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              '🕗 ${trf('For later: {time}', {'time': OrderTime.label(r!.scheduledFor!, DateTime.now())})}',
+              style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            ),
+          );
     final restaurant = o.restaurantName.isEmpty ? tr('the restaurant') : o.restaurantName;
     final whatsAppOnly = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -719,6 +730,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const OrderTracker(step: 2),
+              ?later(r),
               hint(
                 r.riderPickedUp
                     ? trf('{rider} collected your order from {restaurant}. Keep your phone near you.', {
@@ -774,7 +786,12 @@ class _LastOrderCardState extends State<_LastOrderCard> {
             children: [
               const OrderTracker(step: 1),
               hint(
-                time == null
+                r.scheduledFor != null
+                    ? trf('🎉 {restaurant} confirmed your order for {time}.', {
+                        'restaurant': restaurant,
+                        'time': OrderTime.label(r.scheduledFor!, DateTime.now()),
+                      })
+                    : time == null
                     ? trf('🎉 {restaurant} confirmed your order.', {'restaurant': restaurant})
                     : trf('🎉 {restaurant} confirmed your order. Ready in about {n} min (around {time}).', {
                         'restaurant': restaurant,
@@ -792,11 +809,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               row(step(tr('Not accepted'), AppColors.surfaceVariant, AppColors.textSecondary), AppColors.textSecondary),
-              hint(
-                trf('{restaurant} can’t take this order right now. Call them, or order from another restaurant.', {
-                  'restaurant': restaurant,
-                }),
-              ),
+              hint(OrderRequests.declinedText(r, restaurant)),
             ],
           );
         }
@@ -804,6 +817,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const OrderTracker(step: 0),
+            ?later(r),
             hint(
               trf('{restaurant} confirms your order here in the app. You’ll see it on this card as soon as they do.', {
                 'restaurant': restaurant,

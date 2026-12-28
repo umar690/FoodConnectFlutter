@@ -198,6 +198,7 @@ class _PromoFormState extends State<PromoForm> {
   late final _most = TextEditingController(text: _number(widget.existing?.maxDiscount));
   late bool _percent = widget.existing?.isPercent ?? true;
   late bool _public = widget.existing?.isPublic ?? true;
+  late bool _once = widget.existing?.oncePerCustomer ?? false;
   late DateTime? _lastDay = widget.existing?.lastDay;
   Set<PromoField> _errors = {};
   bool _taken = false, _busy = false;
@@ -254,6 +255,7 @@ class _PromoFormState extends State<PromoForm> {
           endsAt: _lastDay == null ? null : PromoCode.endOfDay(_lastDay!),
           isActive: widget.existing?.isActive ?? true,
           isPublic: _public,
+          oncePerCustomer: _once,
         ),
       );
       if (mounted) Navigator.pop(context, true);
@@ -355,6 +357,13 @@ class _PromoFormState extends State<PromoForm> {
             subtitle: Text(tr('Off: it only works for people you give the code to')),
             value: _public,
             onChanged: (v) => setState(() => _public = v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(tr('Only once for each customer')),
+            subtitle: Text(tr('Each phone number can use it for one order. Customers need the newest app.')),
+            value: _once,
+            onChanged: (v) => setState(() => _once = v),
           ),
           const SizedBox(height: 16),
           FilledButton(onPressed: _busy ? null : _save, child: OneLineText(_busy ? tr('Saving…') : tr('Save code'))),

@@ -14,16 +14,20 @@ import '../repositories/last_order.dart';
 import '../repositories/order_cart.dart';
 import '../repositories/order_requests.dart';
 import '../repositories/promo_codes.dart';
+import '../repositories/reward_cards.dart';
 import '../repositories/saved_addresses.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
+import '../utils/order_time.dart';
 import '../utils/payment.dart';
 import '../utils/rider_safety.dart';
 import 'app_sounds.dart';
 import 'dish_sheet.dart';
 import 'form_widgets.dart';
 import 'order_cancel.dart';
+import 'order_time_box.dart';
 import 'promo_box.dart';
+import 'reward_box.dart';
 import 'rider_dialogs.dart';
 import 'saved_addresses_screen.dart';
 import 'theme.dart';
@@ -64,6 +68,9 @@ class _OrderSheetState extends State<_OrderSheet> {
   /// Delivered, or collected by the customer (then no address is asked or sent).
   late bool _delivery = widget.restaurant.deliveryAvailable != false;
   String _payment = Payment.cash;
+
+  /// When the customer wants it; null for as soon as possible.
+  DateTime? _later;
   bool _checked = false;
   bool _sending = false;
 
@@ -235,6 +242,7 @@ class _OrderSheetState extends State<_OrderSheet> {
   /// code checked earlier is kept.
   Future<bool> _promoStillRight() async {
     final c = widget.cart, before = c.discount, code = c.promo?.code;
+    if (c.reward != null) return _rewardStillRight();
     if (code == null || before <= 0) return true;
     PromoCode? fresh;
     try {
@@ -242,11 +250,43 @@ class _OrderSheetState extends State<_OrderSheet> {
     } catch (_) {
       return true;
     }
+    var problem = PromoBox.problem(fresh, c.total, DateTime.now());
+    if (problem == null && fresh!.oncePerCustomer) {
+      try {
+        if (await PromoLookup.used(widget.restaurant.restaurantId, code, _phone.text).timeout(_saveWait)) {
+          problem = PromoBox.usedAlready;
+        }
+      } catch (_) {
+        // No internet: the server checks it again with the order.
+      }
+    }
     if (!mounted) return false;
-    final problem = PromoBox.problem(fresh, c.total, DateTime.now());
     c.promo = problem == null ? fresh : null;
     if (problem == null && c.discount == before) return true;
     toast(context, problem ?? tr('The discount has changed. Check the new total, then send again.'));
+    return false;
+  }
+
+  /// The same for a full reward card: still full, not on another order, and worth the same.
+  Future<bool> _rewardStillRight() async {
+    final c = widget.cart, before = c.discount;
+    RewardStatus? now;
+    try {
+      now = await RewardLookup.status(widget.restaurant, freshPlan: true).timeout(_saveWait);
+    } catch (_) {
+      return true;
+    }
+    if (!mounted) return false;
+    final can = now != null && now.canUse;
+    c.reward = can ? now.plan : null;
+    if (can && c.discount == before) return true;
+    setState(() {});
+    toast(
+      context,
+      can
+          ? tr('The discount has changed. Check the new total, then send again.')
+          : tr('Your reward can’t be used right now. Check the new total, then send again.'),
+    );
     return false;
   }
 
@@ -323,7 +363,13 @@ class _OrderSheetState extends State<_OrderSheet> {
       _showDetails();
       return;
     }
-    if (c.promo != null) {
+    final later = _later;
+    if (later != null && !OrderTime.isStillPossible(later, DateTime.now())) {
+      setState(() => _later = null);
+      toast(context, tr('That time is too close now. Please choose another one.'));
+      return;
+    }
+    if (c.promo != null || c.reward != null) {
       setState(() => _sending = true);
       final right = await _promoStillRight();
       if (!mounted) return;
@@ -352,6 +398,7 @@ class _OrderSheetState extends State<_OrderSheet> {
       mapLink: pin == null ? null : Contact.pinLink(Contact.latLng(pin.lat, pin.lng)),
       pickupCode: pickupCode,
       payment: _payment,
+      forLater: later == null ? null : OrderTime.written(later, DateTime.now()),
     );
     // Still there if the customer closes this sheet while the order is being saved.
     final app = Navigator.of(context, rootNavigator: true).context;
@@ -361,7 +408,8 @@ class _OrderSheetState extends State<_OrderSheet> {
     // Restaurants with an owner login confirm it in the app too; the order card follows.
     final lines = List.of(c.lines);
     final total = c.payable, discount = c.discount;
-    final promoCode = discount > 0 ? c.promo?.code : null;
+    final promo = discount > 0 ? c.promo : null;
+    final rewardCost = discount > 0 ? c.reward?.orders ?? 0 : 0;
     // Logged in: keep it in "My orders".
     final historyId = AccountRepository.instance.addOrder(
       PastOrder.toMap(
@@ -389,9 +437,12 @@ class _OrderSheetState extends State<_OrderSheet> {
             total,
             pickupCode,
             customer: customer,
-            promoCode: promoCode,
+            promoCode: promo?.code,
+            promoOnce: promo?.oncePerCustomer ?? false,
             discount: discount,
             payment: _payment,
+            rewardCost: rewardCost,
+            scheduledFor: later,
           ),
         )
         .then((id) async {
@@ -506,6 +557,8 @@ class _OrderSheetState extends State<_OrderSheet> {
                   ],
                 ),
               ),
+              OrderTimeBox(restaurant: r, time: _later, onChanged: (t) => setState(() => _later = t)),
+              gap,
               const SizedBox(height: 6),
               for (final line in c.lines) _line(line),
               Padding(
@@ -537,14 +590,17 @@ class _OrderSheetState extends State<_OrderSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (PromoCodes.available(r)) ...[
-                      PromoBox(restaurant: r, cart: c, onChanged: () => setState(() {})),
+                      PromoBox(restaurant: r, cart: c, phone: () => _phone.text, onChanged: () => setState(() {})),
+                      RewardBox(restaurant: r, cart: c, onChanged: () => setState(() {})),
                       const SizedBox(height: 10),
                     ],
                     _sum(tr('Subtotal'), Formatters.pkr(c.total)),
                     if (c.discount > 0) ...[
                       const SizedBox(height: 8),
                       _sum(
-                        trf('Discount ({code})', {'code': c.promo!.code}),
+                        c.reward != null
+                            ? tr('Reward card discount')
+                            : trf('Discount ({code})', {'code': c.promo!.code}),
                         '- ${Formatters.pkr(c.discount)}',
                         color: RiderColors.onlineText(context),
                       ),

@@ -11,6 +11,7 @@ import '../repositories/order_requests.dart';
 import '../repositories/owner_repository.dart';
 import '../utils/contact.dart';
 import '../utils/formatters.dart';
+import '../utils/order_time.dart';
 import '../utils/payment.dart';
 import '../utils/rider_message.dart';
 import 'app_sounds.dart';
@@ -50,6 +51,9 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
 
   /// Orders whose problem was shown already.
   final _problems = <String>{};
+
+  /// Orders for later whose "start now" was given already.
+  final _due = <String>{};
   OrderTab _tab = OrderTab.newOrders;
   late bool _taking = widget.restaurant.acceptingOrders;
   bool _savingSwitch = false;
@@ -61,7 +65,9 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     _follow();
     // Keeps "5 min ago" current and moves day-old new orders to Done.
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      setState(() {});
+      _announceDue();
     });
   }
 
@@ -101,6 +107,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
             _announceNew();
             _announceRiders();
             _announceProblems();
+            _announceDue();
           },
           // Offline, or the rules aren't published yet: what loaded stays.
           onError: (Object e) => debugPrint('Owner orders: $e'),
@@ -162,6 +169,19 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     }
   }
 
+  /// An order made for later: time to start cooking it.
+  void _announceDue() {
+    final now = DateTime.now();
+    for (final o in _all) {
+      final t = o.scheduledFor;
+      if (!o.isConfirmed || t == null || !OrderTime.isDue(t, now) || !_due.add(o.id)) continue;
+      AppSounds.orderStep(
+        trf('⏰ Start order {code} now', {'code': o.pickupCode ?? ''}),
+        trf('The customer wants it at {time}.', {'time': OrderTime.label(t, now)}),
+      );
+    }
+  }
+
   /// A customer just reported a problem: a sound and what it is.
   void _announceProblems() {
     final now = DateTime.now();
@@ -217,6 +237,27 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
   // ---- Order actions ----
 
   Future<void> _confirm(OrderRequest o) async {
+    final later = o.scheduledFor;
+    if (later != null && later.isAfter(DateTime.now())) {
+      final yes = await _ask(
+        trf('Confirm order {code}', {'code': o.pickupCode ?? ''}),
+        trf('The customer wants it at {time}. Confirm only if you can make it for then.', {
+          'time': OrderTime.label(later, DateTime.now()),
+        }),
+        tr('Confirm'),
+      );
+      if (yes != true || !mounted) return;
+      await _save(
+        () => OrderRequests.respond(
+          o.id,
+          confirm: true,
+          readyInMinutes: OrderTime.minutesUntil(later, DateTime.now()),
+        ),
+        tr('Confirmed. The customer can see it now.'),
+      );
+      if (mounted) setState(() => _tab = OrderTab.active);
+      return;
+    }
     var picked = 30;
     final minutes = await showDialog<int>(
       context: context,
@@ -259,13 +300,12 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
   }
 
   Future<void> _decline(OrderRequest o) async {
-    final yes = await _ask(
-      trf('Can’t take order {code}?', {'code': o.pickupCode ?? ''}),
-      tr('The customer will see that you can’t take this order, so they can order somewhere else.'),
-      tr('Can’t take it'),
+    final reason = await showDeclineDialog(context, o);
+    if (reason == null || !mounted) return;
+    await _save(
+      () => OrderRequests.respond(o.id, confirm: false, reason: reason),
+      tr('Done. The customer can see your answer.'),
     );
-    if (yes != true || !mounted) return;
-    await _save(() => OrderRequests.respond(o.id, confirm: false), tr('Done. The customer can see your answer.'));
   }
 
   /// Ready, then delivered (delivered asks first: it ends the order). Ready also tells the rider:
@@ -284,7 +324,9 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     // No address: the customer collects it, so no rider is needed.
     final needsRider = ready && !o.hasRider && o.isDelivery;
     final saved = await _save(
-      () => OrderRequests.setStatus(o.id, status),
+      () => status == OrderRequests.statusDelivered
+          ? OrderRequests.deliver(o, widget.restaurant)
+          : OrderRequests.setStatus(o.id, status),
       !ready
           ? tr('Delivered. It’s in Done now.')
           : tellRider
@@ -589,10 +631,33 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                 trn(o.itemCount, '1 item', '{n} items'),
                 Formatters.pkr(o.total),
                 _ago(o.createdAt, now),
-                if (readyAt != null) trf('ready by {time}', {'time': _time(readyAt)}),
+                if (readyAt != null && o.scheduledFor == null) trf('ready by {time}', {'time': _time(readyAt)}),
               ].join(' · '),
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
+            if (o.scheduledFor != null && !OrderRequests.isFinished(o.status))
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(12)),
+                child: Text(
+                  '🕗 ${trf('For later: {time}', {'time': OrderTime.label(o.scheduledFor!, now)})}',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                ),
+              ),
+            if (o.isDeclined && OrderRequests.declineLabel(o.declineReason) != null)
+              line(
+                trf('Your answer: {reason}', {'reason': OrderRequests.declineLabel(o.declineReason)}),
+                color: AppColors.textSecondary,
+              ),
+            if (o.usesReward)
+              line(
+                trf('🎁 Reward card: {amount} off {subtotal}', {
+                  'amount': Formatters.pkr(o.discount),
+                  'subtotal': Formatters.pkr(o.subtotal),
+                }),
+                color: AppColors.primaryDark,
+              ),
             if (o.hasDiscount)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -916,4 +981,52 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       ],
     );
   }
+}
+
+/// Asks the restaurant why it can't take an order; the customer reads it. Gives back one of
+/// [OrderRequests.declineReasons], or null when it keeps the order.
+Future<String?> showDeclineDialog(BuildContext context, OrderRequest o) {
+  String? picked;
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setInner) => AlertDialog(
+        scrollable: true,
+        title: Text(trf('Can’t take order {code}?', {'code': o.pickupCode ?? ''})),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(tr('Why? The customer will see your answer.')),
+            const SizedBox(height: 8),
+            for (final id in OrderRequests.declineReasons)
+              // A customer who collects the food is never too far away.
+              if (id != 'far' || o.isDelivery)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  horizontalTitleGap: 8,
+                  leading: Icon(
+                    picked == id ? Icons.radio_button_checked : Icons.radio_button_off,
+                    color: picked == id ? AppColors.primary : AppColors.textSecondary,
+                  ),
+                  title: Text(
+                    OrderRequests.declineLabel(id) ?? tr('Another reason'),
+                    style: const TextStyle(fontSize: 15),
+                  ),
+                  selected: picked == id,
+                  onTap: () => setInner(() => picked = id),
+                ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('Cancel'))),
+          FilledButton(
+            onPressed: picked == null ? null : () => Navigator.pop(ctx, picked),
+            child: OneLineText(tr('Can’t take it')),
+          ),
+        ],
+      ),
+    ),
+  );
 }

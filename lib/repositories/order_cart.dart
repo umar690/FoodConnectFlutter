@@ -7,6 +7,7 @@ import '../models/models.dart';
 import '../utils/formatters.dart';
 import '../utils/payment.dart';
 import 'promo_codes.dart';
+import 'reward_cards.dart';
 
 /// One dish in a cart and how many.
 class CartLine {
@@ -40,11 +41,24 @@ class OrderCart {
 
   set promo(PromoCode? p) {
     _promo = p;
+    // One discount per order.
+    if (p != null) _reward = null;
     _owner._changed();
   }
 
-  /// What the promo code takes off now; 0 without a code, or while the order is too small for it.
-  double get discount => _promo?.discountFor(total, DateTime.now()) ?? 0;
+  RewardPlan? _reward;
+
+  /// The full reward card the customer uses for this order.
+  RewardPlan? get reward => _reward;
+
+  set reward(RewardPlan? p) {
+    _reward = p;
+    if (p != null) _promo = null;
+    _owner._changed();
+  }
+
+  /// What the promo code or the reward takes off now; 0 without one, or while the order is too small.
+  double get discount => _reward?.discountFor(total) ?? _promo?.discountFor(total, DateTime.now()) ?? 0;
 
   /// The dishes less the discount.
   double get payable => total - discount;
@@ -86,6 +100,7 @@ class OrderCart {
     _items.clear();
     _quantities.clear();
     _promo = null;
+    _reward = null;
     _owner._changed();
   }
 
@@ -125,6 +140,7 @@ class OrderCart {
     String? address,
     String? mapLink,
     String? payment,
+    String? forLater,
   }) {
     // With a phone or address, the note is just a note ("less spicy"); otherwise it's the old
     // "delivery address / note" line.
@@ -144,13 +160,18 @@ class OrderCart {
       if (off > 0) {
         sb
           ..write('${trf('Subtotal: {amount}', {'amount': Formatters.pkr(t)})}\n')
-          ..write('${trf('Promo code {code}: {amount} off', {'code': _promo!.code, 'amount': Formatters.pkr(off)})}\n');
+          ..write(
+            _reward != null
+                ? '${trf('Reward card: {amount} off', {'amount': Formatters.pkr(off)})}\n'
+                : '${trf('Promo code {code}: {amount} off', {'code': _promo!.code, 'amount': Formatters.pkr(off)})}\n',
+          );
       }
       sb.write(trf('Total: {total}', {'total': Formatters.pkr(t - off)}));
       if (pricesEstimated) sb.write(' ${tr('(estimated from the app\'s sample menu)')}');
       sb.write('\n');
     }
     if (Payment.line(payment) case final line?) sb.write('$line\n');
+    if ((forLater ?? '').isNotEmpty) sb.write('*${trf('For later: {time}', {'time': forLater!})}*\n');
     if (!separate && note != null && note.trim().isNotEmpty) {
       sb.write('${trf('Delivery address / note: {note}', {'note': note.trim()})}\n');
     }
@@ -211,6 +232,7 @@ class OrderCarts extends ChangeNotifier {
       c._items.clear();
       c._quantities.clear();
       c._promo = null;
+      c._reward = null;
     }
     notifyListeners();
   }

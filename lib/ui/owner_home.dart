@@ -17,9 +17,11 @@ import 'menu_editor_screen.dart';
 import 'mode_switch.dart';
 import 'owner_dashboard.dart';
 import 'owner_details_screen.dart';
+import 'owner_reviews_screen.dart';
 import 'owner_screen.dart';
 import 'promo_codes_screen.dart';
 import 'restaurant_details_screen.dart';
+import 'reward_screen.dart';
 import 'riders_tab.dart';
 import 'sales_screen.dart';
 import 'shell.dart';
@@ -319,6 +321,21 @@ class _OwnerHomeState extends State<OwnerHome> {
             onPressed: () => PromoCodesScreen.open(context, r),
             icon: const Icon(Icons.percent, size: 18),
             label: OneLineText(tr('Promo codes')),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final saved = await RewardScreen.open(context, r);
+              if (saved == true && mounted) setState(() {});
+            },
+            icon: const Icon(Icons.favorite_border, size: 18),
+            label: OneLineText(tr('Reward card')),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => OwnerReviewsScreen.open(context, r),
+            icon: const Icon(Icons.star_outline_rounded, size: 18),
+            label: OneLineText(tr('Ratings & reviews')),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(

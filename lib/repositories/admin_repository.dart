@@ -315,7 +315,8 @@ class AdminRepository {
         ..createdAt = DateTime.now();
     }
     r.restaurantId = doc.id;
-    await doc.set(r.toMap());
+    // Only the fields edited here: the owner login, "Taking orders" and the reward card stay.
+    await doc.set(r.toMap(), SetOptions(merge: true));
     return doc.id;
   }
 

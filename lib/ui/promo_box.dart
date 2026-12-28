@@ -18,6 +18,7 @@ class PromoLookup {
 
   static Future<PromoCode?> Function(String restaurantId, String code) find = PromoCodes.find;
   static Future<List<PromoCode>> Function(Restaurant r) public = PromoCodes.public;
+  static Future<bool> Function(String restaurantId, String code, String? phone) used = PromoCodes.used;
 }
 
 /// A restaurant's public promo codes as small tickets; nothing at all when it has none.
@@ -109,10 +110,13 @@ class PromoTicket extends StatelessWidget {
 
 /// The cart's promo code: type one or tap a public one, then see what it takes off.
 class PromoBox extends StatefulWidget {
-  const PromoBox({super.key, required this.restaurant, required this.cart, required this.onChanged});
+  const PromoBox({super.key, required this.restaurant, required this.cart, required this.onChanged, this.phone});
 
   final Restaurant restaurant;
   final OrderCart cart;
+
+  /// The number typed in the cart, for codes that work once per customer.
+  final String Function()? phone;
 
   /// The code was added or removed: the totals changed.
   final VoidCallback onChanged;
@@ -123,6 +127,8 @@ class PromoBox extends StatefulWidget {
     PromoState.ended => tr('This code has ended.'),
     PromoState.belowMinimum || PromoState.ok => null,
   };
+
+  static String get usedAlready => tr('You’ve used this code already. It works once for each customer.');
 
   @override
   State<PromoBox> createState() => _PromoBoxState();
@@ -156,6 +162,11 @@ class _PromoBoxState extends State<PromoBox> {
     try {
       found = await PromoLookup.find(widget.restaurant.restaurantId, code);
       error = PromoBox.problem(found, widget.cart.total, DateTime.now());
+      if (error == null &&
+          found!.oncePerCustomer &&
+          await PromoLookup.used(widget.restaurant.restaurantId, code, widget.phone?.call())) {
+        error = PromoBox.usedAlready;
+      }
     } catch (_) {
       error = tr('Couldn’t check the code. Check your internet and try again.');
     }

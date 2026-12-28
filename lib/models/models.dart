@@ -56,6 +56,12 @@ class Restaurant {
   /// False when the owner switched "Taking orders" off (missing = taking orders). Read only here:
   /// the owner screen saves it on its own.
   bool acceptingOrders;
+
+  /// The reward card the owner offers (see RewardPlan): this many delivered orders give this much
+  /// off one order. Read only here: its own screen saves it.
+  int? rewardOrders;
+  int? rewardPercent;
+  double? rewardMax;
   DateTime? createdAt;
 
   /// Where the listing came from: null (registered/admin) or [MapPlacesParser.sourceOsm].
@@ -88,6 +94,9 @@ class Restaurant {
     this.ownerUid,
     this.hasOwnerLogin = false,
     this.acceptingOrders = true,
+    this.rewardOrders,
+    this.rewardPercent,
+    this.rewardMax,
     this.createdAt,
     this.source,
   });
@@ -132,6 +141,9 @@ class Restaurant {
     ownerUid: _str(m['ownerUid']),
     hasOwnerLogin: (_str(m['ownerEmail']) ?? '').trim().isNotEmpty,
     acceptingOrders: m['acceptingOrders'] != false,
+    rewardOrders: _doubleOrNull(m['rewardOrders'])?.toInt(),
+    rewardPercent: _doubleOrNull(m['rewardPercent'])?.toInt(),
+    rewardMax: _doubleOrNull(m['rewardMax']),
     createdAt: _date(m['createdAt']),
     source: _str(m['source']),
   );

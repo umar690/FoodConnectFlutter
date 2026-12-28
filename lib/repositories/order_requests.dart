@@ -4,9 +4,12 @@ import 'package:flutter/foundation.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/contact.dart';
+import '../utils/order_time.dart';
 import '../utils/phone_utils.dart';
 import 'backend.dart';
 import 'order_cart.dart';
+import 'promo_codes.dart';
+import 'reward_cards.dart';
 
 /// One order request (see [OrderRequests]).
 class OrderRequest {
@@ -42,6 +45,10 @@ class OrderRequest {
     this.problemNote,
     this.problemAt,
     this.problemSolvedAt,
+    this.customerUid,
+    this.scheduledFor,
+    this.declineReason,
+    this.rewardCost = 0,
   });
 
   final String id;
@@ -90,6 +97,19 @@ class OrderRequest {
   final DateTime? problemAt;
   final DateTime? problemSolvedAt;
 
+  final String? customerUid;
+
+  /// When the customer wants it; null for as soon as possible.
+  final DateTime? scheduledFor;
+
+  /// Why the restaurant didn't take it ([OrderRequests.declineReasons]); null when it didn't say.
+  final String? declineReason;
+
+  /// The stamps of the customer's full reward card this order uses; 0 without the reward.
+  final int rewardCost;
+
+  bool get usesReward => rewardCost > 0 && discount > 0;
+
   bool get hasOpenProblem => problem != null && problemSolvedAt == null;
 
   bool get hasDiscount => promoCode != null && discount > 0;
@@ -121,7 +141,9 @@ class OrderRequest {
   String get riderLine => '${riderName ?? ''}${(riderPlate ?? '').isEmpty ? '' : ' · $riderPlate'}';
 
   /// When the food should be ready (confirmed only), or null.
-  DateTime? get readyAt => isConfirmed && respondedAt != null && readyInMinutes > 0
+  DateTime? get readyAt => isConfirmed && scheduledFor != null
+      ? scheduledFor
+      : isConfirmed && respondedAt != null && readyInMinutes > 0
       ? respondedAt!.add(Duration(minutes: readyInMinutes))
       : null;
 
@@ -166,6 +188,10 @@ class OrderRequest {
       problemNote: text(m['problemNote']),
       problemAt: date(m['problemAt']),
       problemSolvedAt: date(m['problemSolvedAt']),
+      customerUid: text(m['customerUid']),
+      scheduledFor: date(m['scheduledFor']),
+      declineReason: text(m['declineReason']),
+      rewardCost: (m['rewardCost'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -181,6 +207,9 @@ class OrderCustomer {
 
   /// Where to deliver, when the customer shared their location.
   final (double, double)? pin;
+
+  OrderCustomer withNote(String note) =>
+      OrderCustomer(name: name, phone: phone, address: address, note: note, pin: pin);
 }
 
 /// Today's numbers for the owner: orders taken (not declined), their total, and how many wait.
@@ -291,6 +320,8 @@ class OrderRequests {
     String? promoCode,
     double discount = 0,
     String? payment,
+    int rewardCost = 0,
+    DateTime? scheduledFor,
   }) {
     final name = _clip(customer?.name, maxName);
     final phone = PhoneUtils.toE164(customer?.phone);
@@ -313,7 +344,9 @@ class OrderRequests {
       'note': ?note,
       if (customer?.pin case (final lat, final lng)) ...{'deliveryLat': lat, 'deliveryLng': lng},
       if (promoCode != null && discount > 0) ...{'promoCode': promoCode, 'discount': discount},
+      if (rewardCost > 0 && discount > 0) ...{'rewardCost': rewardCost, 'discount': discount},
       'payment': ?payment,
+      if (scheduledFor != null) 'scheduledFor': Timestamp.fromDate(scheduledFor),
     };
   }
 
@@ -396,7 +429,11 @@ class OrderRequests {
     return OrderTab.done;
   }
 
-  /// One tab's orders: new and active ones oldest first (first come, first served), done newest first.
+  /// The moment an order counts from in the queue: when it is wanted, or when it came.
+  static int _turn(OrderRequest r) => r.scheduledFor?.millisecondsSinceEpoch ?? _created(r);
+
+  /// One tab's orders: new and active ones oldest first (first come, first served; those for later
+  /// at their time), done newest first.
   static List<OrderRequest> inTab(Iterable<OrderRequest> all, OrderTab tab, DateTime now) {
     final out = [
       for (final r in all)
@@ -405,7 +442,7 @@ class OrderRequests {
     if (tab == OrderTab.done) {
       out.sort((a, b) => _created(b).compareTo(_created(a)));
     } else {
-      out.sort((a, b) => _created(a).compareTo(_created(b)));
+      out.sort((a, b) => _turn(a).compareTo(_turn(b)));
     }
     return out;
   }
@@ -513,6 +550,9 @@ class OrderRequests {
     String? promoCode,
     double discount = 0,
     String? payment,
+    bool promoOnce = false,
+    int rewardCost = 0,
+    DateTime? scheduledFor,
   }) async {
     if (!Backend.isConfigured || r.restaurantId.isEmpty || cartLines.isEmpty) return null;
     // Now: the cart may change while signing in.
@@ -529,35 +569,65 @@ class OrderRequests {
     // One id for every try: a try that timed out may still arrive, and is never doubled.
     final doc = _col.doc();
     var pay = payment;
+    var later = scheduledFor;
+    var who = customer;
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
         if (attempt > 0 && await _arrived(doc)) return doc.id;
         final user = await Backend.withUser();
-        await doc
-            .set(
-              newRequest(
-                customerUid: user.uid,
-                restaurantId: r.restaurantId,
-                restaurantName: name,
-                lines: lines,
-                itemCount: count,
-                total: total,
-                pickupCode: pickupCode,
-                createdAt: FieldValue.serverTimestamp(),
-                customer: customer,
-                day: day,
-                promoCode: promoCode,
-                discount: discount,
-                payment: pay,
-              ),
-            )
-            .timeout(const Duration(seconds: 20));
+        final request = newRequest(
+          customerUid: user.uid,
+          restaurantId: r.restaurantId,
+          restaurantName: name,
+          lines: lines,
+          itemCount: count,
+          total: total,
+          pickupCode: pickupCode,
+          createdAt: FieldValue.serverTimestamp(),
+          customer: who,
+          day: day,
+          promoCode: promoCode,
+          discount: discount,
+          payment: pay,
+          rewardCost: rewardCost,
+          scheduledFor: later,
+        );
+        // One step: an order never arrives without the note that its code or reward is used.
+        final batch = Backend.db.batch()..set(doc, request);
+        final phone = request['customerPhone'] as String?;
+        if (promoOnce && promoCode != null && phone != null) {
+          batch.set(PromoCodes.useDoc(r.restaurantId, promoCode, phone), {
+            'uid': user.uid,
+            'restaurantId': r.restaurantId,
+            'code': promoCode,
+            'orderId': doc.id,
+            'usedAt': FieldValue.serverTimestamp(),
+          });
+        }
+        if (rewardCost > 0) {
+          batch.update(RewardCards.doc(r.restaurantId, user.uid), {
+            'orderId': doc.id,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+        await batch.commit().timeout(const Duration(seconds: 20));
         return doc.id;
       } on FirebaseException catch (e) {
         debugPrint('Order request: $e');
         // Refused by the rules: this restaurant doesn't take orders in the app (no retry).
         if (e.code == 'permission-denied') {
           if (attempt > 0 && await _arrived(doc)) return doc.id;
+          // The chosen time was refused (this phone's clock may be wrong): written in the note.
+          if (later != null) {
+            who = customer?.withNote(
+              [trf('For later: {time}', {'time': OrderTime.written(later, DateTime.now())}), ?customer.note]
+                  .where((s) => s.trim().isNotEmpty)
+                  .join('\n'),
+            );
+            later = null;
+            attempt--;
+            continue;
+          }
           // The rules may not know the payment choice yet: it is in the WhatsApp message anyway.
           if (pay != null) {
             pay = null;
@@ -622,6 +692,19 @@ class OrderRequests {
       return s.exists ? OrderRequest.fromMap(s.id, s.data()!) : null;
     } catch (_) {
       return null;
+    }
+  }
+
+  /// The order never happened: cancelled, declined or removed (a removed one can't be read). Throws
+  /// without internet.
+  static Future<bool> isOff(String id) async {
+    try {
+      final s = await _col.doc(id).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 10));
+      final status = s.data()?['status'];
+      return !s.exists || status == statusCancelled || status == statusDeclined;
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') return true;
+      rethrow;
     }
   }
 
@@ -712,12 +795,38 @@ class OrderRequests {
       ? CancelResult.removed
       : CancelResult.confirmed;
 
-  /// The owner's answer: confirmed with a ready time, or declined.
-  static Future<void> respond(String id, {required bool confirm, int readyInMinutes = 0}) async {
+  /// Why a restaurant can't take an order (same ids as firestore.rules and the Android app).
+  static const declineReasons = ['finished', 'busy', 'far', 'closing', 'other'];
+
+  /// As the restaurant picks it and the customer reads it; null when it didn't say.
+  static String? declineLabel(String? id) => switch (id) {
+    'finished' => tr('A dish is finished'),
+    'busy' => tr('Too busy right now'),
+    'far' => tr('Too far to deliver'),
+    'closing' => tr('Closing now'),
+    _ => null,
+  };
+
+  /// What the customer reads on a declined order.
+  static String declinedText(OrderRequest r, String restaurant) {
+    final why = declineLabel(r.declineReason);
+    return why == null
+        ? trf('{restaurant} can’t take this order right now. Call them, or order from another restaurant.', {
+            'restaurant': restaurant,
+          })
+        : trf('{restaurant} can’t take this order: {reason}. Call them, or order from another restaurant.', {
+            'restaurant': restaurant,
+            'reason': why,
+          });
+  }
+
+  /// The owner's answer: confirmed with a ready time, or declined with the reason.
+  static Future<void> respond(String id, {required bool confirm, int readyInMinutes = 0, String? reason}) async {
     try {
       await _col.doc(id).update({
         'status': confirm ? statusConfirmed : statusDeclined,
         if (confirm) 'readyInMinutes': readyInMinutes,
+        if (!confirm) 'declineReason': ?reason,
         'respondedAt': FieldValue.serverTimestamp(),
       });
     } on FirebaseException catch (e) {
@@ -776,6 +885,31 @@ class OrderRequests {
     ...orders.where((o) => o.hasOpenProblem),
     ...orders.where((o) => !o.hasOpenProblem),
   ];
+
+  /// Delivered. With a reward card, the stamp is added (or the used ones taken off) in the same step.
+  static Future<void> deliver(OrderRequest o, Restaurant r) async {
+    final uid = o.customerUid;
+    if (uid == null || (o.rewardCost <= 0 && RewardPlan.of(r) == null)) return setStatus(o.id, statusDelivered);
+    final card = RewardCards.doc(o.restaurantId, uid);
+    try {
+      await Backend.db.runTransaction<void>((tx) async {
+        final now = await tx.get(card);
+        final stamps = RewardCards.stampsAfter((now.data()?['stamps'] as num?)?.toInt(), o.rewardCost);
+        tx.update(_col.doc(o.id), {'status': statusDelivered, 'updatedAt': FieldValue.serverTimestamp()});
+        if (stamps == null) return;
+        final data = {'stamps': stamps, 'lastOrderId': o.id, 'updatedAt': FieldValue.serverTimestamp()};
+        if (now.exists) {
+          tx.update(card, {...data, if (o.rewardCost > 0) 'orderId': FieldValue.delete()});
+        } else {
+          tx.set(card, {...data, 'restaurantId': o.restaurantId, 'uid': uid});
+        }
+      }, timeout: const Duration(seconds: 15));
+    } on FirebaseException catch (e) {
+      // A card the rules refuse never stops a delivery.
+      if (e.code != 'permission-denied') rethrow;
+      await setStatus(o.id, statusDelivered);
+    }
+  }
 
   /// The next step: ready, then delivered.
   static Future<void> setStatus(String id, String status) =>

@@ -161,7 +161,7 @@ void main() {
   });
 
   testWidgets('cart page: delivery needs an address, pick-up does not ask for one', (tester) async {
-    phone(tester, const Size(390, 1500));
+    phone(tester, const Size(390, 1700));
     OrderCarts.instance.forRestaurant('r1').change(menu[0], 1);
     await tester.pumpWidget(app(cartButton(restaurant(charges: 80))));
     await tester.tap(find.text('open'));

@@ -1,4 +1,5 @@
 import '../l10n/app_language.dart';
+import '../models/models.dart';
 import '../repositories/order_requests.dart';
 
 /// The periods a restaurant can see its sales for.
@@ -44,6 +45,49 @@ class SalesReport {
   int unanswered = 0;
   int inProgress = 0;
   double inProgressValue = 0;
+
+  /// Every dish of the completed orders and how many were sold, most first.
+  late final List<(String, int)> dishes = _dishes(completed);
+
+  static List<(String, int)> _dishes(Iterable<OrderRequest> orders) {
+    final sold = <String, int>{}, names = <String, String>{};
+    for (final o in orders) {
+      for (final line in o.lines) {
+        final (name, n) = OrderRequests.parseLine(line);
+        if (name.isEmpty) continue;
+        final key = name.toLowerCase();
+        names.putIfAbsent(key, () => name);
+        sold[key] = (sold[key] ?? 0) + n;
+      }
+    }
+    final sorted = sold.entries.toList()
+      ..sort((a, b) => b.value != a.value ? b.value.compareTo(a.value) : a.key.compareTo(b.key));
+    return [for (final e in sorted) (names[e.key]!, e.value)];
+  }
+
+  /// How many dishes each list shows.
+  static const shownDishes = 5;
+
+  List<(String, int)> get best => dishes.take(shownDishes).toList();
+
+  /// The ones that sold least, least first; never a dish that is also among the best.
+  List<(String, int)> get least {
+    final rest = dishes.skip(shownDishes).toList();
+    return rest.reversed.take(shownDishes).toList();
+  }
+
+  /// The names on [menu] nobody got in a completed order, in any size.
+  List<String> notSold(Iterable<MenuItem> menu) {
+    final sold = [for (final (name, _) in dishes) name.toLowerCase()];
+    final out = <String>{};
+    for (final m in menu) {
+      final name = (m.itemName ?? '').trim();
+      final key = name.toLowerCase();
+      if (name.isEmpty || sold.any((s) => s == key || s.startsWith('$key ('))) continue;
+      out.add(name);
+    }
+    return out.toList();
+  }
 
   int get byRestaurant => cancelled.length - byCustomer;
   double get average => completed.isEmpty ? 0 : sales / completed.length;
@@ -99,7 +143,7 @@ class SalesReport {
     OrderRequests.statusReady => tr('Ready'),
     OrderRequests.statusDelivered => tr('Completed'),
     OrderRequests.statusCancelled => tr('Cancelled by customer'),
-    _ => tr('Declined by restaurant'),
+    _ => [tr('Declined by restaurant'), ?OrderRequests.declineLabel(o.declineReason)].join(': '),
   };
 
   /// "Sales-HFC-2026-12-01-to-2026-12-27.csv".
@@ -157,6 +201,11 @@ class SalesReport {
           o.isCancelled ? '' : (o.isDelivery ? tr('Delivery') : tr('Pick-up')),
           o.riderName,
         ],
+      if (dishes.isNotEmpty) ...[
+        [],
+        [tr('Dish'), tr('Sold')],
+        for (final (name, n) in dishes) [name, n],
+      ],
     ];
     // The mark at the start tells Excel the text is Unicode (for Urdu).
     return '\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n';

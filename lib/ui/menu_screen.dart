@@ -25,6 +25,7 @@ import 'order_sheet.dart';
 import 'promo_box.dart';
 import 'promo_popup.dart';
 import 'restaurant_details_screen.dart';
+import 'reward_box.dart';
 import 'skeleton.dart';
 import 'food_picture.dart';
 import 'theme.dart';
@@ -505,6 +506,7 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
         _deliveryBox(),
         ListenableBuilder(listenable: HomeNews.instance, builder: (context, _) => _deals()),
         if (_cart != null) PromoTickets(restaurant: r, codes: _promos, onPick: _usePromo),
+        if (_cart != null) RewardBox(restaurant: r),
         if (!r.acceptingOrders)
           _notice(
             trf('🔴 {restaurant} isn’t taking orders right now. You can still see the menu or call them.', {

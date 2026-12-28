@@ -7,6 +7,7 @@ import '../repositories/last_order.dart';
 import '../repositories/order_requests.dart';
 import '../repositories/owner_repository.dart';
 import '../utils/formatters.dart';
+import '../utils/order_time.dart';
 import 'app_notifications.dart';
 
 /// Orders confirmed in the app: tells the customer the restaurant's answer (if it wasn't seen on
@@ -107,14 +108,19 @@ class OrderAlerts {
       final readyAt = r.readyAt;
       return (
         title: trf('✅ {restaurant} confirmed your order', {'restaurant': name}),
-        body: readyAt == null
+        body: r.scheduledFor != null
+            ? trf('For later: {time}', {'time': OrderTime.label(r.scheduledFor!, DateTime.now())})
+            : readyAt == null
             ? tr('Open the app to see your order.')
             : trf('Ready in about {n} min (around {time}).', {'n': r.readyInMinutes, 'time': clock(readyAt)}),
       );
     }
     return (
       title: trf('{restaurant} can’t take your order', {'restaurant': name}),
-      body: tr('Call them, or order from another restaurant.'),
+      body: switch (OrderRequests.declineLabel(r.declineReason)) {
+        null => tr('Call them, or order from another restaurant.'),
+        final why => trf('{reason}. Call them, or order from another restaurant.', {'reason': why}),
+      },
     );
   }
 
@@ -164,7 +170,11 @@ class OrderAlerts {
             body: trf('Order {code} · {items} · {total}. Tap to confirm it.', {
               'code': o.pickupCode ?? '',
               'items': trn(o.itemCount, '1 item', '{n} items'),
-              'total': Formatters.pkr(o.total),
+              'total':
+                  Formatters.pkr(o.total) +
+                  (o.scheduledFor == null
+                      ? ''
+                      : ' · ${trf('For later: {time}', {'time': OrderTime.label(o.scheduledFor!, DateTime.now())})}'),
             }),
           ),
       ];

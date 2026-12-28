@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../l10n/app_language.dart';
 import '../models/models.dart';
+import '../repositories/data_repository.dart';
 import '../repositories/order_requests.dart';
 import '../utils/formatters.dart';
 import '../utils/sales_report.dart';
@@ -17,12 +18,15 @@ import 'widgets.dart';
 /// Restaurant owner: total sales, completed and cancelled orders for a period, and a file of them
 /// for Excel.
 class SalesScreen extends StatefulWidget {
-  const SalesScreen({super.key, required this.restaurant, this.load, this.now});
+  const SalesScreen({super.key, required this.restaurant, this.load, this.menu, this.now});
 
   final Restaurant restaurant;
 
   /// Reads the orders of some days (tests pass their own).
   final Future<List<OrderRequest>> Function(List<String> days)? load;
+
+  /// Reads the menu, to name the dishes nobody ordered (tests pass their own).
+  final Future<List<MenuItem>> Function()? menu;
   final DateTime? now;
 
   static Future<void> open(BuildContext context, Restaurant r) =>
@@ -41,11 +45,20 @@ class _SalesScreenState extends State<SalesScreen> {
   bool _exporting = false;
   late (DateTime, DateTime) _range;
   late Future<SalesReport> _report;
+  List<MenuItem> _menu = const [];
 
   @override
   void initState() {
     super.initState();
     _fetch();
+    // A sample menu isn't really theirs.
+    if (!widget.restaurant.menuIsSample) {
+      (widget.menu ?? () => MenuRepository.instance.menu(widget.restaurant.restaurantId))()
+          .then((m) {
+            if (mounted) setState(() => _menu = m);
+          })
+          .catchError((_) {}); // only an extra
+    }
   }
 
   void _fetch() {
@@ -214,6 +227,48 @@ class _SalesScreenState extends State<SalesScreen> {
     ),
   );
 
+  /// Which dishes sell most, least and not at all.
+  Widget _dishes(SalesReport s) {
+    if (s.dishes.isEmpty) return const SizedBox.shrink();
+    Widget title(String t) => Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 2),
+      child: Text(t, style: const TextStyle(fontWeight: FontWeight.bold)),
+    );
+    Widget row((String, int) d) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(child: Text(d.$1, maxLines: 2, overflow: TextOverflow.ellipsis)),
+          const SizedBox(width: 12),
+          Text('× ${d.$2}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        ],
+      ),
+    );
+    final none = s.notSold(_menu);
+    const most = 12;
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+      decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          title(tr('🏆 Best sellers')),
+          for (final d in s.best) row(d),
+          if (s.least.isNotEmpty) ...[title(tr('Sold least')), for (final d in s.least) row(d)],
+          if (none.isNotEmpty) ...[
+            title(tr('Not sold in these dates')),
+            Text(
+              none.take(most).join(', ') +
+                  (none.length > most ? ' ${trf('and {n} more', {'n': none.length - most})}' : ''),
+              style: TextStyle(height: 1.4, color: AppColors.textSecondary),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _order(OrderRequest o) {
     final off = o.isDeclined || o.isCancelled;
     final code = (o.pickupCode ?? '').isEmpty ? '' : ' · #${o.pickupCode}';
@@ -314,6 +369,7 @@ class _SalesScreenState extends State<SalesScreen> {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(n, style: TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary)),
                 ),
+              _dishes(s),
               const SizedBox(height: 14),
               Builder(
                 builder: (button) => FilledButton.icon(

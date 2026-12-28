@@ -86,9 +86,9 @@ void main() {
     expect(rows[2], 'Total sales (Rs.),1499.50');
     expect(rows[3], 'Completed orders,3');
     expect(rows[4], 'Cancelled orders,2');
-    // Eight orders under the heading, and the last line's end.
+    // Under the heading: eight orders, an empty line, the dishes with their heading, and the last line's end.
     final head = rows.indexWhere((r) => r.startsWith('Date and time'));
-    expect(rows.length - head - 1, 8 + 1);
+    expect(rows.length - head - 1, 8 + 1 + 4 + 1);
     // Never a formula; quotes and commas stay in one cell.
     expect(rows[head + 1], startsWith('27/12/2026 18:00,4821,Completed,"\'=HYPERLINK(""http://x"") × 1; Naan, plain × 2"'));
     expect(csv, contains('27/12/2026 14:00,4821,Completed,Zinger Burger × 2,1000,100,EID20,900,Delivery,'));

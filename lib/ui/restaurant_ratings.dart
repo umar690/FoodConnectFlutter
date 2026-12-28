@@ -205,7 +205,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                 decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(12)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [StarsRow(r.stars.toDouble(), size: 16), const SizedBox(height: 4), Text(r.comment)],
+                  children: [StarsRow(r.stars.toDouble(), size: 16), const SizedBox(height: 4), Text(r.comment), if (r.reply.isNotEmpty) ReviewReply(r.reply)],
                 ),
               ),
             if (reviews.isEmpty)
@@ -217,6 +217,32 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
         ],
       );
     },
+  );
+}
+
+/// What the restaurant answered to a review.
+class ReviewReply extends StatelessWidget {
+  const ReviewReply(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    margin: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+    decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(10)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr('Reply from the restaurant'),
+          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.primaryDark),
+        ),
+        const SizedBox(height: 2),
+        Text(text, style: TextStyle(height: 1.35, color: AppColors.textPrimary)),
+      ],
+    ),
   );
 }
 

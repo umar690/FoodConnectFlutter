@@ -11,8 +11,10 @@ import '../utils/account_checks.dart';
 import 'backend.dart';
 import 'login_guard.dart';
 import 'order_requests.dart';
+import 'promo_codes.dart';
 import 'registration_repository.dart';
 import 'restaurant_ratings_repository.dart';
+import 'reward_cards.dart';
 
 /// Customer accounts: log in / sign up with email or phone number, plus the account's profile
 /// (name, phone, delivery address, photo, bio, interests), saved favourites and WhatsApp order
@@ -240,7 +242,12 @@ class AccountRepository extends ChangeNotifier {
       for (final d in (await _orders(u).get()).docs) {
         deletes.add(d.reference.delete());
       }
-      for (final ratings in [riderRatings, RestaurantRatingsRepository.collection]) {
+      for (final ratings in [
+        riderRatings,
+        RestaurantRatingsRepository.collection,
+        PromoCodes.uses,
+        RewardCards.collection,
+      ]) {
         for (final d in (await db.collection(ratings).where('uid', isEqualTo: u.uid).get()).docs) {
           deletes.add(d.reference.delete());
         }

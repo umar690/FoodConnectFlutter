@@ -39,6 +39,9 @@ class OwnerAccess {
     'longitude',
     'menuIsSample',
     'acceptingOrders',
+    'rewardOrders',
+    'rewardPercent',
+    'rewardMax',
   ];
 
   static const minPassword = AccountChecks.minPassword;

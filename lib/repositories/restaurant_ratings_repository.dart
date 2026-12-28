@@ -49,11 +49,36 @@ class RestaurantRatingsRepository {
   Future<({RatingSummary? summary, List<RiderReview> reviews})> details(String restaurantId) async {
     if (!Backend.isConfigured || restaurantId.isEmpty) return (summary: null, reviews: const <RiderReview>[]);
     final snap = await _ratings.where('restaurantId', isEqualTo: restaurantId).get();
-    final all = [for (final d in snap.docs) RiderReview.fromMap(d.data())];
+    final all = [for (final d in snap.docs) RiderReview.fromMap(d.data(), id: d.id)];
     final reviews = all.where((r) => RiderRatings.isValidStars(r.stars) && r.comment.isNotEmpty).toList();
     int ms(RiderReview r) => r.updatedAt?.millisecondsSinceEpoch ?? 0;
     reviews.sort((a, b) => ms(b).compareTo(ms(a)));
     return (summary: RiderRatings.summarize(all.map((r) => r.stars)), reviews: reviews);
+  }
+
+  static const maxReply = 300;
+
+  /// Every rating of the owner's restaurant, newest first, straight from the server.
+  Future<List<RiderReview>> all(String restaurantId) async {
+    final snap = await _ratings
+        .where('restaurantId', isEqualTo: restaurantId)
+        .get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 20));
+    int ms(RiderReview r) => r.updatedAt?.millisecondsSinceEpoch ?? 0;
+    return [
+      for (final d in snap.docs) RiderReview.fromMap(d.data(), id: d.id),
+    ].where((r) => RiderRatings.isValidStars(r.stars)).toList()
+      ..sort((a, b) => ms(b).compareTo(ms(a)));
+  }
+
+  /// The restaurant's answer to a review; empty takes it away.
+  Future<void> reply(String ratingId, String text) {
+    var t = text.trim();
+    if (t.length > maxReply) t = t.substring(0, maxReply);
+    return _ratings.doc(ratingId).update({
+      'reply': t.isEmpty ? FieldValue.delete() : t,
+      'repliedAt': t.isEmpty ? FieldValue.delete() : FieldValue.serverTimestamp(),
+    });
   }
 
   /// This login's rating of the restaurant (stars 0 = not rated yet).

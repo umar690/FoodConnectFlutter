@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/formatters.dart';
+import '../utils/phone_utils.dart';
 import 'backend.dart';
 import 'order_requests.dart';
 
@@ -23,6 +24,7 @@ class PromoCode {
     this.endsAt,
     this.isActive = true,
     this.isPublic = true,
+    this.oncePerCustomer = false,
   });
 
   static const kindPercent = 'percent';
@@ -57,6 +59,9 @@ class PromoCode {
 
   /// Shown to every customer on the menu; otherwise it only works for people who were told it.
   final bool isPublic;
+
+  /// Each phone number can use it for one order only.
+  final bool oncePerCustomer;
 
   /// What someone typed, as codes are stored: " eid-20 " → "EID20".
   static String normalize(String? typed) => (typed ?? '').toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
@@ -105,6 +110,7 @@ class PromoCode {
       if (minOrder > 0) trf('On orders from {amount}', {'amount': Formatters.pkr(minOrder)}),
       if (isPercent && maxDiscount != null) trf('up to {amount}', {'amount': Formatters.pkr(maxDiscount!)}),
       if (lastDay case final d?) trf('until {date}', {'date': '${d.day}/${d.month}/${d.year}'}),
+      if (oncePerCustomer) tr('once per customer'),
     ].join(' · ');
     return text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
   }
@@ -119,6 +125,7 @@ class PromoCode {
     endsAt: m['endsAt'] is Timestamp ? (m['endsAt'] as Timestamp).toDate() : null,
     isActive: m['isActive'] == true,
     isPublic: m['isPublic'] == true,
+    oncePerCustomer: m['oncePerCustomer'] == true,
   );
 
   Map<String, dynamic> toMap() => {
@@ -131,6 +138,8 @@ class PromoCode {
     if (endsAt != null) 'endsAt': Timestamp.fromDate(endsAt!),
     'isActive': isActive,
     'isPublic': isPublic,
+    // Left out otherwise: codes made before this stay as they are.
+    if (oncePerCustomer) 'oncePerCustomer': true,
   };
 }
 
@@ -171,6 +180,13 @@ class PromoCodes {
   /// The most codes one restaurant can keep.
   static const maxCodes = 10;
 
+  /// Who used a "once per customer" code, and for which order.
+  static const uses = 'PromoUses';
+
+  /// [phone] as saved on the order: +923001234567.
+  static DocumentReference<Map<String, dynamic>> useDoc(String restaurantId, String code, String phone) =>
+      Backend.db.collection(uses).doc('${PromoCode.docId(restaurantId, code)}_$phone');
+
   static CollectionReference<Map<String, dynamic>> get _col => Backend.db.collection(collection);
 
   /// Codes are made by restaurants with an owner login, so others don't ask for one.
@@ -188,6 +204,25 @@ class PromoCodes {
         .timeout(const Duration(seconds: 10));
     final data = d.data();
     return data == null ? null : PromoCode.fromMap(data);
+  }
+
+  /// Whether this phone number has used a "once per customer" code already (a cancelled or declined
+  /// order doesn't count). Throws without internet.
+  static Future<bool> used(String restaurantId, String code, String? phone) async {
+    final number = PhoneUtils.toE164(phone);
+    if (number == null) return false;
+    await Backend.withUser();
+    try {
+      final d = await useDoc(restaurantId, code, number)
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 10));
+      final orderId = d.data()?['orderId'];
+      return orderId is String && !await OrderRequests.isOff(orderId);
+    } on FirebaseException catch (e) {
+      // Used with this number on another login: only that login can read it.
+      if (e.code == 'permission-denied') return true;
+      rethrow;
+    }
   }
 
   /// The codes every customer may see that work today; empty when they can't be loaded.
