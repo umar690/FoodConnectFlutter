@@ -11,6 +11,7 @@ import 'admin_widgets.dart';
 import 'deal_editor.dart';
 import 'menu_item_dialog.dart';
 import 'skeleton.dart';
+import 'tap_guide.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -219,8 +220,8 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
       appBar: widget.embedded ? null : GradientAppBar(title: Text(tr('Edit menu'))),
       floatingActionButton: items == null
           ? null
-          : FloatingActionButton.extended(
-              onPressed: () => _edit(), icon: const Icon(Icons.add), label: Text(tr('Add dish'))),
+          : GuideTarget('owner_add_dish', child: FloatingActionButton.extended(
+              onPressed: () => _edit(), icon: const Icon(Icons.add), label: Text(tr('Add dish')))),
       body: body,
     );
   }

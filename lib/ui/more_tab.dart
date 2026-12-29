@@ -8,6 +8,8 @@ import 'owner_screen.dart';
 import 'restaurant_registration_screen.dart';
 import 'rider_registration_screen.dart';
 import 'settings_screen.dart';
+import 'shell.dart';
+import 'tap_guide.dart';
 import 'theme.dart';
 
 /// The "More" part of the Account tab: registration, the registrations made on this device, settings, administrator login and About.
@@ -71,15 +73,17 @@ class MoreOptions extends StatelessWidget {
         final mine = MyRegistrations.instance;
         final restaurantId = mine.restaurantId;
         return Column(children: [
-          option(Icons.storefront, tr('Register Your Restaurant'), tr('Submit your restaurant for approval'),
-              () => RestaurantRegistrationScreen.open(context)),
+          GuideTarget('more_guide', child: option(Icons.help_outline, tr('App guide in Urdu'), tr('Learn every button, step by step'),
+              () => Shell.openGuide(context))),
+          GuideTarget('more_restaurant', child: option(Icons.storefront, tr('Register Your Restaurant'), tr('Submit your restaurant for approval'),
+              () => RestaurantRegistrationScreen.open(context))),
           if (restaurantId != null)
             option(Icons.fact_check_outlined, tr('My Restaurant Registration'), tr('Check your registration status'),
                 () => _myRestaurantStatus(context, restaurantId)),
-          option(Icons.two_wheeler, tr('Register as a rider'), tr('Offer delivery services in your city'),
-              () => RiderRegistrationScreen.open(context)),
-          option(Icons.restaurant_menu, tr('Restaurant owner login'), tr('Update your menu, prices and photos'),
-              () => OwnerScreen.open(context)),
+          GuideTarget('more_rider', child: option(Icons.two_wheeler, tr('Register as a rider'), tr('Offer delivery services in your city'),
+              () => RiderRegistrationScreen.open(context))),
+          GuideTarget('more_owner', child: option(Icons.restaurant_menu, tr('Restaurant owner login'), tr('Update your menu, prices and photos'),
+              () => OwnerScreen.open(context))),
           option(Icons.settings_outlined, tr('Settings'), tr('Theme, your city, privacy and contact'),
               () => SettingsScreen.open(context)),
           option(Icons.lock_outline, tr('Administrator Login'), tr('For City Food Cart staff'),

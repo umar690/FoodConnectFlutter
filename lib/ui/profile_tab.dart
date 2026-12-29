@@ -25,6 +25,7 @@ import 'rider_profile_screen.dart';
 import 'saved_addresses_screen.dart';
 import 'skeleton.dart';
 import 'food_picture.dart';
+import 'tap_guide.dart';
 import 'theme.dart';
 
 /// Profile tab, laid out like a social profile: photo with counts (favourites, orders,
@@ -297,88 +298,94 @@ class _ProfileTabState extends State<ProfileTab> {
 
     return CartRefresh(
       onRefresh: _refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-        children: [
-          _headerCard(
-            loggedIn: loggedIn,
-            name: name,
-            sub: sub,
-            bio: loggedIn && p != null ? p.bio : '',
-            avatar: Semantics(
-              button: true,
-              label: loggedIn ? tr('Edit profile') : tr('Log in'),
-              child: GestureDetector(
-                onTap: loggedIn ? _openEdit : _openAccount,
-                child: ProfileAvatar(photo: p?.photo, name: avatarName, size: 96),
+      child: GuideTarget(
+        'list_profile',
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          children: [
+            _headerCard(
+              loggedIn: loggedIn,
+              name: name,
+              sub: sub,
+              bio: loggedIn && p != null ? p.bio : '',
+              avatar: Semantics(
+                button: true,
+                label: loggedIn ? tr('Edit profile') : tr('Log in'),
+                child: GestureDetector(
+                  onTap: loggedIn ? _openEdit : _openAccount,
+                  child: ProfileAvatar(photo: p?.photo, name: avatarName, size: 96),
+                ),
               ),
+              stats: loggedIn
+                  ? [
+                      _stat(
+                        _favorites?.length,
+                        tr('Favourites'),
+                        () => setState(() => _tab = ProfileGrid.tabRestaurants),
+                      ),
+                      _stat(_orderCount, tr('Orders'), () => OrdersScreen.open(context)),
+                      _stat(p?.interests.length, tr('Interests'), _openEdit),
+                    ]
+                  : const [],
             ),
-            stats: loggedIn
-                ? [
-                    _stat(
-                      _favorites?.length,
-                      tr('Favourites'),
-                      () => setState(() => _tab = ProfileGrid.tabRestaurants),
-                    ),
-                    _stat(_orderCount, tr('Orders'), () => OrdersScreen.open(context)),
-                    _stat(p?.interests.length, tr('Interests'), _openEdit),
-                  ]
-                : const [],
-          ),
-          const SizedBox(height: 14),
-          if (!loggedIn) _loginCard() else ..._accountSection(p),
-          if (loggedIn || riderId != null) ...[
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
+            if (!loggedIn) _loginCard() else ..._accountSection(p),
+            if (loggedIn || riderId != null) ...[
+              const SizedBox(height: 20),
+              Text(
+                tr('My account'),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+              ),
+              const SizedBox(height: 4),
+            ],
+            if (loggedIn)
+              _row(
+                Icons.receipt_long_outlined,
+                tr('My orders'),
+                tr('Orders you sent on WhatsApp'),
+                () => OrdersScreen.open(context),
+              ),
+            if (riderId != null)
+              GuideTarget(
+                'my_rider',
+                child: _row(
+                  Icons.two_wheeler,
+                  tr('My Rider Profile'),
+                  tr('Hide, pause or delete your rider profile'),
+                  () => RiderProfileScreen.open(context, riderId),
+                ),
+              ),
+            // Guests too: they are kept on this phone.
+            _row(
+              Icons.place_outlined,
+              tr('Saved addresses'),
+              tr('Home, work and other places you order to'),
+              () => SavedAddressesScreen.open(context),
+            ),
+            if (loggedIn) ...[
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: _confirmLogout,
+                icon: const Icon(Icons.logout),
+                label: OneLineText(tr('Log out')),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+              ),
+              TextButton(
+                onPressed: _confirmDeleteAccount,
+                style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                child: OneLineText(tr('Delete my account')),
+              ),
+            ],
+            const SizedBox(height: 22),
             Text(
-              tr('My account'),
+              tr('More'),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
             ),
             const SizedBox(height: 4),
+            const MoreOptions(),
           ],
-          if (loggedIn)
-            _row(
-              Icons.receipt_long_outlined,
-              tr('My orders'),
-              tr('Orders you sent on WhatsApp'),
-              () => OrdersScreen.open(context),
-            ),
-          if (riderId != null)
-            _row(
-              Icons.two_wheeler,
-              tr('My Rider Profile'),
-              tr('Hide, pause or delete your rider profile'),
-              () => RiderProfileScreen.open(context, riderId),
-            ),
-          // Guests too: they are kept on this phone.
-          _row(
-            Icons.place_outlined,
-            tr('Saved addresses'),
-            tr('Home, work and other places you order to'),
-            () => SavedAddressesScreen.open(context),
-          ),
-          if (loggedIn) ...[
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: _confirmLogout,
-              icon: const Icon(Icons.logout),
-              label: OneLineText(tr('Log out')),
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-            ),
-            TextButton(
-              onPressed: _confirmDeleteAccount,
-              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-              child: OneLineText(tr('Delete my account')),
-            ),
-          ],
-          const SizedBox(height: 22),
-          Text(
-            tr('More'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-          ),
-          const SizedBox(height: 4),
-          const MoreOptions(),
-        ],
+        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import '../l10n/app_language.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/app_data.dart';
 import '../repositories/owner_mode.dart';
+import '../utils/guide_steps.dart';
 import '../repositories/places_repository.dart';
 import 'cart_refresh.dart';
 import 'admin_logins_screen.dart';
@@ -16,6 +17,7 @@ import 'admin_riders_screen.dart';
 import 'mode_switch.dart';
 import 'restaurant_registration_screen.dart';
 import 'shell.dart';
+import 'tap_guide.dart';
 import 'theme.dart';
 import 'welcome_popup.dart';
 
@@ -52,8 +54,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void initState() {
     super.initState();
     _loadStats();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) WelcomePopup.showOnce(context, AppMode.admin);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (mounted) await WelcomePopup.showOnce(context, AppMode.admin);
+      // The first time: the Urdu guide for the administrator.
+      if (mounted) await TapGuide.showOnce(context, GuideRole.admin, goTab: _guideTab);
     });
   }
 
@@ -153,6 +157,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     });
     _loadStats(); // the badges and numbers stay current
   }
+
+  void _guideTab(String tab) {
+    final to = AdminTab.values.byName(tab);
+    if (mounted && to != _tab) _go(to);
+  }
+
+  void _openGuide() => TapGuide.show(context, GuideSteps.of(GuideRole.admin), goTab: _guideTab, role: GuideRole.admin);
 
   /// Opens a screen over the app, then refreshes the numbers.
   Future<void> _push(Widget screen) async {
@@ -273,109 +284,134 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       appBar: _appBar(tr('Home')),
       body: CartRefresh(
         onRefresh: _loadStats,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
-            // What is waiting for the administrator comes first.
-            if (s != null)
-              Card(
-                margin: EdgeInsets.zero,
-                color: AppColors.primaryContainer,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(
-                    children: [
-                      if (locked > 0)
-                        waiting(
-                          Icons.lock_outline,
-                          trn(locked, '1 restaurant login is locked', '{n} restaurant logins are locked'),
-                          () => _push(const AdminLoginsScreen()),
-                        ),
-                      if (problems > 0)
-                        waiting(
-                          Icons.outlined_flag,
-                          trn(problems, '1 order has a problem', '{n} orders have a problem'),
-                          () => _push(const AdminProblemsScreen()),
-                        ),
-                      if (fakes > 0)
-                        waiting(
-                          Icons.phone_disabled_outlined,
-                          trn(fakes, '1 customer didn’t take an order', '{n} customers didn’t take their orders'),
-                          () => _push(const AdminCustomersScreen()),
-                        ),
-                      if (waitingRestaurants + waitingRiders + locked + problems + fakes == 0)
-                        ListTile(
-                          leading: Icon(Icons.check_circle, color: AppColors.primary),
-                          title: Text(tr('Nothing waiting. All caught up!')),
-                        ),
-                      if (waitingRestaurants > 0)
-                        waiting(
-                          Icons.storefront_outlined,
-                          trn(
-                            waitingRestaurants,
-                            '1 restaurant waiting for approval',
-                            '{n} restaurants waiting for approval',
-                          ),
-                          () => _go(AdminTab.restaurants, list: 0),
-                        ),
-                      if (waitingRiders > 0)
-                        waiting(
-                          Icons.two_wheeler,
-                          trn(waitingRiders, '1 rider waiting for approval', '{n} riders waiting for approval'),
-                          () => _go(AdminTab.riders, list: 0),
-                        ),
-                    ],
+        child: GuideTarget(
+          'list_home',
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            children: [
+              // What is waiting for the administrator comes first.
+              if (s != null)
+                GuideTarget(
+                  'admin_waiting',
+                  child: Card(
+                    margin: EdgeInsets.zero,
+                    color: AppColors.primaryContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        children: [
+                          if (locked > 0)
+                            waiting(
+                              Icons.lock_outline,
+                              trn(locked, '1 restaurant login is locked', '{n} restaurant logins are locked'),
+                              () => _push(const AdminLoginsScreen()),
+                            ),
+                          if (problems > 0)
+                            waiting(
+                              Icons.outlined_flag,
+                              trn(problems, '1 order has a problem', '{n} orders have a problem'),
+                              () => _push(const AdminProblemsScreen()),
+                            ),
+                          if (fakes > 0)
+                            waiting(
+                              Icons.phone_disabled_outlined,
+                              trn(fakes, '1 customer didn’t take an order', '{n} customers didn’t take their orders'),
+                              () => _push(const AdminCustomersScreen()),
+                            ),
+                          if (waitingRestaurants + waitingRiders + locked + problems + fakes == 0)
+                            ListTile(
+                              leading: Icon(Icons.check_circle, color: AppColors.primary),
+                              title: Text(tr('Nothing waiting. All caught up!')),
+                            ),
+                          if (waitingRestaurants > 0)
+                            waiting(
+                              Icons.storefront_outlined,
+                              trn(
+                                waitingRestaurants,
+                                '1 restaurant waiting for approval',
+                                '{n} restaurants waiting for approval',
+                              ),
+                              () => _go(AdminTab.restaurants, list: 0),
+                            ),
+                          if (waitingRiders > 0)
+                            waiting(
+                              Icons.two_wheeler,
+                              trn(waitingRiders, '1 rider waiting for approval', '{n} riders waiting for approval'),
+                              () => _go(AdminTab.riders, list: 0),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
+              _heading(tr('Overview')),
+              if (_statsError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    trf('Couldn’t load statistics: {error}', {'error': _statsError}),
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                )
+              else if (s == null)
+                Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(tr('Loading statistics…'))),
+              GuideTarget(
+                'admin_numbers',
+                child: GridView.count(
+                  crossAxisCount: 3,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 1.15,
+                  children: [
+                    tile(
+                      tr('Restaurants waiting'),
+                      s?.restaurantsPending,
+                      () => _go(AdminTab.restaurants, list: 0),
+                      highlight: waitingRestaurants > 0,
+                    ),
+                    tile(tr('Restaurants live'), s?.restaurantsApproved, () => _go(AdminTab.restaurants, list: 1)),
+                    tile(tr('Rejected'), s?.restaurantsRejected, () => _go(AdminTab.restaurants, list: 2)),
+                    tile(
+                      tr('Riders waiting'),
+                      s?.ridersPending,
+                      () => _go(AdminTab.riders, list: 0),
+                      highlight: waitingRiders > 0,
+                    ),
+                    tile(tr('Riders verified'), s?.ridersVerified, () => _go(AdminTab.riders, list: 1)),
+                    tile(tr('Riders deactivated'), s?.ridersDeactivated, () => _go(AdminTab.riders, list: 2)),
+                    tile(tr('Dishes'), s?.menuItems, () => _go(AdminTab.restaurants, list: 1)),
+                    tile(tr('Cities'), s?.cities, () => _push(const AdminPlacesScreen(categories: false))),
+                    tile(tr('Categories'), s?.categories, () => _push(const AdminPlacesScreen(categories: true))),
+                  ],
+                ),
               ),
-            _heading(tr('Overview')),
-            if (_statsError != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  trf('Couldn’t load statistics: {error}', {'error': _statsError}),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+              _heading(tr('Manage')),
+              _row(Icons.add_business_outlined, tr('Add restaurant'), _addRestaurant),
+              GuideTarget(
+                'admin_news',
+                child: _row(Icons.newspaper, tr('News posts'), () => _push(const AdminNewsScreen())),
+              ),
+              GuideTarget(
+                'admin_problems',
+                child: _row(Icons.outlined_flag, tr('Order problems'), () => _push(const AdminProblemsScreen())),
+              ),
+              GuideTarget(
+                'admin_fakes',
+                child: _row(
+                  Icons.phone_disabled_outlined,
+                  tr('Fake orders'),
+                  () => _push(const AdminCustomersScreen()),
                 ),
-              )
-            else if (s == null)
-              Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(tr('Loading statistics…'))),
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 1.15,
-              children: [
-                tile(
-                  tr('Restaurants waiting'),
-                  s?.restaurantsPending,
-                  () => _go(AdminTab.restaurants, list: 0),
-                  highlight: waitingRestaurants > 0,
-                ),
-                tile(tr('Restaurants live'), s?.restaurantsApproved, () => _go(AdminTab.restaurants, list: 1)),
-                tile(tr('Rejected'), s?.restaurantsRejected, () => _go(AdminTab.restaurants, list: 2)),
-                tile(
-                  tr('Riders waiting'),
-                  s?.ridersPending,
-                  () => _go(AdminTab.riders, list: 0),
-                  highlight: waitingRiders > 0,
-                ),
-                tile(tr('Riders verified'), s?.ridersVerified, () => _go(AdminTab.riders, list: 1)),
-                tile(tr('Riders deactivated'), s?.ridersDeactivated, () => _go(AdminTab.riders, list: 2)),
-                tile(tr('Dishes'), s?.menuItems, () => _go(AdminTab.restaurants, list: 1)),
-                tile(tr('Cities'), s?.cities, () => _push(const AdminPlacesScreen(categories: false))),
-                tile(tr('Categories'), s?.categories, () => _push(const AdminPlacesScreen(categories: true))),
-              ],
-            ),
-            _heading(tr('Manage')),
-            _row(Icons.add_business_outlined, tr('Add restaurant'), _addRestaurant),
-            _row(Icons.newspaper, tr('News posts'), () => _push(const AdminNewsScreen())),
-            _row(Icons.outlined_flag, tr('Order problems'), () => _push(const AdminProblemsScreen())),
-            _row(Icons.phone_disabled_outlined, tr('Fake orders'), () => _push(const AdminCustomersScreen())),
-            _row(Icons.lock_outline, tr('Wrong password attempts'), () => _push(const AdminLoginsScreen())),
-          ],
+              ),
+              GuideTarget(
+                'admin_logins',
+                child: _row(Icons.lock_outline, tr('Wrong password attempts'), () => _push(const AdminLoginsScreen())),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -384,62 +420,67 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _more() {
     return Scaffold(
       appBar: _appBar(tr('More')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-        children: [
-          _heading(tr('Manage')),
-          _row(Icons.add_business_outlined, tr('Add restaurant'), _addRestaurant),
-          _row(Icons.location_city_outlined, tr('Cities'), () => _push(const AdminPlacesScreen(categories: false))),
-          _row(Icons.category_outlined, tr('Categories'), () => _push(const AdminPlacesScreen(categories: true))),
-          _row(Icons.newspaper, tr('News posts'), () => _push(const AdminNewsScreen())),
-          _row(Icons.outlined_flag, tr('Order problems'), () => _push(const AdminProblemsScreen())),
-          _row(Icons.phone_disabled_outlined, tr('Fake orders'), () => _push(const AdminCustomersScreen())),
-          _row(Icons.lock_outline, tr('Wrong password attempts'), () => _push(const AdminLoginsScreen())),
-          const SizedBox(height: 20),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(tr('Starter data'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  Text(
-                    tr(
-                      'Copy the bundled cities, categories, the Hasilpur restaurants and their sample menus '
-                      'into Firestore. Running it again updates the same entries (no duplicates) — but it also '
-                      'resets any edits made to those restaurants and dishes.',
+      body: GuideTarget(
+        'list_more',
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+          children: [
+            const SizedBox(height: 12),
+            GuideTarget('admin_guide', child: _row(Icons.help_outline, tr('App guide in Urdu'), _openGuide)),
+            _heading(tr('Manage')),
+            _row(Icons.add_business_outlined, tr('Add restaurant'), _addRestaurant),
+            _row(Icons.location_city_outlined, tr('Cities'), () => _push(const AdminPlacesScreen(categories: false))),
+            _row(Icons.category_outlined, tr('Categories'), () => _push(const AdminPlacesScreen(categories: true))),
+            _row(Icons.newspaper, tr('News posts'), () => _push(const AdminNewsScreen())),
+            _row(Icons.outlined_flag, tr('Order problems'), () => _push(const AdminProblemsScreen())),
+            _row(Icons.phone_disabled_outlined, tr('Fake orders'), () => _push(const AdminCustomersScreen())),
+            _row(Icons.lock_outline, tr('Wrong password attempts'), () => _push(const AdminLoginsScreen())),
+            const SizedBox(height: 20),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('Starter data'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    Text(
+                      tr(
+                        'Copy the bundled cities, categories, the Hasilpur restaurants and their sample menus '
+                        'into Firestore. Running it again updates the same entries (no duplicates) — but it also '
+                        'resets any edits made to those restaurants and dishes.',
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: _importing ? null : _confirmImport,
-                    child: OneLineText(_importing ? tr('Importing…') : tr('Import starter data')),
-                  ),
-                  if (_importMessage != null)
-                    Padding(padding: const EdgeInsets.only(top: 8), child: Text(_importMessage!)),
-                ],
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: _importing ? null : _confirmImport,
+                      child: OneLineText(_importing ? tr('Importing…') : tr('Import starter data')),
+                    ),
+                    if (_importMessage != null)
+                      Padding(padding: const EdgeInsets.only(top: 8), child: Text(_importMessage!)),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 28),
-          Text(
-            trf('Signed in as {email}', {'email': _repo.currentEmailUser?.email ?? ''}),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.danger,
-              side: BorderSide(color: AppColors.danger),
+            const SizedBox(height: 28),
+            Text(
+              trf('Signed in as {email}', {'email': _repo.currentEmailUser?.email ?? ''}),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textSecondary),
             ),
-            onPressed: _signOut,
-            icon: const Icon(Icons.logout),
-            label: OneLineText(tr('Log out')),
-          ),
-        ],
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.danger,
+                side: BorderSide(color: AppColors.danger),
+              ),
+              onPressed: _signOut,
+              icon: const Icon(Icons.logout),
+              label: OneLineText(tr('Log out')),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -494,17 +535,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               selectedIcon: const Icon(Icons.home),
               label: tr('Home'),
             ),
-            NavigationDestination(
-              icon: badge(waitingRestaurants, Icons.storefront_outlined),
-              selectedIcon: badge(waitingRestaurants, Icons.storefront),
-              label: tr('Restaurants'),
+            GuideTarget(
+              'admin_nav_restaurants',
+              child: NavigationDestination(
+                icon: badge(waitingRestaurants, Icons.storefront_outlined),
+                selectedIcon: badge(waitingRestaurants, Icons.storefront),
+                label: tr('Restaurants'),
+              ),
             ),
-            NavigationDestination(
-              icon: badge(waitingRiders, Icons.delivery_dining_outlined),
-              selectedIcon: badge(waitingRiders, Icons.delivery_dining),
-              label: tr('Riders'),
+            GuideTarget(
+              'admin_nav_riders',
+              child: NavigationDestination(
+                icon: badge(waitingRiders, Icons.delivery_dining_outlined),
+                selectedIcon: badge(waitingRiders, Icons.delivery_dining),
+                label: tr('Riders'),
+              ),
             ),
-            NavigationDestination(icon: const Icon(Icons.manage_accounts_outlined), label: tr('More')),
+            GuideTarget(
+              'admin_nav_more',
+              child: NavigationDestination(icon: const Icon(Icons.manage_accounts_outlined), label: tr('More')),
+            ),
           ],
         ),
       ),

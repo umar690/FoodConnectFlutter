@@ -4,6 +4,7 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/registration_repository.dart';
 import '../repositories/rider_ratings_repository.dart';
+import '../utils/guide_steps.dart';
 import '../utils/rider_online.dart';
 import '../utils/share_text.dart';
 import 'my_deliveries_screen.dart';
@@ -12,6 +13,7 @@ import 'rider_login.dart';
 import 'rider_registration_screen.dart';
 import 'riders_tab.dart';
 import 'skeleton.dart';
+import 'tap_guide.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -64,7 +66,11 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
         _notMine = notMine;
         _loading = false;
       });
-      if (r != null) _loadMyRating(r.riderId);
+      if (r != null) {
+        _loadMyRating(r.riderId);
+        // The first time: the Urdu guide for riders.
+        TapGuide.showOnce(context, GuideRole.rider, onRiderProfile: true);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -129,6 +135,9 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
       toast(context, trf('Couldn’t save: {error}', {'error': e}));
     }
   }
+
+  void _openGuide() =>
+      TapGuide.show(context, GuideSteps.of(GuideRole.rider, onRiderProfile: true), role: GuideRole.rider);
 
   Future<void> _editDetails() async {
     await RiderRegistrationScreen.openSelfEdit(context, widget.riderId);
@@ -278,9 +287,15 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
         Text(trf('Areas: {areas}', {'areas': r.serviceAreas.join(', ')})),
         Text(trf('Phone: {phone}', {'phone': r.phoneNumber ?? ''})),
         const SizedBox(height: 16),
-        _onlineCard(r),
+        GuideTarget('rider_online', child: _onlineCard(r)),
         const SizedBox(height: 12),
-        const MyDeliveriesButton(),
+        const GuideTarget('rider_deliveries', child: MyDeliveriesButton()),
+        const SizedBox(height: 8),
+        GuideTarget('rider_guide', child: OutlinedButton.icon(
+          onPressed: _openGuide,
+          icon: const Icon(Icons.help_outline, size: 18),
+          label: OneLineText(tr('App guide in Urdu')),
+        )),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(14),

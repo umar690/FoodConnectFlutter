@@ -13,6 +13,7 @@ import '../repositories/owner_repository.dart';
 import '../utils/contact.dart';
 import '../utils/delivery_fees.dart';
 import '../utils/formatters.dart';
+import '../utils/guide_steps.dart';
 import 'cart_refresh.dart';
 import 'menu_editor_screen.dart';
 import 'mode_switch.dart';
@@ -27,6 +28,7 @@ import 'riders_tab.dart';
 import 'sales_screen.dart';
 import 'shell.dart';
 import 'skeleton.dart';
+import 'tap_guide.dart';
 import 'theme.dart';
 import 'welcome_popup.dart';
 import 'widgets.dart';
@@ -101,6 +103,11 @@ class _OwnerHomeState extends State<OwnerHome> {
     if (mounted) setState(() => _tab = t);
   }
 
+  void _guideTab(String tab) => _go(OwnerTab.values.byName(tab));
+
+  void _openGuide() =>
+      TapGuide.show(context, GuideSteps.of(GuideRole.owner), goTab: _guideTab, role: GuideRole.owner);
+
   Future<void> _load() async {
     setState(() => _error = null);
     try {
@@ -131,6 +138,8 @@ class _OwnerHomeState extends State<OwnerHome> {
       if (mounted) await WelcomePopup.showOnce(context, AppMode.owner, name: name);
       // New orders need notifications: ask once, if the customer screens didn't.
       if (mounted) await AppNotifications.instance.askOnce(context);
+      // The first time: the Urdu guide to the owner's app.
+      if (mounted) await TapGuide.showOnce(context, GuideRole.owner, goTab: _guideTab);
     });
   }
 
@@ -244,7 +253,7 @@ class _OwnerHomeState extends State<OwnerHome> {
     );
     final hours = [r.openingTime, r.closingTime].where((s) => (s ?? '').isNotEmpty).join(' – ');
     final place = [r.address, r.area, r.cityName].where((s) => (s ?? '').trim().isNotEmpty).join(', ');
-    return ListView(
+    return GuideTarget('list_profile', child: ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
         Card(
@@ -286,14 +295,14 @@ class _OwnerHomeState extends State<OwnerHome> {
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton.icon(
+        GuideTarget('owner_edit', child: FilledButton.icon(
           onPressed: () async {
             final saved = await OwnerDetailsScreen.open(context, r.restaurantId);
             if (saved == true && mounted) _load();
           },
           icon: const Icon(Icons.edit_outlined),
           label: OneLineText(tr('Edit info and photos')),
-        ),
+        )),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -318,11 +327,11 @@ class _OwnerHomeState extends State<OwnerHome> {
         ),
         if (approved) ...[
           const SizedBox(height: 8),
-          OutlinedButton.icon(
+          GuideTarget('owner_promo', child: OutlinedButton.icon(
             onPressed: () => PromoCodesScreen.open(context, r),
             icon: const Icon(Icons.percent, size: 18),
             label: OneLineText(tr('Promo codes')),
-          ),
+          )),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () async {
@@ -339,18 +348,24 @@ class _OwnerHomeState extends State<OwnerHome> {
             label: OneLineText(tr('Ratings & reviews')),
           ),
           const SizedBox(height: 8),
-          OutlinedButton.icon(
+          GuideTarget('owner_sales', child: OutlinedButton.icon(
             onPressed: () => SalesScreen.open(context, r),
             icon: const Icon(Icons.receipt_long_outlined, size: 18),
             label: OneLineText(tr('Sales report')),
-          ),
+          )),
         ],
         const SizedBox(height: 8),
-        OutlinedButton.icon(
+        GuideTarget('owner_alerts', child: OutlinedButton.icon(
           onPressed: _alertHelp,
           icon: const Icon(Icons.notifications_active_outlined, size: 18),
           label: OneLineText(tr('New order alerts')),
-        ),
+        )),
+        const SizedBox(height: 8),
+        GuideTarget('owner_guide', child: OutlinedButton.icon(
+          onPressed: _openGuide,
+          icon: const Icon(Icons.help_outline, size: 18),
+          label: OneLineText(tr('App guide in Urdu')),
+        )),
         if (list.length > 1) ...[
           const SizedBox(height: 24),
           Text(tr('Your restaurants'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
@@ -385,7 +400,7 @@ class _OwnerHomeState extends State<OwnerHome> {
           label: OneLineText(tr('Log out')),
         ),
       ],
-    );
+    ));
   }
 
   @override
@@ -463,17 +478,17 @@ class _OwnerHomeState extends State<OwnerHome> {
               label: tr('Orders'),
               tooltip: _waiting > 0 ? trn(_waiting, 'Orders, 1 new', 'Orders, {n} new') : tr('Orders'),
             ),
-            NavigationDestination(icon: const Icon(Icons.restaurant_menu), label: tr('Menu')),
-            NavigationDestination(
+            GuideTarget('owner_nav_menu', child: NavigationDestination(icon: const Icon(Icons.restaurant_menu), label: tr('Menu'))),
+            GuideTarget('owner_nav_riders', child: NavigationDestination(
               icon: const Icon(Icons.delivery_dining_outlined),
               selectedIcon: const Icon(Icons.delivery_dining),
               label: tr('Riders'),
-            ),
-            NavigationDestination(
+            )),
+            GuideTarget('owner_nav_profile', child: NavigationDestination(
               icon: const Icon(Icons.storefront_outlined),
               selectedIcon: const Icon(Icons.storefront),
               label: tr('Profile'),
-            ),
+            )),
           ],
         ),
       ),

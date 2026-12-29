@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'cart_mascot.dart';
@@ -64,7 +66,8 @@ class _CartRefreshState extends State<CartRefresh> with TickerProviderStateMixin
         if (n.dragDetails == null) return false; // springing back: the status says what is next
         _pulled = past;
       } else {
-        _pulled -= n.scrollDelta ?? 0; // pushed back up
+        // Pushed back up. (Scrolling towards the top of a long page is not a pull.)
+        _pulled -= math.max(0, n.scrollDelta ?? 0);
       }
     } else if (n is ScrollEndNotification) {
       return false;

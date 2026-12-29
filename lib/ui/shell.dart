@@ -6,6 +6,8 @@ import '../notifications/update_checks.dart';
 import '../repositories/account_repository.dart';
 import '../repositories/app_data.dart';
 import '../repositories/order_cart.dart';
+import '../repositories/registration_repository.dart';
+import '../utils/guide_steps.dart';
 import 'account_screen.dart';
 import 'cart_tab.dart';
 import 'home_tab.dart';
@@ -20,6 +22,7 @@ import 'rider_order_popup.dart';
 import 'riders_tab.dart';
 import 'search_tab.dart';
 import 'stretch_search_bar.dart';
+import 'tap_guide.dart';
 import 'theme.dart';
 import 'welcome_popup.dart';
 
@@ -81,6 +84,8 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (mounted) await AppNotifications.instance.askOnce(context);
       // The phone closed the app while the customer was in WhatsApp.
       if (mounted) await OrderCancel.askIfSent(context);
+      // The very first time: the Urdu guide to every button.
+      if (mounted && _tab == ShellTab.home) await TapGuide.showOnce(context, GuideRole.customer, goTab: _guideTab);
     });
     // A tapped notification can open Home now (order reminder), or its own screen.
     AppNotifications.instance.attachShell(_openHome);
@@ -105,9 +110,27 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// The guide lies over the tabs, so it only switches them.
+  void _guideTab(String tab) {
+    final to = ShellTab.values.byName(tab);
+    if (mounted && to != _tab) _show(to);
+  }
+
+  /// Asks whose guide (customer, rider, restaurant), then shows it.
+  Future<void> openGuide() async {
+    final role = await pickGuide(context);
+    if (role == null || !mounted) return;
+    final steps = GuideSteps.of(role, registeredRider: MyRegistrations.instance.riderId != null);
+    await TapGuide.show(context, steps, goTab: _guideTab, role: role);
+  }
+
   void goTo(ShellTab tab) {
     // Back on a pushed screen? Return to the tabs first.
     Navigator.of(context).popUntil((route) => route.isFirst);
+    _show(tab);
+  }
+
+  void _show(ShellTab tab) {
     if (tab != ShellTab.search) _searchFocus.unfocus();
     if (tab != ShellTab.restaurants) FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
@@ -147,7 +170,7 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
               ? null
               : GradientAppBar(title: Text(_title(_tab)), scrolledUnderElevation: 0),
           // The robot helper, in the corner. The Cart keeps its buttons free.
-          floatingActionButton: _tab == ShellTab.cart ? null : const BotButton(),
+          floatingActionButton: _tab == ShellTab.cart ? null : const GuideTarget('bot', child: BotButton()),
           body: Column(
             children: [
               Expanded(
@@ -203,24 +226,24 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       icon: const Icon(Icons.home_outlined),
                       selectedIcon: const Icon(Icons.home),
                       label: tr('Home')),
-                  NavigationDestination(
+                  GuideTarget('nav_restaurants', child: NavigationDestination(
                       icon: const Icon(Icons.storefront_outlined),
                       selectedIcon: const Icon(Icons.storefront),
-                      label: tr('Restaurants')),
-                  NavigationDestination(
+                      label: tr('Restaurants'))),
+                  GuideTarget('nav_riders', child: NavigationDestination(
                       icon: const Icon(Icons.delivery_dining_outlined),
                       selectedIcon: const Icon(Icons.delivery_dining),
-                      label: tr('Riders')),
+                      label: tr('Riders'))),
                   NavigationDestination(icon: const Icon(Icons.search), label: tr('Search')),
-                  NavigationDestination(
+                  GuideTarget('nav_cart', child: NavigationDestination(
                       icon: cartIcon(Icons.shopping_cart_outlined),
                       selectedIcon: cartIcon(Icons.shopping_cart),
                       label: tr('Cart'),
-                      tooltip: inCart > 0 ? trn(inCart, 'Cart, 1 item', 'Cart, {n} items') : tr('Cart')),
-                  NavigationDestination(
+                      tooltip: inCart > 0 ? trn(inCart, 'Cart, 1 item', 'Cart, {n} items') : tr('Cart'))),
+                  GuideTarget('nav_profile', child: NavigationDestination(
                       icon: const Icon(Icons.person_outline),
                       selectedIcon: const Icon(Icons.person),
-                      label: tr('Account')),
+                      label: tr('Account'))),
                 ],
                 ),
               );
@@ -242,6 +265,8 @@ class Shell extends InheritedWidget {
       context.getInheritedWidgetOfExactType<Shell>()?.state;
 
   static void goTo(BuildContext context, ShellTab tab) => _of(context)?.goTo(tab);
+
+  static void openGuide(BuildContext context) => _of(context)?.openGuide();
 
   static void openSearch(BuildContext context, String? query) => _of(context)?.openSearch(query);
 

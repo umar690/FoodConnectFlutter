@@ -19,6 +19,7 @@ import 'menu_screen.dart';
 import 'restaurant_card.dart';
 import 'skeleton.dart';
 import 'stretch_search_bar.dart';
+import 'tap_guide.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -184,7 +185,7 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: StretchSearchBar(query: _query, hint: tr('Search restaurants or food…'), beside: _mapButton()),
         ),
-        SingleChildScrollView(
+        GuideTarget('list_filters', child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
           child: Row(children: [
@@ -204,7 +205,7 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
                     ),
             ),
           ]),
-        ),
+        )),
         Expanded(child: _body(shown)),
       ]),
     );

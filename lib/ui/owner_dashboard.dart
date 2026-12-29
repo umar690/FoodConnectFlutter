@@ -23,6 +23,7 @@ import 'order_problem.dart';
 import 'receipt_screen.dart';
 import 'rider_dialogs.dart';
 import 'sales_screen.dart';
+import 'tap_guide.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -923,7 +924,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _openCard(),
+        GuideTarget('owner_open', child: _openCard()),
         const SizedBox(height: 20),
         Row(
           children: [

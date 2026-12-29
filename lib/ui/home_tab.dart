@@ -44,6 +44,7 @@ import 'restaurant_registration_screen.dart';
 import 'rider_dialogs.dart';
 import 'shell.dart';
 import 'skeleton.dart';
+import 'tap_guide.dart';
 import 'food_picture.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -93,11 +94,11 @@ class HomeTab extends StatelessWidget {
             color: AppColors.surface,
             child: CartRefresh(
               onRefresh: () => Future.wait([data.reload(), HomeNews.instance.want(cityId, refresh: true)]),
-              child: ListView(
+              child: GuideTarget('list_home', child: ListView(
                 padding: const EdgeInsets.only(bottom: 88),
                 children: [
                   _header(context, label, cityId),
-                  _shortcuts(context, cityId),
+                  GuideTarget('home_shortcuts', child: _shortcuts(context, cityId)),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                     child: Divider(height: 1, color: AppColors.outline),
@@ -207,7 +208,7 @@ class HomeTab extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
+              )),
             ),
           ),
         );
@@ -227,7 +228,7 @@ class HomeTab extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Semantics(
+                child: GuideTarget('home_city', child: Semantics(
                   button: true,
                   hint: tr('Choose your city'),
                   child: InkWell(
@@ -278,7 +279,7 @@ class HomeTab extends StatelessWidget {
                       ),
                     ),
                   ),
-                ),
+                )),
               ),
               // Notifications, with a dot while there are unread ones.
               ListenableBuilder(
@@ -302,7 +303,7 @@ class HomeTab extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Material(
+          child: GuideTarget('home_search', child: Material(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(26),
             child: InkWell(
@@ -326,7 +327,7 @@ class HomeTab extends StatelessWidget {
                 ),
               ),
             ),
-          ),
+          )),
         ),
         PromoSlider(_slides(context, cityId)),
         Container(

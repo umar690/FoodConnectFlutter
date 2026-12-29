@@ -241,7 +241,9 @@ void main() {
       final real = (await tester.runAsync(_realFont))!;
       await open(tester);
       final bar = find.byType(NavigationBar);
-      final labels = tester.widget<NavigationBar>(bar).destinations.cast<NavigationDestination>().map((d) => d.label);
+      final labels = tester
+          .widgetList<NavigationDestination>(find.descendant(of: bar, matching: find.byType(NavigationDestination)))
+          .map((d) => d.label);
       expect(labels, ['Home', 'Restaurants', 'Riders', 'Search', 'Cart', 'Account']);
       final label = find.descendant(of: bar, matching: find.text('Restaurants')).first;
       if (real) expect(tester.getSize(label).height, lessThan(20));
