@@ -40,6 +40,9 @@ class Restaurant {
 
   /// The least the dishes must cost for a delivery, or null when any order is fine.
   double? minOrderAmount;
+
+  /// Delivery charges by distance, nearest first; empty for one charge everywhere ([deliveryCharges]).
+  List<DeliveryTier> deliveryTiers;
   String? logoUrl;
   String? coverImageUrl;
   double latitude;
@@ -84,6 +87,7 @@ class Restaurant {
     this.deliveryAvailable,
     this.deliveryCharges,
     this.minOrderAmount,
+    this.deliveryTiers = const [],
     this.logoUrl,
     this.coverImageUrl,
     this.latitude = 0,
@@ -131,6 +135,7 @@ class Restaurant {
     deliveryAvailable: m['deliveryAvailable'] is bool ? m['deliveryAvailable'] as bool : null,
     deliveryCharges: _doubleOrNull(m['deliveryCharges']),
     minOrderAmount: _doubleOrNull(m['minOrderAmount']),
+    deliveryTiers: DeliveryTier.listFrom(m['deliveryTiers']),
     logoUrl: _str(m['logoUrl']),
     coverImageUrl: _str(m['coverImageUrl']),
     latitude: _double(m['latitude']),
@@ -176,6 +181,34 @@ class Restaurant {
     'createdAt': createdAt,
     'source': source,
   };
+}
+
+/// Up to this many kilometres from the restaurant, a delivery costs [fee].
+class DeliveryTier {
+  const DeliveryTier(this.km, this.fee);
+
+  static const max = 5;
+
+  final double km;
+  final double fee;
+
+  /// The usable entries of a saved list, nearest first.
+  static List<DeliveryTier> listFrom(Object? v) {
+    final out = <DeliveryTier>[];
+    for (final e in v is List ? v : const []) {
+      final km = e is Map ? _double(e['km']) : 0.0;
+      if (km > 0 && out.length < max) out.add(DeliveryTier(km, _double((e as Map)['fee'])));
+    }
+    return out..sort((a, b) => a.km.compareTo(b.km));
+  }
+
+  Map<String, dynamic> toMap() => {'km': km, 'fee': fee};
+
+  @override
+  bool operator ==(Object other) => other is DeliveryTier && other.km == km && other.fee == fee;
+
+  @override
+  int get hashCode => Object.hash(km, fee);
 }
 
 class City {
@@ -264,6 +297,31 @@ class DishOption {
   int get hashCode => Object.hash(name, price);
 }
 
+/// A dish in a deal: "2 Zinger Burger".
+class DealItem {
+  const DealItem(this.name, this.quantity);
+
+  static const max = 12;
+
+  final String name;
+  final int quantity;
+
+  static List<DealItem> listFrom(Object? v) {
+    final out = <DealItem>[];
+    for (final e in v is List ? v : const []) {
+      final name = e is Map ? (_str(e['name']) ?? '').trim() : '';
+      final n = e is Map ? _double(e['quantity']).round() : 0;
+      if (name.isNotEmpty && n > 0 && out.length < max) out.add(DealItem(name, n));
+    }
+    return out;
+  }
+
+  Map<String, dynamic> toMap() => {'name': name, 'quantity': quantity};
+
+  @override
+  String toString() => '$quantity $name';
+}
+
 class MenuItem {
   String itemId;
   String? restaurantId;
@@ -277,6 +335,23 @@ class MenuItem {
   /// With sizes the customer picks one, and [price] is the lowest of them.
   List<DishOption> sizes;
   List<DishOption> extras;
+
+  /// What it cost before, shown crossed out beside [price]; null without a deal.
+  double? oldPrice;
+
+  /// The dishes of a deal sold together at one price; empty for a normal dish.
+  List<DealItem> dealItems;
+
+  bool get isDeal => dealItems.isNotEmpty;
+
+  /// "2 Zinger Burger, 1 Fries".
+  String get dealText => dealItems.join(', ');
+
+  /// How much less than before, or 0. Not with sizes: each has its own price.
+  double get saving => sizes.isEmpty && price > 0 && (oldPrice ?? 0) > price ? oldPrice! - price : 0;
+
+  /// In an order: a deal says what's in it, so the kitchen knows.
+  String get orderName => isDeal ? '$itemName ($dealText)' : itemName ?? '';
 
   /// What the customer picked, "Large, Extra cheese" (only on a copy made by [chosen]; not saved).
   final String choice;
@@ -298,6 +373,8 @@ class MenuItem {
     this.isAvailable = true,
     this.sizes = const [],
     this.extras = const [],
+    this.oldPrice,
+    this.dealItems = const [],
     this.choice = '',
     this._dishName,
   });
@@ -334,6 +411,8 @@ class MenuItem {
     isAvailable: _bool(m['isAvailable'], true),
     sizes: DishOption.listFrom(m['sizes'], DishOption.maxSizes),
     extras: DishOption.listFrom(m['extras'], DishOption.maxExtras),
+    oldPrice: _doubleOrNull(m['oldPrice']),
+    dealItems: DealItem.listFrom(m['dealItems']),
   );
 
   Map<String, dynamic> toMap() => {
@@ -347,6 +426,8 @@ class MenuItem {
     'isAvailable': isAvailable,
     if (sizes.isNotEmpty) 'sizes': [for (final s in sizes) s.toMap()],
     if (extras.isNotEmpty) 'extras': [for (final e in extras) e.toMap()],
+    'oldPrice': ?oldPrice,
+    if (dealItems.isNotEmpty) 'dealItems': [for (final d in dealItems) d.toMap()],
   };
 }
 

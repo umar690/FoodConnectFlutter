@@ -190,7 +190,8 @@ class MenuRepository {
   /// Menu sections in first-seen order; items without a section go under "Menu".
   static Map<String, List<MenuItem>> groupByCategory(List<MenuItem> items) {
     final groups = <String, List<MenuItem>>{};
-    for (final item in items) {
+    // Deals first: they are what a customer should see before anything else.
+    for (final item in [...items.where((i) => i.isDeal), ...items.where((i) => !i.isDeal)]) {
       final section = (item.category ?? '').trim();
       groups.putIfAbsent(section.isEmpty ? 'Menu' : section, () => []).add(item);
     }

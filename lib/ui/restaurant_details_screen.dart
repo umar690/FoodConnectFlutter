@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../models/user_profile.dart';
 import '../repositories/data_repository.dart';
 import '../utils/contact.dart';
+import '../utils/delivery_fees.dart';
 import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
 import '../utils/share_text.dart';
@@ -234,12 +235,12 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
   static String _deliveryText(Restaurant r) {
     if (r.deliveryAvailable == null) return tr('Ask the restaurant whether they deliver');
     if (!r.isDeliveryConfirmed) return tr('No delivery');
-    final c = r.deliveryCharges;
+    final c = DeliveryFees.amount(r);
     final charges = c == null
         ? tr('Ask the restaurant about delivery charges')
-        : c == 0
+        : DeliveryFees.isFree(r)
             ? tr('Free delivery')
-            : trf('Delivery charges: {amount}', {'amount': Formatters.pkr(c)});
+            : trf('Delivery charges: {amount}', {'amount': c});
     final least = r.minOrderAmount ?? 0;
     return [
       tr('Delivery available'),

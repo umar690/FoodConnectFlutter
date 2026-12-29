@@ -21,6 +21,7 @@ import '../utils/contact.dart';
 import '../utils/food_pictures.dart';
 import '../utils/formatters.dart';
 import '../utils/order_time.dart';
+import '../utils/receipt.dart';
 import '../utils/rider_safety.dart';
 import 'cart_refresh.dart';
 import 'app_sounds.dart';
@@ -28,12 +29,14 @@ import 'food_art.dart';
 import 'home_promo.dart';
 import 'location_check.dart';
 import 'map_screen.dart';
+import 'delivery_code.dart';
 import 'menu_screen.dart';
 import 'order_cancel.dart';
 import 'order_problem.dart';
 import 'news_screen.dart';
 import 'notifications_screen.dart';
 import 'orders_screen.dart';
+import 'receipt_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'restaurant_list_screen.dart';
 import 'restaurant_ratings.dart';
@@ -578,6 +581,13 @@ class _LastOrderCardState extends State<_LastOrderCard> {
   /// The restaurant's step, for the Cancel button; null while waiting or with WhatsApp only.
   final _step = ValueNotifier<String?>(null);
 
+  /// The order as the restaurant has it, for the receipt; null while it isn't known.
+  final _order = ValueNotifier<OrderRequest?>(null);
+
+  void _setOrder(OrderRequest? r) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _order.value = r;
+  });
+
   void _setStep(String? status) {
     if (_step.value == status) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -677,6 +687,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
     final id = LastOrder.instance.requestId;
     if (id == null || !Backend.isConfigured) {
       _setStep(null);
+      _setOrder(null);
       return whatsAppOnly;
     }
     return StreamBuilder<OrderRequest?>(
@@ -685,6 +696,11 @@ class _LastOrderCardState extends State<_LastOrderCard> {
         if (snap.hasError) return whatsAppOnly;
         final r = snap.data;
         _setStep(r?.id == id ? r?.status : null);
+        _setOrder(r?.id == id ? r : null);
+        // What the customer tells the rider at the door.
+        final code = r != null && r.needsCode && OrderRequests.canAssignRider(r.status)
+            ? DeliveryCodeBox(r.id)
+            : null;
         // Seen here: the background check won't announce it again.
         if (r != null && !r.isWaiting) OrderAlerts.answerSeen(OrderRequests.progressKey(r));
         _soundIfMoved(r);
@@ -745,6 +761,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                     : trf('{restaurant} says your order is ready.', {'restaurant': restaurant}),
               ),
               ?rider,
+              ?code,
               OrderProblemLine(r),
             ],
           );
@@ -800,7 +817,21 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                       }),
               ),
               ?rider,
+              ?code,
               OrderProblemLine(r),
+            ],
+          );
+        }
+        if (r != null && r.isNotTaken) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row(step(tr('Not taken'), AppColors.surfaceVariant, AppColors.textSecondary), AppColors.textSecondary),
+              hint(
+                trf('{restaurant} says you didn’t take this order. If that’s wrong, call them.', {
+                  'restaurant': restaurant,
+                }),
+              ),
             ],
           );
         }
@@ -843,6 +874,7 @@ class _LastOrderCardState extends State<_LastOrderCard> {
   void dispose() {
     _tick?.cancel();
     _step.dispose();
+    _order.dispose();
     super.dispose();
   }
 
@@ -947,9 +979,15 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                     ),
                     if (RiderSafety.isValidPickupCode(o.pickupCode)) ...[
                       const SizedBox(height: 8),
-                      Text(
-                        trf('Pickup code: {code} · tell it only to your rider', {'code': o.pickupCode}),
-                        style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark),
+                      // With a delivery code this one is only the order's number: two codes would confuse.
+                      ValueListenableBuilder<OrderRequest?>(
+                        valueListenable: _order,
+                        builder: (_, r, _) => Text(
+                          r != null && r.needsCode
+                              ? trf('Order {code}', {'code': o.pickupCode})
+                              : trf('Pickup code: {code} · tell it only to your rider', {'code': o.pickupCode}),
+                          style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 12),
@@ -987,6 +1025,16 @@ class _LastOrderCardState extends State<_LastOrderCard> {
                           onPressed: () => MenuScreen.open(context, o.restaurantId, orderAgain: o.lines),
                           icon: const Icon(Icons.receipt_long_outlined),
                           label: OneLineText(tr('Order again')),
+                        ),
+                        ValueListenableBuilder<OrderRequest?>(
+                          valueListenable: _order,
+                          builder: (context, r, _) => r == null || !Receipt.canShow(r)
+                              ? const SizedBox.shrink()
+                              : TextButton.icon(
+                                  onPressed: () => ReceiptScreen.open(context, Receipt.of(r, phone: o.phone)),
+                                  icon: const Icon(Icons.share_outlined),
+                                  label: OneLineText(tr('Receipt')),
+                                ),
                         ),
                         _cancelButton(o),
                       ],

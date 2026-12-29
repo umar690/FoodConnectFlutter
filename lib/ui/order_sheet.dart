@@ -10,6 +10,7 @@ import '../notifications/app_notifications.dart';
 import '../notifications/owner_push.dart';
 import '../repositories/account_repository.dart';
 import '../repositories/customer_contact.dart';
+import '../repositories/customer_reports.dart';
 import '../repositories/last_order.dart';
 import '../repositories/order_cart.dart';
 import '../repositories/order_requests.dart';
@@ -17,6 +18,7 @@ import '../repositories/promo_codes.dart';
 import '../repositories/reward_cards.dart';
 import '../repositories/saved_addresses.dart';
 import '../utils/contact.dart';
+import '../utils/delivery_fees.dart';
 import '../utils/formatters.dart';
 import '../utils/order_time.dart';
 import '../utils/payment.dart';
@@ -237,6 +239,34 @@ class _OrderSheetState extends State<_OrderSheet> {
       ? 0
       : widget.restaurant.missingForDelivery(widget.cart.total);
 
+  (double, double)? get _place => _pin == null ? null : (_pin!.lat, _pin!.lng);
+
+  /// What this delivery costs, when it is known.
+  double? get _fee => _delivery ? DeliveryFees.feeFor(widget.restaurant, _place) : null;
+
+  bool get _tooFar => _delivery && DeliveryFees.tooFar(widget.restaurant, _place);
+
+  /// A blocked customer: says so, instead of opening WhatsApp with an order nobody will make.
+  Future<bool> _maySend(String phone) async {
+    final blocked = await CustomerReports.isBlocked(phone).timeout(_saveWait, onTimeout: () => false);
+    if (!mounted) return false;
+    if (!blocked) return true;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('You can’t order right now')),
+        content: Text(
+          tr(
+            'Orders with this number or login weren’t collected, so ordering is switched off. If this is a mistake, '
+            'write to cityfoodcart@gmail.com.',
+          ),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('OK')))],
+      ),
+    );
+    return false;
+  }
+
   /// The code is checked once more just before sending: the restaurant may have changed or ended it.
   /// False when the price changed, so the customer sees the new total first. Without internet the
   /// code checked earlier is kept.
@@ -346,7 +376,7 @@ class _OrderSheetState extends State<_OrderSheet> {
   /// Saves the order for the restaurant's app, then opens WhatsApp. In that order: once WhatsApp
   /// is in front, an iPhone pauses this app, which could stop the order from being saved.
   Future<void> _send() async {
-    if (_sending || _missing > 0) return;
+    if (_sending || _missing > 0 || _tooFar) return;
     final r = widget.restaurant;
     final c = widget.cart;
     final name = _name.text.trim(), phone = _phone.text.trim();
@@ -369,8 +399,13 @@ class _OrderSheetState extends State<_OrderSheet> {
       toast(context, tr('That time is too close now. Please choose another one.'));
       return;
     }
+    setState(() => _sending = true);
+    if (!await _maySend(phone)) {
+      if (mounted) setState(() => _sending = false);
+      return;
+    }
+    if (!mounted) return;
     if (c.promo != null || c.reward != null) {
-      setState(() => _sending = true);
       final right = await _promoStillRight();
       if (!mounted) return;
       if (!right) {
@@ -389,6 +424,7 @@ class _OrderSheetState extends State<_OrderSheet> {
     );
     // Pickup code: the restaurant gives the food only to the rider who tells it.
     final pickupCode = RiderSafety.newPickupCode();
+    final fee = _fee;
     final message = c.message(
       pricesEstimated: r.menuIsSample,
       note: note,
@@ -398,6 +434,7 @@ class _OrderSheetState extends State<_OrderSheet> {
       mapLink: pin == null ? null : Contact.pinLink(Contact.latLng(pin.lat, pin.lng)),
       pickupCode: pickupCode,
       payment: _payment,
+      deliveryFee: fee,
       forLater: later == null ? null : OrderTime.written(later, DateTime.now()),
     );
     // Still there if the customer closes this sheet while the order is being saved.
@@ -407,7 +444,8 @@ class _OrderSheetState extends State<_OrderSheet> {
     final sentAt = DateTime.now();
     // Restaurants with an owner login confirm it in the app too; the order card follows.
     final lines = List.of(c.lines);
-    final total = c.payable, discount = c.discount;
+    // Dishes less the discount; what the customer pays also has the delivery, when it's known.
+    final total = c.payable, discount = c.discount, toPay = total + (fee ?? 0);
     final promo = discount > 0 ? c.promo : null;
     final rewardCost = discount > 0 ? c.reward?.orders ?? 0 : 0;
     // Logged in: keep it in "My orders".
@@ -415,8 +453,8 @@ class _OrderSheetState extends State<_OrderSheet> {
       PastOrder.toMap(
         restaurantId: r.restaurantId,
         restaurantName: r.restaurantName,
-        cartLines: [for (final l in lines) (name: l.item.itemName ?? '', quantity: l.quantity)],
-        total: total,
+        cartLines: [for (final l in lines) (name: l.item.orderName, quantity: l.quantity)],
+        total: toPay,
       ),
     );
     final saved = LastOrder.instance
@@ -426,7 +464,7 @@ class _OrderSheetState extends State<_OrderSheet> {
           phone: r.phoneNumber,
           whatsapp: r.whatsappNumber,
           cartLines: lines,
-          total: total,
+          total: toPay,
           pickupCode: pickupCode,
           now: sentAt,
         )
@@ -443,6 +481,7 @@ class _OrderSheetState extends State<_OrderSheet> {
             payment: _payment,
             rewardCost: rewardCost,
             scheduledFor: later,
+            deliveryFee: fee,
           ),
         )
         .then((id) async {
@@ -456,7 +495,7 @@ class _OrderSheetState extends State<_OrderSheet> {
     // "Did they confirm?" 30 minutes later (replaces the reminder for an earlier order).
     AppNotifications.instance.scheduleOrderReminder(
       restaurantName: r.restaurantName ?? '',
-      total: total,
+      total: toPay,
       sentAt: sentAt,
       time: MaterialLocalizations.of(context).formatTimeOfDay(
         TimeOfDay.fromDateTime(sentAt),
@@ -605,7 +644,18 @@ class _OrderSheetState extends State<_OrderSheet> {
                         color: RiderColors.onlineText(context),
                       ),
                     ],
-                    if (_delivery) ...[const SizedBox(height: 8), _sum(tr('Delivery'), _charge(r))],
+                    if (_delivery) ...[
+                      const SizedBox(height: 8),
+                      _sum(_deliveryLabel(r), _charge(r)),
+                      if (DeliveryFees.byDistance(r) && _place == null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            tr('Depends on the distance. Share your exact location below to see your charge.'),
+                            style: TextStyle(fontSize: 12.5, height: 1.35, color: AppColors.textSecondary),
+                          ),
+                        ),
+                    ],
                     if (estimated)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
@@ -720,10 +770,17 @@ class _OrderSheetState extends State<_OrderSheet> {
       ? tr('The restaurant tells you the delivery time.')
       : tr('This restaurant says it doesn’t deliver. Choose pick-up, or ask them.');
 
-  static String _charge(Restaurant r) {
-    final c = r.isDeliveryConfirmed ? r.deliveryCharges : null;
+  /// "Delivery (2.4 km)" once the distance counts and is known.
+  String _deliveryLabel(Restaurant r) {
+    final km = DeliveryFees.byDistance(r) ? DeliveryFees.distance(r, _place) : null;
+    return km == null ? tr('Delivery') : '${tr('Delivery')} (${DeliveryFees.kmText(km)})';
+  }
+
+  String _charge(Restaurant r) {
+    if (_tooFar) return tr('Too far');
+    final c = _fee;
     return c == null
-        ? tr('Ask the restaurant')
+        ? DeliveryFees.amount(r) ?? tr('Ask the restaurant')
         : c == 0
         ? tr('Free')
         : Formatters.pkr(c);
@@ -766,9 +823,9 @@ class _OrderSheetState extends State<_OrderSheet> {
                     TextSpan(
                       text: estimated ? tr('Estimated total') : tr('Total'),
                       children: [
-                        if (_delivery && _charge(widget.restaurant) != tr('Free'))
+                        if (_delivery && _fee != 0)
                           TextSpan(
-                            text: ' ${tr('(without delivery)')}',
+                            text: ' ${_fee == null ? tr('(without delivery)') : tr('(with delivery)')}',
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.normal,
@@ -781,13 +838,27 @@ class _OrderSheetState extends State<_OrderSheet> {
                   ),
                 ),
                 Text(
-                  Formatters.pkr(widget.cart.payable),
+                  Formatters.pkr(widget.cart.payable + (_fee ?? 0)),
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.primaryDark),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            if (_missing > 0)
+            if (_tooFar)
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(12)),
+                child: Text(
+                  trf('{restaurant} delivers up to {n}, and you’re {distance} away. Choose pick-up, or another place.', {
+                    'restaurant': widget.restaurant.restaurantName ?? '',
+                    'n': DeliveryFees.kmText(widget.restaurant.deliveryTiers.last.km),
+                    'distance': DeliveryFees.kmText(DeliveryFees.distance(widget.restaurant, _place)!),
+                  }),
+                  style: TextStyle(height: 1.35, color: AppColors.textPrimary),
+                ),
+              )
+            else if (_missing > 0)
               Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(12),
@@ -802,7 +873,7 @@ class _OrderSheetState extends State<_OrderSheet> {
               ),
             FilledButton.icon(
               style: gradientButtonStyle(AppGradients.rider, minimumSize: const Size.fromHeight(50)),
-              onPressed: _locating || _sending || _missing > 0 ? null : _send,
+              onPressed: _locating || _sending || _missing > 0 || _tooFar ? null : _send,
               icon: const Icon(Icons.chat),
               label: OneLineText(_sending ? tr('Sending…') : tr('Send order on WhatsApp')),
             ),
@@ -836,6 +907,8 @@ class _OrderSheetState extends State<_OrderSheet> {
                 line.item.itemName ?? '',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
               ),
+              if (line.item.isDeal)
+                Text(line.item.dealText, style: TextStyle(fontSize: 13, height: 1.3, color: AppColors.textSecondary)),
               const SizedBox(height: 8),
               Row(
                 children: [

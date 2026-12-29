@@ -118,7 +118,7 @@ class LastOrder extends ChangeNotifier {
     DateTime? now,
   }) async {
     final sentAt = now ?? DateTime.now();
-    final lines = [for (final l in cartLines) '${l.item.itemName} × ${l.quantity}'];
+    final lines = [for (final l in cartLines) '${l.item.orderName} × ${l.quantity}'];
     final count = cartLines.fold(0, (n, l) => n + l.quantity);
     _record = LastOrderRecord(
       restaurantId: restaurantId,

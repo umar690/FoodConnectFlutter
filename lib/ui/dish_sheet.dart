@@ -147,13 +147,23 @@ class _DishSheetState extends State<_DishSheet> {
                               _needsSize || widget.cart == null ? Formatters.dishPrice(item) : Formatters.pkr(_chosen.price),
                               style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.primaryDark),
                             ),
+                            if (item.saving > 0) OldPrice(item, big: true),
                             if (r.menuIsSample)
                               Pill(tr('Estimated price'))
                             else if (!item.isAvailable)
                               Pill(tr('Not available')),
                           ],
                         ),
-                        if (notBlank(item.description)) ...[
+                        if (item.isDeal) ...[
+                          const SizedBox(height: 14),
+                          Text(tr('What’s in this deal'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                          for (final d in item.dealItems)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text('${d.quantity} × ${d.name}', style: const TextStyle(fontSize: 15)),
+                            ),
+                        ],
+                        if (notBlank(item.description) && item.description != item.dealText) ...[
                           const SizedBox(height: 12),
                           Text(
                             item.description!,

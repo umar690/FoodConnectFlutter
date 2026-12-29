@@ -8,6 +8,7 @@ import '../repositories/owner_repository.dart';
 import '../utils/formatters.dart';
 import 'cart_refresh.dart';
 import 'admin_widgets.dart';
+import 'deal_editor.dart';
 import 'menu_item_dialog.dart';
 import 'skeleton.dart';
 import 'theme.dart';
@@ -84,11 +85,22 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
     }
   }
 
-  Future<void> _edit([MenuItem? existing]) async {
-    final edit = await showMenuItemEditor(context,
-        existing: existing,
-        sections: (_items ?? []).map((m) => m.category ?? '').where((s) => s.isNotEmpty),
-        allowPhoto: true);
+  Future<void> _editDeal([MenuItem? existing]) async => _keep(
+    await showDealEditor(context, menu: _items ?? const [], existing: existing),
+  );
+
+  Future<void> _edit([MenuItem? existing]) async => existing != null && existing.isDeal
+      ? _editDeal(existing)
+      : _keep(
+          await showMenuItemEditor(
+            context,
+            existing: existing,
+            sections: (_items ?? []).map((m) => m.category ?? '').where((s) => s.isNotEmpty),
+            allowPhoto: true,
+          ),
+        );
+
+  Future<void> _keep(MenuItemEdit? edit) async {
     if (edit == null || !mounted) return;
     final item = edit.item..restaurantId = widget.restaurantId;
     final photo = edit.photo;
@@ -154,6 +166,15 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
               child: Text(tr('No dishes yet. Tap “Add dish”.'),
                   textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
             ),
+          if (items.any((i) => !i.isDeal && i.price > 0))
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: OutlinedButton.icon(
+                onPressed: () => _editDeal(),
+                icon: const Icon(Icons.local_offer_outlined),
+                label: OneLineText(tr('Add a deal (dishes together)')),
+              ),
+            ),
           for (final entry in groups.entries) ...[
             Padding(
               padding: const EdgeInsets.only(top: 12, bottom: 4),
@@ -177,8 +198,10 @@ class _MenuEditorScreenState extends State<MenuEditorScreen> {
                   title: Text(m.itemName ?? ''),
                   subtitle: Text([
                     Formatters.dishPrice(m),
+                    if (m.saving > 0) trf('was {old}', {'old': Formatters.pkr(m.oldPrice!)}),
+                    if (m.isDeal) m.dealText,
                     if (!m.isAvailable) tr('Not available'),
-                    if ((m.description ?? '').isNotEmpty) m.description!,
+                    if ((m.description ?? '').isNotEmpty && m.description != m.dealText) m.description!,
                   ].join(' · ')),
                   onTap: () => _edit(m),
                   trailing: IconButton(

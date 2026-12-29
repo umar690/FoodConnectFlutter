@@ -261,6 +261,7 @@ void main() {
     await tester.pump();
     expect(find.text('Cities'), findsOneWidget);
     expect(find.text('Categories'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Starter data'), 100, scrollable: find.byType(Scrollable).last);
     expect(find.text('Starter data'), findsOneWidget);
   });
 }

@@ -13,6 +13,7 @@ import '../repositories/last_order.dart';
 import '../ui/admin_dashboard_screen.dart';
 import '../ui/admin_logins_screen.dart';
 import '../ui/admin_news_screen.dart';
+import '../ui/admin_customers_screen.dart';
 import '../ui/admin_problems_screen.dart';
 import '../ui/admin_restaurants_screen.dart';
 import '../ui/admin_riders_screen.dart';
@@ -553,6 +554,7 @@ class AppNotifications extends ChangeNotifier {
         AdminAlerts.kindRiders => const AdminRidersScreen(initialTab: 0),
         AdminAlerts.kindLogins => const AdminLoginsScreen(),
         AdminAlerts.kindProblems => const AdminProblemsScreen(),
+        AdminAlerts.kindFakes => const AdminCustomersScreen(),
         _ => const AdminDashboardScreen(),
       };
       Navigator.push(context, MaterialPageRoute(builder: (_) => screen));

@@ -9,6 +9,7 @@ import 'cart_refresh.dart';
 import 'admin_logins_screen.dart';
 import 'admin_news_screen.dart';
 import 'admin_places_screen.dart';
+import 'admin_customers_screen.dart';
 import 'admin_problems_screen.dart';
 import 'admin_restaurants_screen.dart';
 import 'admin_riders_screen.dart';
@@ -227,6 +228,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final waitingRiders = s?.ridersPending ?? 0;
     final locked = s?.lockedLogins ?? 0;
     final problems = s?.orderProblems ?? 0;
+    final fakes = s?.fakeOrderers ?? 0;
     Widget tile(String label, int? value, VoidCallback onTap, {bool highlight = false}) => Card(
       margin: EdgeInsets.zero,
       child: InkWell(
@@ -296,7 +298,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           trn(problems, '1 order has a problem', '{n} orders have a problem'),
                           () => _push(const AdminProblemsScreen()),
                         ),
-                      if (waitingRestaurants + waitingRiders + locked + problems == 0)
+                      if (fakes > 0)
+                        waiting(
+                          Icons.phone_disabled_outlined,
+                          trn(fakes, '1 customer didn’t take an order', '{n} customers didn’t take their orders'),
+                          () => _push(const AdminCustomersScreen()),
+                        ),
+                      if (waitingRestaurants + waitingRiders + locked + problems + fakes == 0)
                         ListTile(
                           leading: Icon(Icons.check_circle, color: AppColors.primary),
                           title: Text(tr('Nothing waiting. All caught up!')),
@@ -365,6 +373,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _row(Icons.add_business_outlined, tr('Add restaurant'), _addRestaurant),
             _row(Icons.newspaper, tr('News posts'), () => _push(const AdminNewsScreen())),
             _row(Icons.outlined_flag, tr('Order problems'), () => _push(const AdminProblemsScreen())),
+            _row(Icons.phone_disabled_outlined, tr('Fake orders'), () => _push(const AdminCustomersScreen())),
             _row(Icons.lock_outline, tr('Wrong password attempts'), () => _push(const AdminLoginsScreen())),
           ],
         ),
@@ -384,6 +393,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _row(Icons.category_outlined, tr('Categories'), () => _push(const AdminPlacesScreen(categories: true))),
           _row(Icons.newspaper, tr('News posts'), () => _push(const AdminNewsScreen())),
           _row(Icons.outlined_flag, tr('Order problems'), () => _push(const AdminProblemsScreen())),
+          _row(Icons.phone_disabled_outlined, tr('Fake orders'), () => _push(const AdminCustomersScreen())),
           _row(Icons.lock_outline, tr('Wrong password attempts'), () => _push(const AdminLoginsScreen())),
           const SizedBox(height: 20),
           Card(

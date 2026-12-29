@@ -62,6 +62,8 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
   late final _name = TextEditingController(text: widget.existing?.itemName);
   late final _section = TextEditingController(text: widget.existing?.category);
   late final _price = TextEditingController(text: _plain(widget.existing?.price));
+  late final _oldPrice = TextEditingController(text: _plain(widget.existing?.oldPrice));
+  bool _oldPriceWrong = false;
   late final _description = TextEditingController(text: widget.existing?.description);
   late bool _available = widget.existing?.isAvailable ?? true;
   late final _sizes = [for (final s in widget.existing?.sizes ?? const <DishOption>[]) _OptionRow(s)];
@@ -76,7 +78,7 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
 
   @override
   void dispose() {
-    for (final c in [_name, _section, _price, _description]) {
+    for (final c in [_name, _section, _price, _oldPrice, _description]) {
       c.dispose();
     }
     for (final o in [..._sizes, ..._extras]) {
@@ -98,11 +100,17 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
         : _plain(sizes.map((s) => s.price).reduce((a, b) => a < b ? a : b));
     final errors = RestaurantValidator.validateItem(_name.text, _section.text, price);
     if (sizesProblem != null) errors.remove(ItemField.price);
-    if (errors.isNotEmpty || sizesProblem != null || extrasProblem != null) {
+    // Only a higher price before makes it a deal. Sizes have their own prices.
+    final now = RestaurantValidator.parseAmount(price, RestaurantValidator.maxItemPrice);
+    final before = RestaurantValidator.parseAmount(_oldPrice.text, RestaurantValidator.maxItemPrice);
+    final oldWrong =
+        sizes.isEmpty && _oldPrice.text.trim().isNotEmpty && (before == null || (now != null && before <= now));
+    if (errors.isNotEmpty || sizesProblem != null || extrasProblem != null || oldWrong) {
       setState(() {
         _errors = errors;
         _sizesProblem = sizesProblem;
         _extrasProblem = extrasProblem;
+        _oldPriceWrong = oldWrong;
       });
 
       return;
@@ -121,6 +129,7 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
           price: RestaurantValidator.parseAmount(price, RestaurantValidator.maxItemPrice)!,
           sizes: sizes,
           extras: extras,
+          oldPrice: sizes.isEmpty ? before : null,
           description: description.isEmpty ? null : description,
           isAvailable: _available,
         ),
@@ -301,6 +310,15 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
             decoration: _decoration(tr('Price (Rs.)'),
                 error: _errors.contains(ItemField.price) ? tr('Enter a price in rupees') : null),
+          ),
+          if (_sizes.isEmpty) const SizedBox(height: 12),
+          if (_sizes.isEmpty) TextField(
+            controller: _oldPrice,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+            decoration: _decoration(tr('Price before (Rs., optional)'),
+                helper: tr('On offer? The higher old price shows crossed out.'),
+                error: _oldPriceWrong ? tr('This must be more than the price now') : null),
           ),
           const SizedBox(height: 12),
           TextField(

@@ -98,6 +98,12 @@ class OrderAlerts {
             : tr('It’s on its way soon. Open the app to see it.'),
       );
     }
+    if (r.isNotTaken) {
+      return (
+        title: trf('{restaurant} says you didn’t take your order', {'restaurant': name}),
+        body: tr('If that’s wrong, call the restaurant.'),
+      );
+    }
     if (r.isDelivered) {
       return (
         title: trf('✅ Order from {restaurant} delivered', {'restaurant': name}),
@@ -171,7 +177,7 @@ class OrderAlerts {
               'code': o.pickupCode ?? '',
               'items': trn(o.itemCount, '1 item', '{n} items'),
               'total':
-                  Formatters.pkr(o.total) +
+                  Formatters.pkr(o.toPay) +
                   (o.scheduledFor == null
                       ? ''
                       : ' · ${trf('For later: {time}', {'time': OrderTime.label(o.scheduledFor!, DateTime.now())})}'),

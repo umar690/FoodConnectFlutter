@@ -7,6 +7,8 @@ import '../utils/contact.dart';
 import '../utils/order_time.dart';
 import '../utils/phone_utils.dart';
 import 'backend.dart';
+import 'customer_reports.dart';
+import 'delivery_codes.dart';
 import 'order_cart.dart';
 import 'promo_codes.dart';
 import 'reward_cards.dart';
@@ -49,6 +51,11 @@ class OrderRequest {
     this.scheduledFor,
     this.declineReason,
     this.rewardCost = 0,
+    this.deliveryFee,
+    this.linePrices = const [],
+    this.needsCode = false,
+    this.deliveryCode,
+    this.notTakenReason,
   });
 
   final String id;
@@ -108,6 +115,23 @@ class OrderRequest {
   /// The stamps of the customer's full reward card this order uses; 0 without the reward.
   final int rewardCost;
 
+  /// What the restaurant asks for this delivery, when it was known; paid on top of [total].
+  final double? deliveryFee;
+
+  /// What each of [lines] costs; empty from older versions of the app.
+  final List<double> linePrices;
+
+  /// The customer has a delivery code for the rider ([DeliveryCodes]); [deliveryCode] is the one
+  /// that was typed when the food was handed over.
+  final bool needsCode;
+  final String? deliveryCode;
+
+  /// Why it ended as "not taken" ([OrderRequests.notTakenReasons]).
+  final String? notTakenReason;
+
+  /// Everything the customer pays: the dishes less the discount, and the delivery if known.
+  double get toPay => total + (deliveryFee ?? 0);
+
   bool get usesReward => rewardCost > 0 && discount > 0;
 
   bool get hasOpenProblem => problem != null && problemSolvedAt == null;
@@ -131,6 +155,9 @@ class OrderRequest {
 
   /// Taken back by the customer; only the dishes, total and time are left.
   bool get isCancelled => status == OrderRequests.statusCancelled;
+
+  /// The customer didn't take it although it was made.
+  bool get isNotTaken => status == OrderRequests.statusNotTaken;
   bool get hasRider => (riderName ?? '').trim().isNotEmpty;
 
   bool get riderDeclined => hasRider && riderId != null && riderDeclinedId == riderId;
@@ -192,6 +219,13 @@ class OrderRequest {
       scheduledFor: date(m['scheduledFor']),
       declineReason: text(m['declineReason']),
       rewardCost: (m['rewardCost'] as num?)?.toInt() ?? 0,
+      deliveryFee: (m['deliveryFee'] as num?)?.toDouble(),
+      linePrices: m['linePrices'] is List
+          ? [for (final p in m['linePrices'] as List) p is num ? p.toDouble() : 0]
+          : const [],
+      needsCode: m['needsCode'] == true,
+      deliveryCode: text(m['deliveryCode']),
+      notTakenReason: text(m['notTakenReason']),
     );
   }
 }
@@ -265,6 +299,9 @@ class OrderRequests {
   /// Taken back by the customer before the restaurant answered.
   static const statusCancelled = 'cancelled';
 
+  /// Made by the restaurant, but the customer didn't take it (a fake order, or refused).
+  static const statusNotTaken = 'not_taken';
+
   /// "Ready in" choices for the owner, in minutes.
   static const readyChoices = [15, 30, 45, 60, 90];
 
@@ -322,6 +359,9 @@ class OrderRequests {
     String? payment,
     int rewardCost = 0,
     DateTime? scheduledFor,
+    double? deliveryFee,
+    List<double>? linePrices,
+    bool needsCode = false,
   }) {
     final name = _clip(customer?.name, maxName);
     final phone = PhoneUtils.toE164(customer?.phone);
@@ -347,6 +387,9 @@ class OrderRequests {
       if (rewardCost > 0 && discount > 0) ...{'rewardCost': rewardCost, 'discount': discount},
       'payment': ?payment,
       if (scheduledFor != null) 'scheduledFor': Timestamp.fromDate(scheduledFor),
+      'deliveryFee': ?deliveryFee,
+      if (linePrices != null) 'linePrices': linePrices.take(60).toList(),
+      if (needsCode) 'needsCode': true,
     };
   }
 
@@ -414,9 +457,12 @@ class OrderRequests {
     _ => null,
   };
 
-  /// Delivered, declined or cancelled: nothing more will happen to it.
+  /// Delivered, declined, cancelled or not taken: nothing more will happen to it.
   static bool isFinished(String status) =>
-      status == statusDelivered || status == statusDeclined || status == statusCancelled;
+      status == statusDelivered ||
+      status == statusDeclined ||
+      status == statusCancelled ||
+      status == statusNotTaken;
 
   /// A rider can be picked while the food is being prepared or is ready.
   static bool canAssignRider(String status) => status == statusConfirmed || status == statusReady;
@@ -553,10 +599,12 @@ class OrderRequests {
     bool promoOnce = false,
     int rewardCost = 0,
     DateTime? scheduledFor,
+    double? deliveryFee,
   }) async {
     if (!Backend.isConfigured || r.restaurantId.isEmpty || cartLines.isEmpty) return null;
     // Now: the cart may change while signing in.
-    final lines = [for (final l in cartLines) '${l.item.itemName} × ${l.quantity}'];
+    final lines = [for (final l in cartLines) '${l.item.orderName} × ${l.quantity}'];
+    final prices = [for (final l in cartLines) l.total];
     final count = cartLines.fold(0, (n, l) => n + l.quantity);
     final day = dayKey(DateTime.now());
     final (known, fresh) = await _freshRestaurant(r.restaurantId);
@@ -571,6 +619,9 @@ class OrderRequests {
     var pay = payment;
     var later = scheduledFor;
     var who = customer;
+    final isDelivery = (customer?.address ?? '').trim().isNotEmpty || customer?.pin != null;
+    // Newer details; left out when the published rules don't know them yet.
+    var extras = true;
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
         if (attempt > 0 && await _arrived(doc)) return doc.id;
@@ -591,9 +642,15 @@ class OrderRequests {
           payment: pay,
           rewardCost: rewardCost,
           scheduledFor: later,
+          deliveryFee: extras && isDelivery ? deliveryFee : null,
+          linePrices: extras ? prices : null,
+          needsCode: extras && isDelivery,
         );
         // One step: an order never arrives without the note that its code or reward is used.
         final batch = Backend.db.batch()..set(doc, request);
+        if (request['needsCode'] == true) {
+          batch.set(DeliveryCodes.doc(doc.id), {'uid': user.uid, 'code': DeliveryCodes.newCode(pickupCode)});
+        }
         final phone = request['customerPhone'] as String?;
         if (promoOnce && promoCode != null && phone != null) {
           batch.set(PromoCodes.useDoc(r.restaurantId, promoCode, phone), {
@@ -617,6 +674,11 @@ class OrderRequests {
         // Refused by the rules: this restaurant doesn't take orders in the app (no retry).
         if (e.code == 'permission-denied') {
           if (attempt > 0 && await _arrived(doc)) return doc.id;
+          if (extras) {
+            extras = false;
+            attempt--;
+            continue;
+          }
           // The chosen time was refused (this phone's clock may be wrong): written in the note.
           if (later != null) {
             who = customer?.withNote(
@@ -701,7 +763,7 @@ class OrderRequests {
     try {
       final s = await _col.doc(id).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 10));
       final status = s.data()?['status'];
-      return !s.exists || status == statusCancelled || status == statusDeclined;
+      return !s.exists || status == statusCancelled || status == statusDeclined || status == statusNotTaken;
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') return true;
       rethrow;
@@ -886,16 +948,80 @@ class OrderRequests {
     ...orders.where((o) => !o.hasOpenProblem),
   ];
 
-  /// Delivered. With a reward card, the stamp is added (or the used ones taken off) in the same step.
-  static Future<void> deliver(OrderRequest o, Restaurant r) async {
+  // ---- The customer didn't take it ----
+
+  /// Same ids as firestore.rules and the Android app.
+  static const notTakenReasons = ['fake', 'refused', 'no_answer'];
+
+  static String notTakenLabel(String? id) => switch (id) {
+    'fake' => tr('Fake order or wrong number'),
+    'refused' => tr('Customer refused it'),
+    'no_answer' => tr('No answer, nobody there'),
+    _ => tr('Customer didn’t take it'),
+  };
+
+  /// Ends the order and tells the administrator, in one step.
+  static Future<void> notTaken(OrderRequest o, String reason) async {
+    final batch = Backend.db.batch()
+      ..update(_col.doc(o.id), {
+        'status': statusNotTaken,
+        'notTakenReason': reason,
+        'updatedAt': FieldValue.serverTimestamp(),
+      })
+      ..set(CustomerReports.doc(o.id), CustomerReports.newReport(o, reason, FieldValue.serverTimestamp()));
+    await batch.commit().timeout(const Duration(seconds: 15));
+  }
+
+  /// The rider hands the food over: true when [code] is the customer's. A reward stamp is added in
+  /// the same step. Needs the internet.
+  static Future<bool> deliverAsRider(OrderRequest o, Restaurant? r, String code) async {
+    final order = {'status': statusDelivered, 'deliveryCode': code, 'updatedAt': FieldValue.serverTimestamp()};
     final uid = o.customerUid;
-    if (uid == null || (o.rewardCost <= 0 && RewardPlan.of(r) == null)) return setStatus(o.id, statusDelivered);
+    Future<bool> save(void Function(WriteBatch b) more) async {
+      final batch = Backend.db.batch()..update(_col.doc(o.id), order);
+      more(batch);
+      try {
+        await batch.commit().timeout(const Duration(seconds: 15));
+        return true;
+      } on FirebaseException catch (e) {
+        if (e.code == 'permission-denied' || e.code == 'not-found') return false;
+        rethrow;
+      }
+    }
+
+    if (uid != null && r != null && (o.rewardCost > 0 || RewardPlan.of(r) != null)) {
+      final card = RewardCards.doc(o.restaurantId, uid);
+      final data = {'lastOrderId': o.id, 'updatedAt': FieldValue.serverTimestamp()};
+      // A rider can't read the card: one more on it, or else the first one.
+      if (await save(
+        (b) => b.update(card, {
+          ...data,
+          'stamps': FieldValue.increment(o.rewardCost > 0 ? -o.rewardCost : 1),
+          if (o.rewardCost > 0) 'orderId': FieldValue.delete(),
+        }),
+      )) {
+        return true;
+      }
+      if (o.rewardCost <= 0 &&
+          await save((b) => b.set(card, {...data, 'stamps': 1, 'restaurantId': o.restaurantId, 'uid': uid}))) {
+        return true;
+      }
+    }
+    return save((_) {});
+  }
+
+  /// Delivered by the restaurant; [code] when the customer told theirs. With a reward card, the stamp
+  /// is added (or the used ones taken off) in the same step.
+  static Future<void> deliver(OrderRequest o, Restaurant r, {String? code}) async {
+    final done = {'status': statusDelivered, 'deliveryCode': ?code, 'updatedAt': FieldValue.serverTimestamp()};
+    final uid = o.customerUid;
+    if (uid == null || (o.rewardCost <= 0 && RewardPlan.of(r) == null)) return _finish(o.id, done, code);
     final card = RewardCards.doc(o.restaurantId, uid);
     try {
       await Backend.db.runTransaction<void>((tx) async {
         final now = await tx.get(card);
         final stamps = RewardCards.stampsAfter((now.data()?['stamps'] as num?)?.toInt(), o.rewardCost);
-        tx.update(_col.doc(o.id), {'status': statusDelivered, 'updatedAt': FieldValue.serverTimestamp()});
+        tx.update(_col.doc(o.id), done);
         if (stamps == null) return;
         final data = {'stamps': stamps, 'lastOrderId': o.id, 'updatedAt': FieldValue.serverTimestamp()};
         if (now.exists) {
@@ -907,7 +1033,16 @@ class OrderRequests {
     } on FirebaseException catch (e) {
       // A card the rules refuse never stops a delivery.
       if (e.code != 'permission-denied') rethrow;
-      await setStatus(o.id, statusDelivered);
+      await _finish(o.id, done, code);
+    }
+  }
+
+  static Future<void> _finish(String id, Map<String, dynamic> done, String? code) async {
+    try {
+      await _col.doc(id).update(done);
+    } on FirebaseException catch (e) {
+      if (code != null && e.code == 'permission-denied') throw const WrongCodeException();
+      rethrow;
     }
   }
 
@@ -994,4 +1129,9 @@ class OrderRequests {
 class OrderInProgressException implements Exception {
   const OrderInProgressException(this.restaurantName);
   final String restaurantName;
+}
+
+/// The delivery code the restaurant typed isn't the customer's.
+class WrongCodeException implements Exception {
+  const WrongCodeException();
 }

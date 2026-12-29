@@ -141,6 +141,7 @@ class OrderCart {
     String? mapLink,
     String? payment,
     String? forLater,
+    double? deliveryFee,
   }) {
     // With a phone or address, the note is just a note ("less spicy"); otherwise it's the old
     // "delivery address / note" line.
@@ -150,7 +151,7 @@ class OrderCart {
       ..write('\n\n');
     var i = 1;
     for (final l in lines) {
-      sb.write('${i++}. ${l.item.itemName} x ${l.quantity}');
+      sb.write('${i++}. ${l.item.orderName} x ${l.quantity}');
       if (l.item.price > 0) sb.write(' = ${Formatters.pkr(l.total)}');
       sb.write('\n');
     }
@@ -166,7 +167,12 @@ class OrderCart {
                 : '${trf('Promo code {code}: {amount} off', {'code': _promo!.code, 'amount': Formatters.pkr(off)})}\n',
           );
       }
-      sb.write(trf('Total: {total}', {'total': Formatters.pkr(t - off)}));
+      if (deliveryFee != null) {
+        sb.write(
+          '${trf('Delivery: {amount}', {'amount': deliveryFee == 0 ? tr('Free') : Formatters.pkr(deliveryFee)})}\n',
+        );
+      }
+      sb.write(trf('Total: {total}', {'total': Formatters.pkr(t - off + (deliveryFee ?? 0))}));
       if (pricesEstimated) sb.write(' ${tr('(estimated from the app\'s sample menu)')}');
       sb.write('\n');
     }

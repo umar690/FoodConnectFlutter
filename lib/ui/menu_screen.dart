@@ -11,6 +11,7 @@ import '../repositories/order_cart.dart';
 import '../repositories/promo_codes.dart';
 import '../repositories/restaurant_ratings_repository.dart';
 import '../utils/contact.dart';
+import '../utils/delivery_fees.dart';
 import '../utils/food_pictures.dart';
 import '../utils/formatters.dart';
 import '../utils/opening_hours.dart';
@@ -534,7 +535,7 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
   /// Whether they deliver, what it costs and when they're open: what the restaurant said, no guesses.
   Widget _deliveryBox() {
     final hours = OpeningHours.formatRange(r.openingTime, r.closingTime);
-    final c = r.deliveryCharges;
+    final c = DeliveryFees.amount(r);
     final (title, line) = r.deliveryAvailable == null
         ? (tr('Ask about delivery'), null)
         : !r.isDeliveryConfirmed
@@ -543,9 +544,9 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
             tr('Delivery available'),
             c == null
                 ? tr('Ask the restaurant about delivery charges')
-                : c == 0
+                : DeliveryFees.isFree(r)
                 ? tr('Free delivery')
-                : trf('Delivery charges: {amount}', {'amount': Formatters.pkr(c)}),
+                : trf('Delivery charges: {amount}', {'amount': c}),
           );
     return Container(
       decoration: BoxDecoration(
@@ -885,11 +886,19 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 15, height: 1.25, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
               ),
+              if (item.isDeal)
+                Text(
+                  item.dealText,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, height: 1.3, color: AppColors.textSecondary),
+                ),
               const SizedBox(height: 3),
               Text(
                 '${Formatters.dishPrice(item)}${r.menuIsSample ? ' ${tr('(est.)')}' : ''}',
                 style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark),
               ),
+              if (item.saving > 0) OldPrice(item),
               if (!r.menuIsSample && !item.isAvailable)
                 Padding(padding: const EdgeInsets.only(top: 4), child: Pill(tr('Not available'))),
             ],

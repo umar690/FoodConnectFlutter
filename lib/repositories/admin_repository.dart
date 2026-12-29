@@ -10,6 +10,7 @@ import '../models/models.dart';
 import '../utils/map_places_parser.dart';
 import '../utils/rider_safety.dart';
 import 'backend.dart';
+import 'customer_reports.dart';
 import 'login_guard.dart';
 import 'order_requests.dart';
 import 'places_repository.dart';
@@ -50,6 +51,9 @@ class AdminStats {
 
   /// Orders with a problem nobody marked as solved.
   int orderProblems = 0;
+
+  /// Customers reported for orders they didn't take, and not blocked.
+  int fakeOrderers = 0;
 }
 
 enum RiderTab { pending, verified, deactivated }
@@ -239,6 +243,11 @@ class AdminRepository {
     try {
       orderProblems = (await OrderRequests.reported(DateTime.now())).where((o) => o.hasOpenProblem).length;
     } catch (_) {}
+    var fakeOrderers = 0;
+    try {
+      final (reports, blocked) = await (CustomerReports.recent(DateTime.now()), CustomerReports.blockedKeys()).wait;
+      fakeOrderers = CustomerReports.byCustomer(reports).where((c) => !c.keys.any(blocked.contains)).length;
+    } catch (_) {}
     // Config is optional: a failure means "not imported".
     DocumentSnapshot<Map<String, dynamic>>? config;
     try {
@@ -259,6 +268,7 @@ class AdminRepository {
     s.categories = c[8];
     s.lockedLogins = lockedLogins;
     s.orderProblems = orderProblems;
+    s.fakeOrderers = fakeOrderers;
     s.starterImported = config?.data()?[Backend.starterImportedField] == true;
     // Without the Config flag, restaurants already in Firestore mean an import ran before.
     if (!s.starterImported && config == null) s.starterImported = c[0] > 0;

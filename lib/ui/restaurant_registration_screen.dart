@@ -295,7 +295,8 @@ class _RestaurantRegistrationScreenState extends State<RestaurantRegistrationScr
         r,
         [for (final m in _menu) MenuItem(
             itemName: m.itemName, category: m.category, price: m.price,
-            description: m.description, isAvailable: m.isAvailable, sizes: m.sizes, extras: m.extras)],
+            description: m.description, isAvailable: m.isAvailable, sizes: m.sizes, extras: m.extras,
+            oldPrice: m.oldPrice)],
         logo: withoutPhotos ? null : _logo?.file,
         cover: withoutPhotos ? null : _cover?.file,
       );

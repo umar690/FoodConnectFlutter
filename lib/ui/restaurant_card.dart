@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../models/news_post.dart';
-import '../utils/formatters.dart';
+import '../utils/delivery_fees.dart';
 import '../utils/opening_hours.dart';
 import '../utils/rider_ratings.dart';
 import 'theme.dart';
@@ -148,8 +148,8 @@ class RestaurantCard extends StatelessWidget {
   }
 
   Widget _delivery() {
-    final c = r.deliveryCharges;
-    final free = r.isDeliveryConfirmed && c == 0;
+    final c = DeliveryFees.amount(r);
+    final free = DeliveryFees.isFree(r);
     final text = r.deliveryAvailable == null
         ? tr('Ask about delivery')
         : !r.isDeliveryConfirmed
@@ -158,7 +158,7 @@ class RestaurantCard extends StatelessWidget {
         ? tr('Delivery available')
         : free
         ? tr('Free delivery')
-        : trf('Delivery charges: {amount}', {'amount': Formatters.pkr(c)});
+        : trf('Delivery charges: {amount}', {'amount': c});
     return Row(
       children: [
         Icon(Icons.delivery_dining, size: 19, color: AppColors.textSecondary),

@@ -6,6 +6,8 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../notifications/order_alerts.dart';
 import '../notifications/owner_push.dart';
+import '../repositories/backend.dart';
+import '../repositories/customer_reports.dart';
 import '../repositories/data_repository.dart';
 import '../repositories/order_requests.dart';
 import '../repositories/owner_repository.dart';
@@ -13,9 +15,12 @@ import '../utils/contact.dart';
 import '../utils/formatters.dart';
 import '../utils/order_time.dart';
 import '../utils/payment.dart';
+import '../utils/receipt.dart';
 import '../utils/rider_message.dart';
 import 'app_sounds.dart';
+import 'delivery_code.dart';
 import 'order_problem.dart';
+import 'receipt_screen.dart';
 import 'rider_dialogs.dart';
 import 'sales_screen.dart';
 import 'theme.dart';
@@ -52,6 +57,9 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
   /// Orders whose problem was shown already.
   final _problems = <String>{};
 
+  /// Orders customers didn't take, as this restaurant reported them.
+  List<CustomerReport> _reports = const [];
+
   /// Orders for later whose "start now" was given already.
   final _due = <String>{};
   OrderTab _tab = OrderTab.newOrders;
@@ -63,6 +71,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
   void initState() {
     super.initState();
     _follow();
+    _loadReports();
     // Keeps "5 min ago" current and moves day-old new orders to Done.
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
       if (!mounted) return;
@@ -76,7 +85,9 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     super.didUpdateWidget(old);
     if (old.restaurant.restaurantId != widget.restaurant.restaurantId) {
       _taking = widget.restaurant.acceptingOrders;
+      _reports = const [];
       _follow();
+      _loadReports();
     }
   }
 
@@ -85,6 +96,18 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     _tick?.cancel();
     _stop();
     super.dispose();
+  }
+
+  Future<void> _loadReports() async {
+    if (!Backend.isConfigured) return;
+    final id = widget.restaurant.restaurantId;
+    try {
+      final list = await CustomerReports.ofRestaurant(id);
+      if (mounted && id == widget.restaurant.restaurantId) setState(() => _reports = list);
+    } catch (e) {
+      // Offline, or the rules aren't published yet: only the hint is missing.
+      debugPrint('Customer reports: $e');
+    }
   }
 
   void _stop() {
@@ -311,13 +334,11 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
   /// Ready, then delivered (delivered asks first: it ends the order). Ready also tells the rider:
   /// their WhatsApp chat opens with the order written, after picking one if there's none yet.
   Future<void> _moveOn(OrderRequest o, String status) async {
+    String? code;
     if (status == OrderRequests.statusDelivered) {
-      final yes = await _ask(
-        trf('Order {code} delivered?', {'code': o.pickupCode ?? ''}),
-        tr('Mark it delivered once the customer has the food. This ends the order.'),
-        tr('Mark delivered'),
-      );
-      if (yes != true || !mounted) return;
+      final typed = await showDeliveredDialog(context, order: o.pickupCode ?? '', askCode: o.needsCode);
+      if (typed == null || !mounted) return;
+      code = typed.isEmpty ? null : typed;
     }
     final ready = status == OrderRequests.statusReady;
     final tellRider = ready && o.hasRider && (o.riderPhone ?? '').isNotEmpty;
@@ -325,7 +346,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     final needsRider = ready && !o.hasRider && o.isDelivery;
     final saved = await _save(
       () => status == OrderRequests.statusDelivered
-          ? OrderRequests.deliver(o, widget.restaurant)
+          ? OrderRequests.deliver(o, widget.restaurant, code: code)
           : OrderRequests.setStatus(o.id, status),
       !ready
           ? tr('Delivered. It’s in Done now.')
@@ -338,6 +359,17 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     if (!saved || !mounted) return;
     if (tellRider) await _tellRider(o, ready: true);
     if (needsRider) await _pickRider(o, ready: true);
+  }
+
+  /// The customer didn't take the food: ends the order and tells the administrator.
+  Future<void> _notTaken(OrderRequest o) async {
+    final reason = await showNotTakenDialog(context, o);
+    if (reason == null || !mounted) return;
+    final saved = await _save(
+      () => OrderRequests.notTaken(o, reason),
+      tr('Saved. City Food Cart can see it and may block this customer.'),
+    );
+    if (saved) await _loadReports();
   }
 
   /// Opens the rider's WhatsApp chat with the order written; the owner taps send.
@@ -471,6 +503,9 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       await action();
       if (mounted) toast(context, done);
       return true;
+    } on WrongCodeException {
+      if (mounted) toast(context, tr('That isn’t the customer’s code. Ask them again, or leave it empty.'));
+      return false;
     } on OrderGoneException {
       if (mounted) toast(context, tr('This order isn’t there any more. The customer may have cancelled it.'));
       return false;
@@ -573,6 +608,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       OrderRequests.statusReady => (tr('Ready'), RiderColors.onlineContainer(context), green),
       OrderRequests.statusDelivered => (tr('Delivered'), RiderColors.onlineContainer(context), green),
       OrderRequests.statusCancelled => (tr('Cancelled'), AppColors.surfaceVariant, AppColors.textSecondary),
+      OrderRequests.statusNotTaken => (tr('Not taken'), AppColors.surfaceVariant, AppColors.danger),
       _ => (tr('Declined'), AppColors.surfaceVariant, AppColors.textSecondary),
     };
     return Container(
@@ -591,6 +627,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
     final next = OrderRequests.nextStatus(o.status);
     final readyAt = o.readyAt;
     final hasPhone = (o.customerPhone ?? '').isNotEmpty;
+    final before = isNew || active ? CustomerReports.about(o, _reports) : 0;
     Widget line(String text, {bool bold = false, Color? color}) => Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Text(
@@ -629,7 +666,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
             Text(
               [
                 trn(o.itemCount, '1 item', '{n} items'),
-                Formatters.pkr(o.total),
+                Formatters.pkr(o.toPay),
                 _ago(o.createdAt, now),
                 if (readyAt != null && o.scheduledFor == null) trf('ready by {time}', {'time': _time(readyAt)}),
               ].join(' · '),
@@ -670,7 +707,26 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                   color: AppColors.primaryDark,
                 ),
               ),
+            if ((o.deliveryFee ?? 0) > 0)
+              line(trf('🛵 With {amount} for the delivery', {'amount': Formatters.pkr(o.deliveryFee!)})),
             if (Payment.line(o.payment) case final pay?) line('💵 $pay'),
+            if (before > 0)
+              line(
+                trn(
+                  before,
+                  '⚠️ This customer didn’t take an order from you before. Call them first.',
+                  '⚠️ This customer didn’t take {n} orders from you before. Call them first.',
+                ),
+                bold: true,
+                color: AppColors.danger,
+              ),
+            if (o.isNotTaken)
+              line(
+                trf('Not taken: {reason}', {'reason': OrderRequests.notTakenLabel(o.notTakenReason)}),
+                color: AppColors.textSecondary,
+              ),
+            if (o.isDelivered && o.deliveryCode != null)
+              line(tr('🔐 Delivered with the customer’s code'), color: RiderColors.onlineText(context)),
             if (o.problem != null) OrderProblemBox(o, onSolve: () => _solve(o)),
             // Customer
             Container(
@@ -824,6 +880,26 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
                 ],
               ),
             ],
+            if (Receipt.canShow(o))
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => ReceiptScreen.open(context, Receipt.of(o, restaurant: widget.restaurant)),
+                      icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                      label: OneLineText(tr('Receipt')),
+                    ),
+                    if (active)
+                      TextButton(
+                        style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                        onPressed: () => _notTaken(o),
+                        child: OneLineText(tr('Customer didn’t take it')),
+                      ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -985,45 +1061,71 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
 
 /// Asks the restaurant why it can't take an order; the customer reads it. Gives back one of
 /// [OrderRequests.declineReasons], or null when it keeps the order.
-Future<String?> showDeclineDialog(BuildContext context, OrderRequest o) {
+Future<String?> showDeclineDialog(BuildContext context, OrderRequest o) => _pickReason(
+  context,
+  title: trf('Can’t take order {code}?', {'code': o.pickupCode ?? ''}),
+  question: tr('Why? The customer will see your answer.'),
+  reasons: [
+    for (final id in OrderRequests.declineReasons)
+      // A customer who collects the food is never too far away.
+      if (id != 'far' || o.isDelivery) (id, OrderRequests.declineLabel(id) ?? tr('Another reason')),
+  ],
+  yes: tr('Can’t take it'),
+);
+
+/// Asks what happened with food the customer didn't take. Gives back one of
+/// [OrderRequests.notTakenReasons], or null on Cancel.
+Future<String?> showNotTakenDialog(BuildContext context, OrderRequest o) => _pickReason(
+  context,
+  title: trf('Order {code} not taken?', {'code': o.pickupCode ?? ''}),
+  question: tr(
+    'What happened? This ends the order and tells City Food Cart, who can block customers that send fake orders. '
+    'Call the customer first.',
+  ),
+  reasons: [for (final id in OrderRequests.notTakenReasons) (id, OrderRequests.notTakenLabel(id))],
+  yes: tr('End order'),
+);
+
+Future<String?> _pickReason(
+  BuildContext context, {
+  required String title,
+  required String question,
+  required List<(String, String)> reasons,
+  required String yes,
+}) {
   String? picked;
   return showDialog<String>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setInner) => AlertDialog(
         scrollable: true,
-        title: Text(trf('Can’t take order {code}?', {'code': o.pickupCode ?? ''})),
+        title: Text(title),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(tr('Why? The customer will see your answer.')),
+            Text(question),
             const SizedBox(height: 8),
-            for (final id in OrderRequests.declineReasons)
-              // A customer who collects the food is never too far away.
-              if (id != 'far' || o.isDelivery)
-                ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  horizontalTitleGap: 8,
-                  leading: Icon(
-                    picked == id ? Icons.radio_button_checked : Icons.radio_button_off,
-                    color: picked == id ? AppColors.primary : AppColors.textSecondary,
-                  ),
-                  title: Text(
-                    OrderRequests.declineLabel(id) ?? tr('Another reason'),
-                    style: const TextStyle(fontSize: 15),
-                  ),
-                  selected: picked == id,
-                  onTap: () => setInner(() => picked = id),
+            for (final (id, label) in reasons)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                horizontalTitleGap: 8,
+                leading: Icon(
+                  picked == id ? Icons.radio_button_checked : Icons.radio_button_off,
+                  color: picked == id ? AppColors.primary : AppColors.textSecondary,
                 ),
+                title: Text(label, style: const TextStyle(fontSize: 15)),
+                selected: picked == id,
+                onTap: () => setInner(() => picked = id),
+              ),
           ],
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: OneLineText(tr('Cancel'))),
           FilledButton(
             onPressed: picked == null ? null : () => Navigator.pop(ctx, picked),
-            child: OneLineText(tr('Can’t take it')),
+            child: OneLineText(yes),
           ),
         ],
       ),

@@ -14,10 +14,11 @@ class SalesReport {
         completed.add(o);
         sales += o.total;
         discounts += o.discount;
-      } else if (o.isDeclined || o.isCancelled) {
+      } else if (o.isDeclined || o.isCancelled || o.isNotTaken) {
         cancelled.add(o);
         cancelledValue += o.total;
         if (o.isCancelled) byCustomer++;
+        if (o.isNotTaken) notTaken++;
       } else if (o.isWaiting) {
         unanswered++;
       } else {
@@ -36,12 +37,13 @@ class SalesReport {
   final List<OrderRequest> orders;
   final completed = <OrderRequest>[];
 
-  /// Declined by the restaurant or taken back by the customer.
+  /// Declined by the restaurant, taken back by the customer, or not taken when it was made.
   final cancelled = <OrderRequest>[];
   double sales = 0;
   double discounts = 0;
   double cancelledValue = 0;
   int byCustomer = 0;
+  int notTaken = 0;
   int unanswered = 0;
   int inProgress = 0;
   double inProgressValue = 0;
@@ -89,7 +91,7 @@ class SalesReport {
     return out.toList();
   }
 
-  int get byRestaurant => cancelled.length - byCustomer;
+  int get byRestaurant => cancelled.length - byCustomer - notTaken;
   double get average => completed.isEmpty ? 0 : sales / completed.length;
 
   static List<OrderRequest> _newestFirst(Iterable<OrderRequest> all) {
@@ -143,6 +145,7 @@ class SalesReport {
     OrderRequests.statusReady => tr('Ready'),
     OrderRequests.statusDelivered => tr('Completed'),
     OrderRequests.statusCancelled => tr('Cancelled by customer'),
+    OrderRequests.statusNotTaken => [tr('Not taken'), OrderRequests.notTakenLabel(o.notTakenReason)].join(': '),
     _ => [tr('Declined by restaurant'), ?OrderRequests.declineLabel(o.declineReason)].join(': '),
   };
 
@@ -171,6 +174,7 @@ class SalesReport {
       [tr('Cancelled orders'), cancelled.length],
       [tr('Declined by restaurant'), byRestaurant],
       [tr('Cancelled by customer'), byCustomer],
+      [tr('Not taken by customer'), notTaken],
       [tr('Discounts given (Rs.)'), discounts],
       [tr('Still in progress'), inProgress],
       [tr('No answer'), unanswered],
@@ -186,6 +190,7 @@ class SalesReport {
         tr('Total'),
         tr('Type'),
         tr('Rider'),
+        tr('Delivery (Rs.)'),
       ],
       for (final o in orders)
         [
@@ -200,6 +205,7 @@ class SalesReport {
           // A cancelled order's address is gone.
           o.isCancelled ? '' : (o.isDelivery ? tr('Delivery') : tr('Pick-up')),
           o.riderName,
+          o.deliveryFee,
         ],
       if (dishes.isNotEmpty) ...[
         [],

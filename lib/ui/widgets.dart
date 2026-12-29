@@ -406,3 +406,44 @@ class _IllustrationPainter extends CustomPainter {
   @override
   bool shouldRepaint(_IllustrationPainter old) => old.color != color || old.container != container;
 }
+
+/// A dish's price before the deal, crossed out, and how much is saved.
+class OldPrice extends StatelessWidget {
+  const OldPrice(this.item, {super.key, this.big = false});
+
+  final MenuItem item;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: trf('Was {old}. You save {amount}', {
+      'old': Formatters.pkr(item.oldPrice!),
+      'amount': Formatters.pkr(item.saving),
+    }),
+    excludeSemantics: true,
+    child: Wrap(
+      spacing: 6,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          Formatters.pkr(item.oldPrice!),
+          style: TextStyle(
+            fontSize: big ? 15 : 13,
+            color: AppColors.textSecondary,
+            decoration: TextDecoration.lineThrough,
+            decorationColor: AppColors.textSecondary,
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(8)),
+          child: Text(
+            trf('Save {amount}', {'amount': Formatters.pkr(item.saving)}),
+            style: TextStyle(fontSize: big ? 13 : 11.5, fontWeight: FontWeight.bold, color: AppColors.primaryDark),
+          ),
+        ),
+      ],
+    ),
+  );
+}

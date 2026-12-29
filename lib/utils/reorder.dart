@@ -41,6 +41,8 @@ class Reorder {
     for (final d in menu) {
       // A dish that has sizes now can't be ordered without one.
       if (d.itemName!.trim().toLowerCase() == want && d.sizes.isEmpty) return d;
+      // A deal, with the same dishes in it.
+      if (d.isDeal && d.orderName.toLowerCase() == want) return d;
     }
     for (final d in menu) {
       final start = '${d.itemName!.trim().toLowerCase()} (';

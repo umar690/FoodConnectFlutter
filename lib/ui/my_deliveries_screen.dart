@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/data_repository.dart';
+import '../repositories/delivery_codes.dart';
 import '../repositories/order_requests.dart';
 import '../repositories/registration_repository.dart';
 import '../utils/contact.dart';
-import '../utils/formatters.dart';
 import '../utils/payment.dart';
+import '../utils/receipt.dart';
 import 'app_sounds.dart';
+import 'delivery_code.dart';
 import 'rider_login.dart';
 import 'rider_order_popup.dart';
 import 'rider_dialogs.dart';
@@ -82,17 +84,19 @@ class MyDeliveriesButton extends StatelessWidget {
   );
 }
 
-/// The delivery cards ([pickUp] and [restaurant] are replaced in tests).
+/// The delivery cards ([pickUp], [deliver] and [restaurant] are replaced in tests).
 class DeliveryList extends StatelessWidget {
   const DeliveryList({
     super.key,
     required this.orders,
     this.pickUp = OrderRequests.pickUpAsRider,
+    this.deliver = OrderRequests.deliverAsRider,
     this.restaurant = _restaurant,
   });
 
   final List<OrderRequest> orders;
   final Future<bool> Function(String id, String riderId) pickUp;
+  final Future<bool> Function(OrderRequest o, Restaurant? r, String code) deliver;
   final Future<Restaurant?> Function(String id) restaurant;
 
   static Future<Restaurant?> _restaurant(String id) => RestaurantRepository.instance.restaurant(id);
@@ -110,7 +114,7 @@ class DeliveryList extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
             for (final o in orders)
-              _DeliveryCard(key: ValueKey(o.id), order: o, pickUp: pickUp, restaurant: restaurant),
+              _DeliveryCard(key: ValueKey(o.id), order: o, pickUp: pickUp, deliver: deliver, restaurant: restaurant),
           ],
         );
 }
@@ -122,10 +126,17 @@ String placeOf(Restaurant? r) => {
 }.join(', ');
 
 class _DeliveryCard extends StatefulWidget {
-  const _DeliveryCard({super.key, required this.order, required this.pickUp, required this.restaurant});
+  const _DeliveryCard({
+    super.key,
+    required this.order,
+    required this.pickUp,
+    required this.deliver,
+    required this.restaurant,
+  });
 
   final OrderRequest order;
   final Future<bool> Function(String id, String riderId) pickUp;
+  final Future<bool> Function(OrderRequest o, Restaurant? r, String code) deliver;
   final Future<Restaurant?> Function(String id) restaurant;
 
   @override
@@ -137,10 +148,51 @@ class _DeliveryCardState extends State<_DeliveryCard> {
   Restaurant? _from;
   bool _busy = false;
 
+  /// What the customer tells when they have the food.
+  final _code = TextEditingController();
+  String? _codeError;
+
   @override
   void initState() {
     super.initState();
     _loadRestaurant();
+  }
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delivered() async {
+    final code = _code.text.trim();
+    if (!DeliveryCodes.isValid(code)) {
+      setState(() => _codeError = tr('The code has 4 digits'));
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _codeError = null;
+    });
+    String? error;
+    var done = false;
+    try {
+      // The reward card needs the restaurant; without it only the stamp would be missing.
+      final from = _from ?? await widget.restaurant(widget.order.restaurantId);
+      done = await widget.deliver(widget.order, from, code);
+      if (!done) error = tr('That isn’t the right code. Ask the customer to read it again.');
+    } catch (e) {
+      debugPrint('Delivered: $e');
+      error = tr('Couldn’t save it. Check your internet and try again.');
+    }
+    if (done) AppSounds.success();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _codeError = error;
+    });
+    if (done) toast(context, tr('✅ Delivered. Thank you!'));
   }
 
   Future<void> _loadRestaurant() async {
@@ -285,7 +337,7 @@ class _DeliveryCardState extends State<_DeliveryCard> {
             Text(o.lines.join('\n'), style: const TextStyle(fontSize: 15, height: 1.4)),
             const SizedBox(height: 4),
             Text(
-              [trf('Total: {amount}', {'amount': Formatters.pkr(o.total)}), ?Payment.line(o.payment)].join(' · '),
+              [Receipt.totalLine(o), ?Payment.line(o.payment)].join(' · '),
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             if (!onTheWay) ...[
@@ -295,6 +347,21 @@ class _DeliveryCardState extends State<_DeliveryCard> {
                 onPressed: _busy ? null : _pickedUp,
                 icon: const Icon(Icons.check_circle_outline),
                 label: OneLineText(_busy ? tr('Sending…') : tr('Picked up')),
+              ),
+            ] else if (o.needsCode) ...[
+              const SizedBox(height: 16),
+              CodeField(controller: _code, label: tr('Customer’s delivery code'), error: _codeError, enabled: !_busy),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                style: gradientButtonStyle(AppGradients.rider),
+                onPressed: _busy ? null : _delivered,
+                icon: const Icon(Icons.check_circle_outline),
+                label: OneLineText(_busy ? tr('Sending…') : tr('Delivered')),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                tr('Give the food first, then ask for the 4-digit code in their app. No code? The restaurant can mark it delivered.'),
+                style: TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary),
               ),
             ] else ...[
               const SizedBox(height: 10),

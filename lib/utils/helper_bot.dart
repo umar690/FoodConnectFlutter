@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../l10n/app_language.dart';
 import '../models/models.dart';
+import 'delivery_fees.dart';
 import 'formatters.dart';
 import 'opening_hours.dart';
 import 'restaurant_search.dart';
@@ -484,7 +485,7 @@ class HelperBot {
       final deliver = [
         for (final r in restaurants)
           if (r.isDeliveryConfirmed) r,
-      ]..sort((a, b) => (a.deliveryCharges ?? 1e9).compareTo(b.deliveryCharges ?? 1e9));
+      ]..sort((a, b) => (DeliveryFees.lowest(a) ?? 1e9).compareTo(DeliveryFees.lowest(b) ?? 1e9));
       return deliver.isEmpty
           ? BotReply(
               tr('No restaurant has confirmed delivery yet. Ask them, or pick a rider.'),

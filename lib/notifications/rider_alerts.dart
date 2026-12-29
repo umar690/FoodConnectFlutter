@@ -72,7 +72,7 @@ class RiderAlerts {
         trf('Order {code} · {items} · {total}', {
           'code': o.pickupCode ?? '',
           'items': trn(o.itemCount, '1 item', '{n} items'),
-          'total': Formatters.pkr(o.total),
+          'total': Formatters.pkr(o.toPay),
         }),
         if (address.isNotEmpty) '📍 $address',
         if (o.pin != null) tr('📌 Exact location shared'),

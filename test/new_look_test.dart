@@ -167,7 +167,9 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('Rs. 80'), findsOneWidget);
-    expect(find.textContaining('without delivery'), findsOneWidget);
+    // The charge is known, so it is in the total.
+    expect(find.textContaining('with delivery'), findsOneWidget);
+    expect(find.textContaining('without delivery'), findsNothing);
     await tester.enterText(find.byType(TextField).at(0), 'Ali');
     await tester.enterText(find.byType(TextField).at(1), '0300 1234567');
     await tester.tap(find.text('Send order on WhatsApp'));

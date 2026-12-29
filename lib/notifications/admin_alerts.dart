@@ -6,6 +6,7 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/backend.dart';
+import '../repositories/customer_reports.dart';
 import '../repositories/login_guard.dart';
 import '../repositories/news_repository.dart';
 import '../repositories/order_requests.dart';
@@ -37,6 +38,7 @@ class AdminAlerts {
 
   /// Orders customers reported a problem with.
   static const kindProblems = 'problems';
+  static const kindFakes = 'fakes';
 
   /// Most ids kept per kind.
   static const maxIds = 500;
@@ -106,6 +108,12 @@ class AdminAlerts {
               AdminAlertItem(o.id, '${o.restaurantName}: ${OrderRequests.problemLabel(o.problem)}'),
         ];
       }),
+      _kind(kindFakes, () async {
+        return [
+          for (final r in await CustomerReports.recent(DateTime.now()))
+            AdminAlertItem(r.id, '${r.restaurantName}: ${OrderRequests.notTakenLabel(r.reason)}'),
+        ];
+      }),
     ]);
   }
 
@@ -153,6 +161,7 @@ class AdminAlerts {
       '🔒 {n} restaurant logins locked: 5 wrong passwords',
     ),
     kindProblems => trn(n, '🚩 A customer reported a problem', '🚩 {n} customers reported a problem'),
+    kindFakes => trn(n, '⚠️ A customer didn’t take an order', '⚠️ {n} orders weren’t taken by customers'),
     _ => trn(n, '🚩 A rider was reported', '🚩 {n} new rider reports'),
   };
 

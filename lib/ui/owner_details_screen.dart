@@ -4,6 +4,7 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../repositories/owner_repository.dart';
 import '../repositories/places_repository.dart';
+import '../utils/delivery_fees.dart';
 import '../utils/formatters.dart';
 import '../utils/validators.dart';
 import 'form_widgets.dart';
@@ -44,6 +45,10 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
   final _charges = TextEditingController();
   final _minimum = TextEditingController();
   final _location = TextEditingController();
+
+  /// Charges by distance: (up to km, Rs.) per line; none for one charge everywhere.
+  final _tiers = <(TextEditingController, TextEditingController)>[];
+  String? _tiersError;
   City? _city;
   String? _category;
   String? _opening, _closing;
@@ -63,6 +68,10 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
   void dispose() {
     for (final c in [_name, _owner, _area, _address, _description, _phone, _whatsapp, _charges, _minimum, _location]) {
       c.dispose();
+    }
+    for (final (km, fee) in _tiers) {
+      km.dispose();
+      fee.dispose();
     }
     super.dispose();
   }
@@ -85,6 +94,9 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
         final c = r.deliveryCharges;
         _charges.text = c == null || c == 0 ? '' : c.toStringAsFixed(c == c.roundToDouble() ? 0 : 2);
         _minimum.text = r.minOrderAmount?.toStringAsFixed(0) ?? '';
+        for (final t in r.deliveryTiers) {
+          _addTier(DeliveryFees.plain(t.km), DeliveryFees.plain(t.fee));
+        }
         _location.text = r.hasLocation ? LocationParser.format(r.latitude, r.longitude) : '';
         _city = CityRepository.instance.findById(r.cityId);
         _category = r.category;
@@ -97,6 +109,109 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  void _addTier([String km = '', String fee = '']) =>
+      _tiers.add((TextEditingController(text: km), TextEditingController(text: fee)));
+
+  /// One charge for every place, or a short table: "up to 3 km → Rs. 50".
+  Widget _chargesForm() {
+    final byDistance = _tiers.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: Text(tr('One charge')),
+              selected: !byDistance,
+              onSelected: (_) => setState(() {
+                _tiers.clear();
+                _tiersError = null;
+              }),
+            ),
+            ChoiceChip(
+              label: Text(tr('By distance')),
+              selected: byDistance,
+              onSelected: (_) => setState(() {
+                if (_tiers.isNotEmpty) return;
+                _addTier('3');
+                _addTier('6');
+              }),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (!byDistance)
+          FormTextField(
+            controller: _charges,
+            label: tr('Delivery charges (Rs., optional)'),
+            keyboard: TextInputType.number,
+            inputFormatters: digitsOnly,
+            error: _errors.contains(RestaurantField.charges) ? tr('Enter an amount up to Rs. 5000') : null,
+          )
+        else ...[
+          for (final row in _tiers)
+            Row(
+              key: ObjectKey(row.$1),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: FormTextField(
+                    controller: row.$1,
+                    label: tr('Up to (km)'),
+                    keyboard: const TextInputType.numberWithOptions(decimal: true),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FormTextField(
+                    controller: row.$2,
+                    label: tr('Charge (Rs.)'),
+                    keyboard: TextInputType.number,
+                    inputFormatters: digitsOnly,
+                  ),
+                ),
+                IconButton(
+                  tooltip: tr('Remove'),
+                  onPressed: () => setState(() => _tiers.remove(row)),
+                  icon: const Icon(Icons.close, size: 20),
+                ),
+              ],
+            ),
+          if (_tiersError != null) FieldError(_tiersError!),
+          if (_tiers.length < DeliveryTier.max)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => setState(_addTier),
+                icon: const Icon(Icons.add, size: 20),
+                label: OneLineText(tr('Add a distance')),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              tr(
+                'Measured in a straight line from your map location to the place the customer shares. Customers '
+                'further than the last distance can only choose pick-up.',
+              ),
+              style: TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// What is wrong with the table, or null.
+  String? _tiersProblem() {
+    if (_delivery != 'yes' || _tiers.isEmpty) return null;
+    final typed = DeliveryFees.parse([for (final (km, fee) in _tiers) (km.text, fee.text)]);
+    if (typed == null || typed.isEmpty) return tr('Type a distance (0.5 to 50 km) and a charge (up to Rs. 5000) on every line');
+    if (LocationParser.parse(_location.text) == null) return tr('Add your map location above first, so the distance can be measured');
+    return null;
   }
 
   String? _orNull(String s) => s.trim().isEmpty ? null : s.trim();
@@ -122,8 +237,14 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
       chargesText: _charges.text,
       minimumText: _minimum.text,
     );
-    setState(() => _errors = errors);
-    if (errors.isNotEmpty) {
+    final byDistance = _delivery == 'yes' && _tiers.isNotEmpty;
+    if (byDistance) errors.remove(RestaurantField.charges);
+    final tiersError = _tiersProblem();
+    setState(() {
+      _errors = errors;
+      _tiersError = tiersError;
+    });
+    if (errors.isNotEmpty || tiersError != null) {
       toast(context, tr(fixFieldsMessage));
       return;
     }
@@ -142,7 +263,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
         logoUrl = _logo == null ? _logoUrl : r.logoUrl;
         coverUrl = _cover == null ? _coverUrl : r.coverImageUrl;
       }
-      final hadMinimum = r.minOrderAmount != null;
+      final hadMinimum = r.minOrderAmount != null, hadTiers = r.deliveryTiers.isNotEmpty;
       final coords = LocationParser.parse(_location.text);
       final delivers = _delivery == 'yes';
       final city = _city;
@@ -159,7 +280,13 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
         ..closingTime = _closing
         ..deliveryAvailable = _delivery == null ? null : delivers
         ..deliveryCharges =
-            delivers ? RestaurantValidator.parseAmount(_charges.text, RestaurantValidator.maxDeliveryCharges) : null
+            // By distance: older versions of the app then say "ask the restaurant".
+            delivers && !byDistance
+            ? RestaurantValidator.parseAmount(_charges.text, RestaurantValidator.maxDeliveryCharges)
+            : null
+        ..deliveryTiers = byDistance
+            ? DeliveryFees.parse([for (final (km, fee) in _tiers) (km.text, fee.text)]) ?? const []
+            : const []
         ..minOrderAmount = delivers ? RestaurantValidator.parseMinimum(_minimum.text) : null
         ..logoUrl = logoUrl
         ..coverImageUrl = coverUrl
@@ -170,7 +297,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
           ..cityId = city.cityId
           ..cityName = city.cityName;
       }
-      await _repo.saveRestaurant(r, clearMinimum: hadMinimum);
+      await _repo.saveRestaurant(r, clearMinimum: hadMinimum, clearTiers: hadTiers);
       if (!mounted) return;
       toast(context, tr('Saved. Changes appear in the app right away.'));
       Navigator.pop(context, true);
@@ -322,12 +449,7 @@ class _OwnerDetailsScreenState extends State<OwnerDetailsScreen> {
         ]),
         if (_delivery == 'yes') ...[
           const SizedBox(height: 12),
-          FormTextField(
-                controller: _charges,
-                label: tr('Delivery charges (Rs., optional)'),
-                keyboard: TextInputType.number,
-                inputFormatters: digitsOnly,
-                error: err(RestaurantField.charges, tr('Enter an amount up to Rs. 5000'))),
+          _chargesForm(),
           FormTextField(
               controller: _minimum,
               label: tr('Minimum order for delivery (Rs., optional)'),

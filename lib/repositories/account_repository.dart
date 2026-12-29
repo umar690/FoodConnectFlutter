@@ -9,6 +9,7 @@ import '../models/user_profile.dart';
 import '../notifications/owner_push.dart';
 import '../utils/account_checks.dart';
 import 'backend.dart';
+import 'delivery_codes.dart';
 import 'login_guard.dart';
 import 'order_requests.dart';
 import 'promo_codes.dart';
@@ -247,6 +248,7 @@ class AccountRepository extends ChangeNotifier {
         RestaurantRatingsRepository.collection,
         PromoCodes.uses,
         RewardCards.collection,
+        DeliveryCodes.collection,
       ]) {
         for (final d in (await db.collection(ratings).where('uid', isEqualTo: u.uid).get()).docs) {
           deletes.add(d.reference.delete());

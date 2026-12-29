@@ -11,6 +11,7 @@ import '../repositories/data_repository.dart';
 import '../repositories/owner_mode.dart';
 import '../repositories/owner_repository.dart';
 import '../utils/contact.dart';
+import '../utils/delivery_fees.dart';
 import '../utils/formatters.dart';
 import 'cart_refresh.dart';
 import 'menu_editor_screen.dart';
@@ -270,10 +271,10 @@ class _OwnerHomeState extends State<OwnerHome> {
               if ((r.phoneNumber ?? '').isNotEmpty)
                 info(Icons.call, r.phoneNumber!, onTap: () => Contact.dial(context, r.phoneNumber)),
               if (hours.isNotEmpty) info(Icons.storefront_outlined, hours),
-              if (r.isDeliveryConfirmed && r.deliveryCharges != null)
+              if (DeliveryFees.amount(r) case final charges?)
                 info(
                   Icons.delivery_dining_outlined,
-                  trf('Delivery charges: {amount}', {'amount': Formatters.pkr(r.deliveryCharges!)}),
+                  trf('Delivery charges: {amount}', {'amount': charges}),
                 ),
               if (r.isDeliveryConfirmed && r.minOrderAmount != null)
                 info(

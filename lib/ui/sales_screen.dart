@@ -270,7 +270,7 @@ class _SalesScreenState extends State<SalesScreen> {
   }
 
   Widget _order(OrderRequest o) {
-    final off = o.isDeclined || o.isCancelled;
+    final off = o.isDeclined || o.isCancelled || o.isNotTaken;
     final code = (o.pickupCode ?? '').isEmpty ? '' : ' · #${o.pickupCode}';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -363,6 +363,7 @@ class _SalesScreenState extends State<SalesScreen> {
               if (s.discounts > 0) _row(tr('Discounts given'), Formatters.pkr(s.discounts)),
               _row(tr('Declined by restaurant'), '${s.byRestaurant}'),
               _row(tr('Cancelled by customer'), '${s.byCustomer}'),
+              if (s.notTaken > 0) _row(tr('Not taken by customer'), '${s.notTaken}'),
               const SizedBox(height: 6),
               for (final n in notes)
                 Padding(

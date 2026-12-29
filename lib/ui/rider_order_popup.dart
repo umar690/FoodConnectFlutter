@@ -14,8 +14,8 @@ import '../repositories/owner_repository.dart' show isPermissionDenied;
 import '../repositories/registration_repository.dart';
 import '../repositories/data_repository.dart';
 import '../utils/contact.dart';
-import '../utils/formatters.dart';
 import '../utils/payment.dart';
+import '../utils/receipt.dart';
 import 'app_sounds.dart';
 import 'my_deliveries_screen.dart';
 import 'rider_login.dart';
@@ -479,7 +479,7 @@ class _RiderOrderCardState extends State<_RiderOrderCard> {
                         Text(o.lines.join('\n'), style: const TextStyle(height: 1.4)),
                         const SizedBox(height: 4),
                         Text(
-                          [trf('Total: {amount}', {'amount': Formatters.pkr(o.total)}), ?Payment.line(o.payment)].join(' · '),
+                          [Receipt.totalLine(o), ?Payment.line(o.payment)].join(' · '),
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 12),
