@@ -120,7 +120,9 @@ class RestaurantCompactCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CoverImage(r, height: 100),
+              // Rows have a fixed height: the photo gives way when the labels need two lines
+              // ("Closed · opens 11:00 AM").
+              Flexible(child: CoverImage(r, height: 100)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
                 child: Column(
