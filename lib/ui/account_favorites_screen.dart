@@ -4,12 +4,13 @@ import '../l10n/app_language.dart';
 import '../models/user_profile.dart';
 import '../repositories/account_repository.dart';
 import 'account_widgets.dart';
+import 'menu_screen.dart';
 import 'restaurant_details_screen.dart';
 import 'skeleton.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// "My favourites": the restaurants and riders the logged-in customer saved.
+/// "My favourites": the restaurants, dishes and riders the logged-in customer saved.
 class AccountFavoritesScreen extends StatefulWidget {
   const AccountFavoritesScreen({super.key});
 
@@ -34,6 +35,10 @@ class _AccountFavoritesScreenState extends State<AccountFavoritesScreen> {
   Future<void> _open(Favorite f) async {
     if (f.isRider) {
       await showRiderContact(context, f.itemId);
+    } else if (f.isDish) {
+      if (f.restaurantId == null) return;
+      await MenuScreen.open(context, f.restaurantId!, itemId: f.itemId, openDish: true);
+      if (mounted) _reload();
     } else {
       await RestaurantDetailsScreen.open(context, f.itemId);
       if (mounted) _reload(); // the heart may have changed
@@ -72,7 +77,7 @@ class _AccountFavoritesScreenState extends State<AccountFavoritesScreen> {
               return StateMessage(
                 icon: Icons.favorite_border,
                 title: tr('No favourites yet'),
-                body: tr('Tap the heart on a restaurant page or a rider to save it here.'),
+                body: tr('Tap the heart on a restaurant, a dish or a rider to save it here.'),
               );
             }
             return ListView.builder(
@@ -80,7 +85,7 @@ class _AccountFavoritesScreenState extends State<AccountFavoritesScreen> {
               itemCount: list.length,
               itemBuilder: (context, i) {
                 final f = list[i];
-                final kind = f.isRider ? tr('Rider') : tr('Restaurant');
+                final kind = f.isRider ? tr('Rider') : f.isDish ? tr('Dish') : tr('Restaurant');
                 return Card(
                   margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
                   child: ListTile(

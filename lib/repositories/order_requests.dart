@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
@@ -12,6 +14,7 @@ import 'delivery_codes.dart';
 import 'order_cart.dart';
 import 'promo_codes.dart';
 import 'reward_cards.dart';
+import 'rider_history.dart';
 
 /// One order request (see [OrderRequests]).
 class OrderRequest {
@@ -609,7 +612,7 @@ class OrderRequests {
     final day = dayKey(DateTime.now());
     final (known, fresh) = await _freshRestaurant(r.restaurantId);
     if (known) {
-      if (fresh == null || !canConfirmInApp(fresh) || !fresh.acceptingOrders) return null;
+      if (fresh == null || !canConfirmInApp(fresh) || !fresh.takesOrdersAt(DateTime.now())) return null;
     } else if (r.approvalStatus != Restaurant.statusApproved) {
       return null;
     }
@@ -975,6 +978,12 @@ class OrderRequests {
   /// The rider hands the food over: true when [code] is the customer's. A reward stamp is added in
   /// the same step. Needs the internet.
   static Future<bool> deliverAsRider(OrderRequest o, Restaurant? r, String code) async {
+    final done = await _deliverAsRider(o, r, code);
+    if (done) unawaited(RiderHistory.add(o));
+    return done;
+  }
+
+  static Future<bool> _deliverAsRider(OrderRequest o, Restaurant? r, String code) async {
     final order = {'status': statusDelivered, 'deliveryCode': code, 'updatedAt': FieldValue.serverTimestamp()};
     final uid = o.customerUid;
     Future<bool> save(void Function(WriteBatch b) more) async {
@@ -1013,6 +1022,11 @@ class OrderRequests {
   /// Delivered by the restaurant; [code] when the customer told theirs. With a reward card, the stamp
   /// is added (or the used ones taken off) in the same step.
   static Future<void> deliver(OrderRequest o, Restaurant r, {String? code}) async {
+    await _deliver(o, r, code: code);
+    unawaited(RiderHistory.add(o));
+  }
+
+  static Future<void> _deliver(OrderRequest o, Restaurant r, {String? code}) async {
     final done = {'status': statusDelivered, 'deliveryCode': ?code, 'updatedAt': FieldValue.serverTimestamp()};
     final uid = o.customerUid;
     if (uid == null || (o.rewardCost <= 0 && RewardPlan.of(r) == null)) return _finish(o.id, done, code);

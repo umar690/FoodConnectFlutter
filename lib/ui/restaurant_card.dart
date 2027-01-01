@@ -49,7 +49,7 @@ class RestaurantCard extends StatelessWidget {
           _facts(),
           const SizedBox(height: 4),
           _delivery(),
-          if (deals.isNotEmpty || !r.acceptingOrders) ...[const SizedBox(height: 8), _tags()],
+          if (deals.isNotEmpty || _paused) ...[const SizedBox(height: 8), _tags()],
         ],
       ),
     ),
@@ -116,9 +116,12 @@ class RestaurantCard extends StatelessWidget {
     );
   }
 
+  /// Switched off by the owner; during a holiday "Closed until …" already says it.
+  bool get _paused => !r.acceptingOrders && !r.closedAt(DateTime.now());
+
   /// "Open now · Fast Food · Johar Town".
   Widget _facts() {
-    final status = OpeningHours.statusAt(r.openingTime, r.closingTime, DateTime.now());
+    final status = OpeningHours.statusOf(r, DateTime.now());
     final rest = [
       if (notBlank(r.category)) r.category!.trim(),
       if (notBlank(r.area)) r.area!.trim() else if (notBlank(r.cityName)) r.cityName!.trim(),
@@ -181,7 +184,7 @@ class RestaurantCard extends StatelessWidget {
     spacing: 8,
     runSpacing: 6,
     children: [
-      if (!r.acceptingOrders)
+      if (_paused)
         _tag(null, tr('Not taking orders now'), AppColors.surfaceVariant, AppColors.textSecondary),
       for (final d in deals.take(_maxTags))
         _tag(Icons.local_offer_outlined, d.title, AppColors.primaryContainer, AppColors.primaryDark),

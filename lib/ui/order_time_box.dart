@@ -17,7 +17,7 @@ class OrderTimeBox extends StatelessWidget {
 
   Future<void> _pick(BuildContext context) async {
     final at = now ?? DateTime.now();
-    final slots = OrderTime.slots(at, restaurant.openingTime, restaurant.closingTime);
+    final slots = OrderTime.slots(at, restaurant.openingTime, restaurant.closingTime, closed: restaurant.closedAt);
     final picked = await showModalBottomSheet<DateTime>(
       context: context,
       showDragHandle: true,
@@ -64,7 +64,7 @@ class OrderTimeBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final at = now ?? DateTime.now();
     final t = time;
-    final closed = OpeningHours.isOpenAt(restaurant.openingTime, restaurant.closingTime, at) == false;
+    final closed = OpeningHours.isOpen(restaurant, at) == false;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(

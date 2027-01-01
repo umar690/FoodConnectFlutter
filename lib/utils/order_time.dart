@@ -18,13 +18,18 @@ class OrderTime {
   static const startBefore = Duration(minutes: 45);
 
   /// Every half hour the restaurant is open, or every half hour when its timings aren't known.
-  static List<DateTime> slots(DateTime now, String? opening, String? closing) {
+  static List<DateTime> slots(
+    DateTime now,
+    String? opening,
+    String? closing, {
+    bool Function(DateTime t)? closed,
+  }) {
     final first = now.add(notice);
     final last = now.add(longest);
     var t = DateTime(first.year, first.month, first.day, first.hour);
     final out = <DateTime>[];
     while (!t.isAfter(last)) {
-      if (!t.isBefore(first) && OpeningHours.isOpenAt(opening, closing, t) != false) out.add(t);
+      if (!t.isBefore(first) && OpeningHours.isOpenAt(opening, closing, t) != false && closed?.call(t) != true) out.add(t);
       t = t.add(const Duration(minutes: _step));
     }
     return out;

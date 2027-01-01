@@ -1,5 +1,6 @@
 import 'ur_1.dart';
 import 'ur_10.dart';
+import 'ur_11.dart';
 import 'ur_2.dart';
 import 'ur_3.dart';
 import 'ur_4.dart';
@@ -21,6 +22,7 @@ final Map<String, String> urduTexts = {
   ...urPart8,
   ...urPart9,
   ...urPart10,
+  ...urPart11,
   // Templates without words (same in both languages).
   '{place} · {text}': '{place} · {text}',
   '📰 {title}': '📰 {title}',

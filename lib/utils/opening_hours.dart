@@ -1,4 +1,6 @@
 import '../l10n/app_language.dart';
+import '../models/models.dart';
+import 'holiday.dart';
 
 /// Opening hours stored as 24-hour "HH:mm" strings. A closing time earlier than the opening
 /// time means the restaurant closes after midnight.
@@ -28,6 +30,9 @@ class OpeningHours {
   }
 
   static bool? isOpenNow(String? opening, String? closing) => isOpenAt(opening, closing, DateTime.now());
+
+  /// Like [isOpenAt], and closed during a holiday closing too.
+  static bool? isOpen(Restaurant r, DateTime t) => r.closedAt(t) ? false : isOpenAt(r.openingTime, r.closingTime, t);
 
   static const _day = 24 * 60;
 
@@ -75,6 +80,11 @@ class OpeningHours {
       soon: false,
     );
   }
+
+  /// [statusAt] for a restaurant; "Closed until Monday" during a holiday closing.
+  static ({String text, bool open, bool soon})? statusOf(Restaurant r, DateTime now) => r.closedAt(now)
+      ? (text: Holiday.closedText(r.closedUntil!, now), open: false, soon: false)
+      : statusAt(r.openingTime, r.closingTime, now);
 
   /// "23:30" → "11:30 PM"; the input unchanged if it can't be parsed.
   static String to12Hour(String? hhmm) {

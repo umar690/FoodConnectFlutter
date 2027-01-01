@@ -4,12 +4,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_language.dart';
 import '../notifications/app_notifications.dart';
 import '../repositories/admin_repository.dart';
+import '../repositories/app_update.dart';
 import '../repositories/order_cart.dart';
 import '../repositories/selected_city.dart';
 import '../repositories/user_location.dart';
 import 'form_widgets.dart';
 import 'location_check.dart';
 import 'theme.dart';
+import 'update_message.dart';
 import 'widgets.dart';
 
 /// Settings: light or dark mode and the color theme (saved on this phone), the user's city,
@@ -17,8 +19,8 @@ import 'widgets.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  /// Shown in Settings and under More; keep in step with `version:` in pubspec.yaml.
-  static const version = '1.1.7';
+  /// Shown in Settings and under More.
+  static const version = AppUpdate.current;
 
   static const privacyUrl = 'https://umar690.github.io/foodconnect-legal/';
 
@@ -166,7 +168,7 @@ class SettingsScreen extends StatelessWidget {
               subtitle: trf('{email} · questions or account deletion', {'email': supportEmail}),
               onTap: () => _launch(context, supportMail, supportEmail),
             ),
-            _SettingRow(icon: Icons.settings_outlined, title: tr('App version'), subtitle: version),
+            const _VersionRow(),
           ],
         ),
       ),
@@ -288,6 +290,39 @@ Future<void> _pickLanguage(BuildContext context) async {
     ),
   );
   if (picked != null) await AppLanguage.instance.set(picked);
+}
+
+/// The app's version; when there is a newer one, tapping it opens the download.
+class _VersionRow extends StatefulWidget {
+  const _VersionRow();
+
+  @override
+  State<_VersionRow> createState() => _VersionRowState();
+}
+
+class _VersionRowState extends State<_VersionRow> {
+  AppRelease? _newer;
+
+  @override
+  void initState() {
+    super.initState();
+    AppUpdate.available().then((r) {
+      if (mounted && r != null) setState(() => _newer = r);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = _newer;
+    return _SettingRow(
+      icon: Icons.settings_outlined,
+      title: tr('App version'),
+      subtitle: r == null
+          ? AppUpdate.current
+          : '${AppUpdate.current} · ${trf('Version {version} is ready. Tap to update.', {'version': r.version})}',
+      onTap: r == null ? null : () => UpdateMessage.open(context, r),
+    );
+  }
 }
 
 /// One settings row; without [onTap] it is plain text (no arrow).

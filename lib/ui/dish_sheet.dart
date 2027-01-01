@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_language.dart';
 import '../models/models.dart';
+import '../models/user_profile.dart';
 import '../repositories/order_cart.dart';
 import '../utils/contact.dart';
 import '../utils/food_pictures.dart';
 import '../utils/formatters.dart';
+import 'favorite_button.dart';
 import 'food_picture.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -133,9 +135,25 @@ class _DishSheetState extends State<_DishSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          item.itemName ?? '',
-                          style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                item.itemName ?? '',
+                                style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                              ),
+                            ),
+                            if (item.itemId.isNotEmpty)
+                              FavoriteButton(
+                                type: Favorite.typeDish,
+                                itemId: item.itemId,
+                                name: item.itemName,
+                                subtitle: r.restaurantName,
+                                restaurantId: r.restaurantId,
+                                color: AppColors.primary,
+                              ),
+                          ],
                         ),
                         const SizedBox(height: 8),
                         Wrap(

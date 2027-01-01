@@ -19,6 +19,7 @@ import '../utils/receipt.dart';
 import '../utils/rider_message.dart';
 import 'app_sounds.dart';
 import 'delivery_code.dart';
+import 'holiday_card.dart';
 import 'order_problem.dart';
 import 'receipt_screen.dart';
 import 'rider_dialogs.dart';
@@ -925,6 +926,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GuideTarget('owner_open', child: _openCard()),
+        HolidayCard(restaurant: widget.restaurant),
         const SizedBox(height: 20),
         Row(
           children: [

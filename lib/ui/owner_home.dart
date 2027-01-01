@@ -30,6 +30,7 @@ import 'shell.dart';
 import 'skeleton.dart';
 import 'tap_guide.dart';
 import 'theme.dart';
+import 'update_message.dart';
 import 'welcome_popup.dart';
 import 'widgets.dart';
 
@@ -140,6 +141,7 @@ class _OwnerHomeState extends State<OwnerHome> {
       if (mounted) await AppNotifications.instance.askOnce(context);
       // The first time: the Urdu guide to the owner's app.
       if (mounted) await TapGuide.showOnce(context, GuideRole.owner, goTab: _guideTab);
+      if (mounted) await UpdateMessage.check(context);
     });
   }
 

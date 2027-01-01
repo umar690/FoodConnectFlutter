@@ -138,27 +138,39 @@ class UserProfile {
 
 /// A saved restaurant or rider ("Users/{uid}/Favorites/{type}_{itemId}").
 class Favorite {
-  const Favorite({required this.type, required this.itemId, this.name = '', this.subtitle = ''});
+  const Favorite({required this.type, required this.itemId, this.name = '', this.subtitle = '', this.restaurantId});
 
   static const typeRestaurant = 'restaurant';
   static const typeRider = 'rider';
+  static const typeDish = 'dish';
 
   final String type;
   final String itemId;
   final String name;
   final String subtitle;
 
+  /// The restaurant of a saved dish; null for a restaurant or rider.
+  final String? restaurantId;
+
   bool get isRider => type == typeRider;
+  bool get isDish => type == typeDish;
 
   /// The document id the rules require: type + "_" + itemId.
   static String docId(String type, String itemId) => '${type}_$itemId';
 
   /// The Firestore document (savedAt is added by the repository). Names are cut to the rules' 200.
-  static Map<String, dynamic> toMap(String type, String itemId, String? name, String? subtitle) => {
+  static Map<String, dynamic> toMap(
+    String type,
+    String itemId,
+    String? name,
+    String? subtitle, {
+    String? restaurantId,
+  }) => {
         'type': type,
         'itemId': itemId,
         'name': _cut(name, 200),
         'subtitle': _cut(subtitle, 200),
+        if (type == typeDish) 'restaurantId': ?restaurantId,
       };
 
   static Favorite? fromMap(Map<String, dynamic>? m) {
@@ -171,6 +183,7 @@ class Favorite {
       itemId: itemId,
       name: m['name'] is String ? m['name'] as String : '',
       subtitle: m['subtitle'] is String ? m['subtitle'] as String : '',
+      restaurantId: m['restaurantId'] is String ? m['restaurantId'] as String : null,
     );
   }
 

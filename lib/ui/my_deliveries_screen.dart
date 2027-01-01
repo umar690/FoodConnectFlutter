@@ -11,6 +11,7 @@ import '../utils/payment.dart';
 import '../utils/receipt.dart';
 import 'app_sounds.dart';
 import 'delivery_code.dart';
+import 'rider_history_screen.dart';
 import 'rider_login.dart';
 import 'rider_order_popup.dart';
 import 'rider_dialogs.dart';
@@ -40,7 +41,17 @@ class MyDeliveriesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final orders = RiderOrders.instance;
     return Scaffold(
-      appBar: GradientAppBar(title: Text(tr('My deliveries'))),
+      appBar: GradientAppBar(
+        title: Text(tr('My deliveries')),
+        actions: [
+          if (MyRegistrations.instance.riderId case final id?)
+            IconButton(
+              tooltip: tr('Delivery history'),
+              icon: const Icon(Icons.receipt_long_outlined),
+              onPressed: () => RiderHistoryScreen.open(context, id),
+            ),
+        ],
+      ),
       body: ListenableBuilder(
         listenable: Listenable.merge([orders.mine, orders.failed, orders.wrongLogin, MyRegistrations.instance]),
         builder: (context, _) {

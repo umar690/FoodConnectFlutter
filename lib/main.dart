@@ -6,6 +6,7 @@ import 'l10n/app_language.dart';
 
 import 'notifications/app_notifications.dart';
 import 'notifications/owner_push.dart';
+import 'repositories/app_errors.dart';
 import 'repositories/backend.dart';
 import 'repositories/map_places.dart';
 import 'repositories/order_requests.dart';
@@ -22,6 +23,7 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  AppErrors.listen();
   await ThemeSettings.instance.load();
   await AppLanguage.instance.load();
   // Phone notifications (news, rider approval, order reminder); doesn't hold up the splash.
@@ -152,6 +154,7 @@ class _StartUpState extends State<StartUp> {
     try {
       await Backend.init();
       unawaited(OwnerPush.start());
+      unawaited(AppErrors.flush());
       await Future.wait([
         CityRepository.instance.refresh(),
         CategoryRepository.instance.refresh(),

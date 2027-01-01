@@ -40,7 +40,7 @@ class OpenStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = OpeningHours.statusAt(r.openingTime, r.closingTime, DateTime.now());
+    final status = OpeningHours.statusOf(r, DateTime.now());
     if (status == null) return const SizedBox.shrink();
     if (!status.open) return Pill(status.text);
     return status.soon

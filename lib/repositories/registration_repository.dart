@@ -11,6 +11,7 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../utils/rider_ratings.dart';
 import 'backend.dart';
+import 'rider_history.dart';
 
 /// A photo couldn't be uploaded (for example, Firebase Storage isn't enabled for the project).
 /// The forms then offer to submit without photos.
@@ -294,6 +295,11 @@ class RegistrationRepository {
       await identityDoc(rider.riderId).delete();
     } catch (e) {
       debugPrint('CNIC record not deleted: $e');
+    }
+    try {
+      await RiderHistory.clear(rider.riderId);
+    } catch (e) {
+      debugPrint('Delivery history not deleted: $e');
     }
     await Backend.db.collection(Backend.riders).doc(rider.riderId).delete();
     await deleteIdPhotos(user.uid);

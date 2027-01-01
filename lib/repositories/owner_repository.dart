@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
@@ -43,6 +44,8 @@ class OwnerAccess {
     'rewardPercent',
     'rewardMax',
     'deliveryTiers',
+    'closedFrom',
+    'closedUntil',
   ];
 
   static const minPassword = AccountChecks.minPassword;
@@ -196,6 +199,13 @@ class OwnerRepository {
   /// The "Taking orders" switch: when off, customers see the restaurant isn't taking orders now.
   Future<void> setAcceptingOrders(String restaurantId, bool accepting) =>
       Backend.db.collection(Backend.restaurants).doc(restaurantId).update({'acceptingOrders': accepting});
+
+  /// Holiday closing from [from] until it opens again at [until]; nulls end it.
+  Future<void> setClosedDays(String restaurantId, DateTime? from, DateTime? until) =>
+      Backend.db.collection(Backend.restaurants).doc(restaurantId).update({
+        'closedFrom': from == null ? FieldValue.delete() : Timestamp.fromDate(from),
+        'closedUntil': until == null ? FieldValue.delete() : Timestamp.fromDate(until),
+      });
 
   /// Uploads a restaurant photo (logo, cover or dish) into the signed-in user's folder
   /// (restaurants/{uid}/..., allowed by the Storage rules) and returns its download URL.

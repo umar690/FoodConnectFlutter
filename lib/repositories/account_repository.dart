@@ -8,6 +8,7 @@ import '../l10n/app_language.dart';
 import '../models/user_profile.dart';
 import '../notifications/owner_push.dart';
 import '../utils/account_checks.dart';
+import 'app_errors.dart';
 import 'backend.dart';
 import 'delivery_codes.dart';
 import 'login_guard.dart';
@@ -16,6 +17,7 @@ import 'promo_codes.dart';
 import 'registration_repository.dart';
 import 'restaurant_ratings_repository.dart';
 import 'reward_cards.dart';
+import 'rider_history.dart';
 
 /// Customer accounts: log in / sign up with email or phone number, plus the account's profile
 /// (name, phone, delivery address, photo, bio, interests), saved favourites and WhatsApp order
@@ -230,6 +232,11 @@ class AccountRepository extends ChangeNotifier {
           } catch (_) {
             // no private CNIC record (older profile) or not this login's
           }
+          try {
+            await RiderHistory.clear(riderId);
+          } catch (_) {
+            // not this login's profile
+          }
           await db.collection(Backend.riders).doc(riderId).delete();
         } catch (_) {
           // made on another login: the rules refuse it; it can be deleted from My Rider Profile
@@ -249,6 +256,7 @@ class AccountRepository extends ChangeNotifier {
         PromoCodes.uses,
         RewardCards.collection,
         DeliveryCodes.collection,
+        AppErrors.collection,
       ]) {
         for (final d in (await db.collection(ratings).where('uid', isEqualTo: u.uid).get()).docs) {
           deletes.add(d.reference.delete());
@@ -298,12 +306,22 @@ class AccountRepository extends ChangeNotifier {
   }
 
   /// Saves ([on]) or removes a favourite.
-  Future<void> setFavorite(String type, String itemId, String? name, String? subtitle, bool on) async {
+  Future<void> setFavorite(
+    String type,
+    String itemId,
+    String? name,
+    String? subtitle,
+    bool on, {
+    String? restaurantId,
+  }) async {
     final u = account;
     if (u == null) throw NotLoggedInException();
     final doc = _favorites(u).doc(Favorite.docId(type, itemId));
     if (on) {
-      await doc.set({...Favorite.toMap(type, itemId, name, subtitle), 'savedAt': FieldValue.serverTimestamp()});
+      await doc.set({
+        ...Favorite.toMap(type, itemId, name, subtitle, restaurantId: restaurantId),
+        'savedAt': FieldValue.serverTimestamp(),
+      });
     } else {
       await doc.delete();
     }

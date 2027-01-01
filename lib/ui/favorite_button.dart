@@ -8,7 +8,7 @@ import 'account_widgets.dart';
 /// The heart on a restaurant page or rider card: saves to / removes from the account's
 /// favourites (Users/{uid}/Favorites). Guests are asked to log in first.
 ///
-/// [type] is [Favorite.typeRestaurant] or [Favorite.typeRider]; [subtitle] is a short line shown
+/// [type] is [Favorite.typeRestaurant], [Favorite.typeRider] or [Favorite.typeDish]; [subtitle] is a short line shown
 /// in "My favourites" (e.g. the area and city).
 class FavoriteButton extends StatefulWidget {
   const FavoriteButton({
@@ -17,6 +17,7 @@ class FavoriteButton extends StatefulWidget {
     required this.itemId,
     required this.name,
     this.subtitle,
+    this.restaurantId,
     this.color,
   });
 
@@ -24,6 +25,9 @@ class FavoriteButton extends StatefulWidget {
   final String itemId;
   final String? name;
   final String? subtitle;
+
+  /// The restaurant of a dish.
+  final String? restaurantId;
 
   /// Icon color (e.g. white on a photo); the theme's when null.
   final Color? color;
@@ -87,7 +91,14 @@ class _FavoriteButtonState extends State<FavoriteButton> {
       _saved = save;
     });
     try {
-      await _repo.setFavorite(widget.type, widget.itemId, widget.name, widget.subtitle, save);
+      await _repo.setFavorite(
+        widget.type,
+        widget.itemId,
+        widget.name,
+        widget.subtitle,
+        save,
+        restaurantId: widget.restaurantId,
+      );
       if (mounted) showAccountSnack(context, save ? tr('Saved to favourites') : tr('Removed from favourites'));
     } catch (e) {
       if (mounted) {

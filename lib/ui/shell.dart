@@ -24,6 +24,7 @@ import 'search_tab.dart';
 import 'stretch_search_bar.dart';
 import 'tap_guide.dart';
 import 'theme.dart';
+import 'update_message.dart';
 import 'welcome_popup.dart';
 
 enum ShellTab { home, restaurants, riders, search, cart, profile }
@@ -86,6 +87,7 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (mounted) await OrderCancel.askIfSent(context);
       // The very first time: the Urdu guide to every button.
       if (mounted && _tab == ShellTab.home) await TapGuide.showOnce(context, GuideRole.customer, goTab: _guideTab);
+      if (mounted) await UpdateMessage.check(context);
     });
     // A tapped notification can open Home now (order reminder), or its own screen.
     AppNotifications.instance.attachShell(_openHome);

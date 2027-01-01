@@ -591,14 +591,14 @@ class _ProfileTabState extends State<ProfileTab> {
           ButtonSegment(
             value: ProfileGrid.tabRestaurants,
             icon: const Icon(Icons.storefront_outlined),
-            label: Text(tr('Restaurants')),
+            label: OneLineText(tr('Restaurants')),
           ),
           ButtonSegment(
             value: ProfileGrid.tabBakeries,
             icon: const Icon(Icons.cake_outlined),
-            label: Text(tr('Bakeries')),
+            label: OneLineText(tr('Bakeries')),
           ),
-          ButtonSegment(value: ProfileGrid.tabRiders, icon: const Icon(Icons.two_wheeler), label: Text(tr('Riders'))),
+          ButtonSegment(value: ProfileGrid.tabRiders, icon: const Icon(Icons.two_wheeler), label: OneLineText(tr('Riders'))),
         ],
         selected: {_tab},
         onSelectionChanged: (s) => setState(() => _tab = s.first),

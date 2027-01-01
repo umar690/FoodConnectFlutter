@@ -7,6 +7,7 @@ import '../repositories/owner_mode.dart';
 import '../utils/guide_steps.dart';
 import '../repositories/places_repository.dart';
 import 'cart_refresh.dart';
+import 'admin_errors_screen.dart';
 import 'admin_logins_screen.dart';
 import 'admin_news_screen.dart';
 import 'admin_places_screen.dart';
@@ -14,6 +15,7 @@ import 'admin_customers_screen.dart';
 import 'admin_problems_screen.dart';
 import 'admin_restaurants_screen.dart';
 import 'admin_riders_screen.dart';
+import 'admin_version_screen.dart';
 import 'mode_switch.dart';
 import 'restaurant_registration_screen.dart';
 import 'shell.dart';
@@ -240,6 +242,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final locked = s?.lockedLogins ?? 0;
     final problems = s?.orderProblems ?? 0;
     final fakes = s?.fakeOrderers ?? 0;
+    final errors = s?.appErrors ?? 0;
     Widget tile(String label, int? value, VoidCallback onTap, {bool highlight = false}) => Card(
       margin: EdgeInsets.zero,
       child: InkWell(
@@ -319,7 +322,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               trn(fakes, '1 customer didn’t take an order', '{n} customers didn’t take their orders'),
                               () => _push(const AdminCustomersScreen()),
                             ),
-                          if (waitingRestaurants + waitingRiders + locked + problems + fakes == 0)
+                          if (errors > 0)
+                            waiting(
+                              Icons.info_outline,
+                              trn(errors, 'The app had 1 error on a phone', 'The app had {n} different errors on phones'),
+                              () => _push(const AdminErrorsScreen()),
+                            ),
+                          if (waitingRestaurants + waitingRiders + locked + problems + fakes + errors == 0)
                             ListTile(
                               leading: Icon(Icons.check_circle, color: AppColors.primary),
                               title: Text(tr('Nothing waiting. All caught up!')),
@@ -435,6 +444,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _row(Icons.outlined_flag, tr('Order problems'), () => _push(const AdminProblemsScreen())),
             _row(Icons.phone_disabled_outlined, tr('Fake orders'), () => _push(const AdminCustomersScreen())),
             _row(Icons.lock_outline, tr('Wrong password attempts'), () => _push(const AdminLoginsScreen())),
+            _row(Icons.info_outline, tr('App errors'), () => _push(const AdminErrorsScreen())),
+            _row(Icons.phone_iphone, tr('New app version'), () => _push(const AdminVersionScreen())),
             const SizedBox(height: 20),
             Card(
               margin: EdgeInsets.zero,

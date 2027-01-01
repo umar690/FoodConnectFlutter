@@ -10,6 +10,7 @@ import '../utils/share_text.dart';
 import 'my_deliveries_screen.dart';
 import 'rider_dialogs.dart';
 import 'rider_login.dart';
+import 'rider_history_screen.dart';
 import 'rider_registration_screen.dart';
 import 'riders_tab.dart';
 import 'skeleton.dart';
@@ -290,6 +291,12 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
         GuideTarget('rider_online', child: _onlineCard(r)),
         const SizedBox(height: 12),
         const GuideTarget('rider_deliveries', child: MyDeliveriesButton()),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => RiderHistoryScreen.open(context, r.riderId),
+          icon: const Icon(Icons.receipt_long_outlined, size: 18),
+          label: OneLineText(tr('Delivery history')),
+        ),
         const SizedBox(height: 8),
         GuideTarget('rider_guide', child: OutlinedButton.icon(
           onPressed: _openGuide,

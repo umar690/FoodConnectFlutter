@@ -14,6 +14,7 @@ import '../utils/contact.dart';
 import '../utils/delivery_fees.dart';
 import '../utils/food_pictures.dart';
 import '../utils/formatters.dart';
+import '../utils/holiday.dart';
 import '../utils/opening_hours.dart';
 import '../utils/reorder.dart';
 import '../utils/rider_ratings.dart';
@@ -40,6 +41,7 @@ class MenuScreen extends StatefulWidget {
     super.key,
     required this.restaurantId,
     this.highlightItemId,
+    this.openDish = false,
     this.openOrder = false,
     this.orderAgain,
   });
@@ -48,6 +50,9 @@ class MenuScreen extends StatefulWidget {
 
   /// Opened from a dish in search: scroll to it and highlight it.
   final String? highlightItemId;
+
+  /// Opened from a favourite dish: also show that dish, ready to add to the cart.
+  final bool openDish;
 
   /// Opened from the Cart tab: show the cart page straight away.
   final bool openOrder;
@@ -59,6 +64,7 @@ class MenuScreen extends StatefulWidget {
     BuildContext context,
     String restaurantId, {
     String? itemId,
+    bool openDish = false,
     bool openOrder = false,
     List<String>? orderAgain,
   }) =>
@@ -68,6 +74,7 @@ class MenuScreen extends StatefulWidget {
           builder: (_) => MenuScreen(
             restaurantId: restaurantId,
             highlightItemId: itemId,
+            openDish: openDish,
             openOrder: openOrder,
             orderAgain: orderAgain,
           ),
@@ -147,6 +154,7 @@ class _MenuScreenState extends State<MenuScreen> {
           rating: _rating,
           highlightItemId: widget.highlightItemId,
           scrollToHighlight: first,
+          openHighlighted: first && widget.openDish,
         );
       },
     );
@@ -165,7 +173,7 @@ Future<void> orderDishesAgain(BuildContext context, Restaurant r, List<MenuItem>
     ),
   );
   // The page says itself that the restaurant isn't taking orders.
-  if (!r.hasWhatsapp || !r.acceptingOrders) return;
+  if (!r.hasWhatsapp || !r.takesOrdersAt(DateTime.now())) return;
   final again = Reorder.match(lines, menu, anyDish: r.menuIsSample);
   final cart = OrderCarts.instance.forRestaurant(r.restaurantId)..restaurantName = r.restaurantName;
   for (final (item, quantity) in again.found) {
@@ -190,6 +198,7 @@ class RestaurantMenuView extends StatefulWidget {
     this.rating,
     this.highlightItemId,
     this.scrollToHighlight = true,
+    this.openHighlighted = false,
   });
 
   final Restaurant restaurant;
@@ -197,6 +206,9 @@ class RestaurantMenuView extends StatefulWidget {
   final Future<RatingSummary?>? rating;
   final String? highlightItemId;
   final bool scrollToHighlight;
+
+  /// Shows the highlighted dish's own sheet too (from a favourite dish).
+  final bool openHighlighted;
 
   @override
   State<RestaurantMenuView> createState() => _RestaurantMenuViewState();
@@ -242,6 +254,9 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
     if (id != null && widget.scrollToHighlight) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollTo('item:$id', alignment: .2));
     }
+    if (id != null && widget.openHighlighted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showHighlighted(id));
+    }
   }
 
   @override
@@ -250,6 +265,14 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
     _tabs.dispose();
     _search.dispose();
     super.dispose();
+  }
+
+  void _showHighlighted(String id) {
+    if (!mounted) return;
+    for (final item in widget.items) {
+      if (item.itemId == id) return _open(item);
+    }
+    toast(context, tr('This dish isn’t on the menu any more.'));
   }
 
   GlobalKey _key(String id) => _keys.putIfAbsent(id, GlobalKey.new);
@@ -306,7 +329,7 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
 
   // Order cart: pick dishes, then send them to the restaurant on WhatsApp. Needs WhatsApp.
   // The owner switched "Taking orders" off: no cart, just say so (calling still works).
-  OrderCart? get _cart => r.hasWhatsapp && r.acceptingOrders
+  OrderCart? get _cart => r.hasWhatsapp && r.takesOrdersAt(DateTime.now())
       ? (OrderCarts.instance.forRestaurant(r.restaurantId)..restaurantName = r.restaurantName)
       : null;
 
@@ -508,7 +531,8 @@ class _RestaurantMenuViewState extends State<RestaurantMenuView> {
         ListenableBuilder(listenable: HomeNews.instance, builder: (context, _) => _deals()),
         if (_cart != null) PromoTickets(restaurant: r, codes: _promos, onPick: _usePromo),
         if (_cart != null) RewardBox(restaurant: r),
-        if (!r.acceptingOrders)
+        if (Holiday.notice(r, DateTime.now()) case final holiday?) _notice(holiday, AppColors.primaryContainer),
+        if (!r.acceptingOrders && !r.closedAt(DateTime.now()))
           _notice(
             trf('🔴 {restaurant} isn’t taking orders right now. You can still see the menu or call them.', {
               'restaurant': r.restaurantName ?? '',

@@ -471,7 +471,7 @@ class HelperBot {
     if (has(_open)) {
       final open = [
         for (final r in restaurants)
-          if (r.acceptingOrders && OpeningHours.isOpenAt(r.openingTime, r.closingTime, now) == true) r,
+          if (r.acceptingOrders && OpeningHours.isOpen(r, now) == true) r,
       ];
       return open.isEmpty
           ? BotReply(tr('No restaurant shows as open right now.'), actions: const [BotAction.restaurants])
@@ -586,7 +586,7 @@ class HelperBot {
 
   /// "HFC · Open now · Main Bazaar".
   static String _about(Restaurant r, DateTime now) {
-    final status = OpeningHours.statusAt(r.openingTime, r.closingTime, now);
+    final status = OpeningHours.statusOf(r, now);
     return [r.restaurantName!.trim(), ?status?.text, if ((r.area ?? '').trim().isNotEmpty) r.area!.trim()].join(' · ');
   }
 }

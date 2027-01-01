@@ -60,6 +60,11 @@ class Restaurant {
   /// the owner screen saves it on its own.
   bool acceptingOrders;
 
+  /// Holiday closing: closed from the first time until the second (the morning it opens again), or
+  /// both null. Read only here: its own screen saves them.
+  DateTime? closedFrom;
+  DateTime? closedUntil;
+
   /// The reward card the owner offers (see RewardPlan): this many delivered orders give this much
   /// off one order. Read only here: its own screen saves it.
   int? rewardOrders;
@@ -98,6 +103,8 @@ class Restaurant {
     this.ownerUid,
     this.hasOwnerLogin = false,
     this.acceptingOrders = true,
+    this.closedFrom,
+    this.closedUntil,
     this.rewardOrders,
     this.rewardPercent,
     this.rewardMax,
@@ -106,6 +113,15 @@ class Restaurant {
   });
 
   bool get hasLocation => latitude != 0 || longitude != 0;
+
+  /// Closed for a holiday at [t].
+  bool closedAt(DateTime t) {
+    final from = closedFrom, until = closedUntil;
+    return from != null && until != null && !t.isBefore(from) && t.isBefore(until);
+  }
+
+  /// Orders can be sent at [t]: the owner takes orders and it isn't a holiday.
+  bool takesOrdersAt(DateTime t) => acceptingOrders && !closedAt(t);
 
   bool get hasWhatsapp => (whatsappNumber ?? '').trim().isNotEmpty;
 
@@ -146,6 +162,8 @@ class Restaurant {
     ownerUid: _str(m['ownerUid']),
     hasOwnerLogin: (_str(m['ownerEmail']) ?? '').trim().isNotEmpty,
     acceptingOrders: m['acceptingOrders'] != false,
+    closedFrom: _date(m['closedFrom']),
+    closedUntil: _date(m['closedUntil']),
     rewardOrders: _doubleOrNull(m['rewardOrders'])?.toInt(),
     rewardPercent: _doubleOrNull(m['rewardPercent'])?.toInt(),
     rewardMax: _doubleOrNull(m['rewardMax']),

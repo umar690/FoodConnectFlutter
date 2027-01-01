@@ -65,7 +65,7 @@ class _RestaurantListScreenState extends State<RestaurantListScreen> {
     final shown = RestaurantSearch.find(filter.apply(restaurants), data.menuItems, _query.text);
     if (!_openNowOnly) return shown;
     final now = DateTime.now();
-    return shown.where((r) => OpeningHours.isOpenAt(r.openingTime, r.closingTime, now) == true).toList();
+    return shown.where((r) => OpeningHours.isOpen(r, now) == true).toList();
   }
   final data = AppData.instance;
   final _query = TextEditingController();
